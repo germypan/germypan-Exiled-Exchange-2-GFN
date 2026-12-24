@@ -4,7 +4,7 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.5.0
+## Ricerca automatica 0.5.1
 
 1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In altri programmi Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Disattiva un filtro e premi **Apply filters**. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.

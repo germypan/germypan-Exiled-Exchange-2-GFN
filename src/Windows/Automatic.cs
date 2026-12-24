@@ -58,7 +58,7 @@ internal sealed partial class BridgeWindow
             else if (displayed == null) CancelSearch();
         };
         marketLeague.DropDown += async (_, _) => await LoadLeagues();
-        Shown += async (_, _) => await LoadLeagues();
+        Shown += async (_, _) => { if (!selfTest) await LoadLeagues(); };
     }
 
     async Task LoadLeagues()

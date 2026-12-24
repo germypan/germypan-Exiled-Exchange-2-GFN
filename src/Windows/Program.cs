@@ -390,9 +390,19 @@ internal sealed partial class BridgeWindow : Form
             var client = form.ClientSize;
             form.FormBorderStyle = FormBorderStyle.None;
             form.ClientSize = client;
+            form.ShowInTaskbar = false;
+            form.Show();
             form.PerformLayout();
+            form.Refresh();
+            Application.DoEvents();
             using var image = new Bitmap(form.ClientSize.Width,form.ClientSize.Height);
             form.DrawToBitmap(image,form.ClientRectangle);
+            form.Hide();
+            int ink = 0;
+            for (var y = image.Height / 4; y < image.Height; y += 4)
+                for (var x = 0; x < image.Width; x += 4)
+                    if (image.GetPixel(x,y).GetBrightness() > .35f) ink++;
+            if (ink < 40) throw new InvalidOperationException("Empty preview: " + form.Name);
             image.Save(Path.Combine(directory,form.GetType().Name+".png"),System.Drawing.Imaging.ImageFormat.Png);
         }
     }

@@ -18,5 +18,6 @@
 | 0.4.0 | Ctrl+D senza incolla | OCR inglese integrato, lettura degli affissi da GFN, finestra dei filtri in gioco, test con tooltip sintetico. Da provare su GFN reale. |
 | 0.4.1 | Ctrl+Alt+D | Sostituisce Ctrl+D in locale e su GeForce NOW. |
 | 0.5.0 | Settings e temi | Preferenze locali, scorciatoia, valuta, overlay, tre palette e anteprime Windows. |
+| 0.5.1 | Anteprime | Rendering delle finestre visibili e verifica che le anteprime includano i controlli. |
 
 Nessun automatismo di chat, acquisto o invito. Ctrl+Alt+D locale richiede una sola copia esplicita. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.
