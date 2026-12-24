@@ -20,7 +20,7 @@ try {
     Remove-Item $env:ORB_PREVIEWS -Recurse
     Remove-Item Env:ORB_PREVIEWS
     Copy-Item $exe,README.md,LICENSE,docs/PROVA.md,docs/ESEMPIO.txt,docs/INSTALLAZIONE.md,installer/Installa.ps1 -Destination upload
-    Copy-Item upstream/EE2-LICENSE,upstream/NOKRANGER-LICENSE,docs/ANALISI.md,docs/ROADMAP.md -Destination upload
+    Copy-Item upstream/EE2-LICENSE,upstream/NOKRANGER-LICENSE,upstream/MAXOVERLAY-LICENSE,docs/ANALISI.md,docs/ROADMAP.md -Destination upload
     Copy-Item src/Windows/Generated/NODE-LICENSE.txt,src/Windows/Generated/ENGINE-LICENSES.txt,src/Windows/Generated/OCR-LICENSE.txt -Destination upload
     Copy-Item upstream/dotnet,upstream/skia -Destination upload -Recurse
     $hash = (Get-FileHash upload/OrbScope.exe -Algorithm SHA256).Hash.ToLowerInvariant()

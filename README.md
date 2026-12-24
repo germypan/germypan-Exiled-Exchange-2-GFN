@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.0
+# OrbScope · Prezzi PoE2 — 0.6.1
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -22,7 +22,7 @@ Le etichette **Prefix** e **Suffix** compaiono solo se le fonti del modificatore
 
 1. Avvia **OrbScope.exe**, controlla la lega (l’app sceglie in automatico una lega non Hardcore, se disponibile) e imposta PoE2 in inglese. **Ctrl+Alt+D in game** è attivo per impostazione predefinita. OrbScope non registra più Ctrl+D. Non avviare le app come amministratore.
 2. **PoE2 locale:** punta l’oggetto e premi **Ctrl+Alt+D**. OrbScope richiede una sola copia al gioco, legge il nuovo testo e avvia la ricerca. Non legge gli appunti in continuo e non ripristina il contenuto precedente.
-3. **GeForce NOW:** usa la finestra senza bordi. Quando il tooltip è visibile, premi **Ctrl+Alt+D**. OrbScope cattura **solo il monitor principale di Windows** una volta e cerca nel tooltip nome, base e modificatori con OCR inglese integrato. Non richiede Steam, tunnel o pacchetto OCR di Windows. Le immagini non sono salvate né inviate a un server. Se il testo non è leggibile, tenta una stima per icona solo per voci univoche del catalogo. Non viene stimato un raro sulla sola base.
+3. **GeForce NOW:** usa la finestra senza bordi. Quando il tooltip è visibile, premi **Ctrl+Alt+D**. OrbScope cattura **solo il monitor principale di Windows** una volta e cerca nel tooltip nome, base e modificatori con OCR in inglese. Prova prima Windows OCR con il metodo di MaxOverlay, poi Tesseract integrato sulla stessa immagine se il primo tentativo non riconosce l’oggetto. Il motore usato compare accanto al nome. Non richiede Steam, tunnel o pacchetto OCR di Windows. Le immagini non sono salvate né inviate a un server. Se il testo non è leggibile, tenta una stima per icona solo per voci univoche del catalogo. Non viene stimato un raro sulla sola base.
 4. **Results** mostra fino a 10 annunci. Verifica gli affissi riconosciuti, soprattutto su GFN: l’OCR può perdere righe o interpretare male un valore. Usa **Apply filters** per rifare la ricerca. Una stima per unità da poe.ninja non è un prezzo di vendita garantito.
 5. Se l’overlay non compare, prova la modalità senza bordi, verifica che il client nativo sia in primo piano e che nessun altro programma usi Ctrl+Alt+D. Se il tooltip è piccolo, aumenta la scala dell’interfaccia. La scheda Steam è una modalità di riserva facoltativa.
 
@@ -50,7 +50,7 @@ I dati in attesa scadono dopo due minuti. Ogni ricezione ha un numero. Lo stesso
 
 La cattura è singola, locale e riguarda l'intero monitor sotto il puntatore, non soltanto GFN. Non viene inviata né salvata dall'app. Solo le richieste per leghe, prezzi e immagini di riferimento vanno a [poe.ninja](https://poe.ninja/poe2/). I prezzi sono stime **per singola unità**, non per pila, non offerte di vendita. Un intervallo con **?** indica più candidati; **—** indica assenza di prezzo. L’icona non identifica affissi, livelli o varianti con la stessa grafica. Per questi usa il bridge testuale.
 
-**Leggi testo (OCR)** è separato dalla scansione iconografica. Usa lo stesso OCR inglese integrato su un ritaglio da file o sul monitor principale dopo 3 secondi. Controlla e correggi il nome prima di cercare. La quantità è indicativa, non moltiplica la stima. L’immagine non viene inviata al mercato. La ricerca diretta funziona anche senza il pacchetto OCR.
+**Leggi testo (OCR)** è separato dalla scansione iconografica. Usa Tesseract su un ritaglio da file o la lettura automatica sul monitor principale dopo 3 secondi. Controlla e correggi il nome prima di cercare. La quantità è indicativa, non moltiplica la stima. L’immagine non viene inviata al mercato. La ricerca diretta funziona anche senza il pacchetto OCR.
 
 ## Prima prova del bridge
 
@@ -64,6 +64,8 @@ Il collegamento pubblico temporaneo è facoltativo e usa Cloudflare. Chi conosce
 ## Sorgenti e build
 
 [Revisione EE2](upstream/ee2.lock) · [Licenza MIT](upstream/EE2-LICENSE). La build integra il parser, i filtri, gli indici inglesi e i dati di riferimento specs/data della revisione fissata. Non include l’interfaccia originale. L’adattatore attiva il parser compatto di EE2 per le sezioni senza intestazioni avanzate e sostituisce le dipendenze Electron. Il runtime Node x64 viene estratto in una cartella temporanea e verificato prima dell'avvio. Non scarica codice durante l'uso. Tesseract.js-core 6.0.0 e tessdata_fast 4.1.0 inglese sono integrati e verificati in fase di build. Le attribuzioni sono nello ZIP.
+
+L’OCR posizionale è un adattamento di [MaxOverlay‑POE2](https://github.com/MaxDistroyer/MaxOverlay-POE2/blob/6765bdccb1b4e788070ca6e15e567082f23fd886/maxoverlay.py) v1.2.1, © 2026 MaxDistroyer, [MIT](upstream/MAXOVERLAY-LICENSE). I moduli C# e TypeScript leggono le coordinate delle parole e delimitano la colonna del tooltip. Non servono Python o MaxOverlay installati.
 
 Per compilare su Windows, usa .NET SDK 8.0.428, Node 24.24.0 x64 e PowerShell 7. Recupera EE2 alla revisione indicata in upstream/ee2 e dalla root esegui:
 

@@ -61,23 +61,30 @@ sealed class OcrWindow : Form
                 WindowState = FormWindowState.Minimized;
                 await Task.Delay(3000, token);
             }
-            var crops = await Task.Run(() =>
+            var bounds = IconWindow.PrimaryBounds;
+            var cursor = Cursor.Position;
+            using var frame = await Task.Run(() => path == null ? IconWindow.Screenshot(bounds) : IconWindow.ReadFile(path),token);
+            string[] lines = [];
+            string? recognizedName = null;
+            if (delayed)
             {
-                if (path != null)
+                var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,"",token);
+                if (query.ScreenText != null && Item.Parse(query.ScreenText) is { } item)
                 {
-                    using var fileImage = IconWindow.ReadFile(path);
-                    return ScreenReader.TooltipImage(fileImage,token);
+                    recognizedName = item.Name;
+                    lines = item.Text.Split('\n').Skip(2).Where(x=>x.Length>0 && x!="--------").ToArray();
                 }
-                var bounds = IconWindow.PrimaryBounds;
-                var cursor = Cursor.Position;
-                using var frame = IconWindow.Screenshot(bounds);
-                return ScreenReader.Primary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,token);
-            },token);
-            var lines = await engine.ReadText(crops,token);
+            }
+            if (lines.Length==0)
+            {
+                var crops = await Task.Run(() => delayed ?
+                    ScreenReader.Primary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,token) : ScreenReader.TooltipImage(frame,token),token);
+                lines = await engine.ReadText(crops,token);
+            }
             if (token.IsCancellationRequested) return;
             raw.Text = string.Join("\r\n", lines);
             var candidate = Tooltip.Read(lines);
-            name.Text = candidate.Name;
+            name.Text = recognizedName ?? candidate.Name;
             state.Text = lines.Length == 0 ? "Testo non rilevato. Prova con un ritaglio più nitido." :
                 $"Quantità letta: {candidate.Count?.ToString() ?? "—"}. Verifica il nome prima di cercare. Il prezzo è per unità.";
         }

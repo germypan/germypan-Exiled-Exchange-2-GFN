@@ -115,3 +115,38 @@ export function fromScreen(input:string[]) {
   if(affixes.length && !item.statsByType.length) return
   return {text,missed,affixes:affixes.length}
 }
+
+// Port of MaxOverlay-POE2 v1.2.1, maxoverlay.py resolve_fullscreen.
+// Copyright (c) 2026 MaxDistroyer. MIT; see upstream/MAXOVERLAY-LICENSE.
+// Replace loose fuzzy matching with the local EE2 dictionary and require a
+// valid item before a query can leave the app.
+export type PositionedLine = {text:string,x:number,y:number,w:number,h:number}
+export function tooltipColumns(input:PositionedLine[]):string[][] {
+  index()
+  const rows=input.slice(0,2000).filter(l=>l.h>0 && l.w>0 && l.text.length<180)
+    .map(l=>({...l,cx:l.x+l.w/2,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
+  const anchors=rows.filter(l=>names(l.text).length)
+  if(anchors.length>32) return []
+  const result:string[][]=[]
+  const visited = new Set<typeof rows[number]>()
+  for(const name of anchors) {
+    if (visited.has(name)) continue
+    const near=rows.filter(l=>l.y>=name.y-name.h && l.y<=name.y+820 && Math.abs(l.cx-name.cx)<360)
+    const previous=rows.filter(l=>l.y<name.y && Math.abs(l.cx-name.cx)<Math.max(28,name.w/2)
+      && Math.abs(l.y+l.h-name.y)<l.h*1.8 && l.text.length<65 && !/[0-9%:]/.test(l.text)).pop()
+    if(previous && !near.includes(previous)) near.unshift(previous)
+    const tip:string[]=[]
+    let bottom:number|undefined
+    for(const l of near) {
+      if (bottom!=null && l.y-bottom>Math.max(130,name.h*6)) break
+      if (l!==name && l!==previous && Math.abs(l.cx-name.cx)>Math.max(74,l.w/2+24,name.w/2)) continue
+      if (l!==name && l!==previous && names(l.text).length && l.y>name.y+name.h*2.8) break
+      tip.push(l.text)
+      visited.add(l)
+      bottom=Math.max(l.y+l.h,bottom??0)
+      if(tip.length===100) break
+    }
+    if (tip.length>0) result.push(tip)
+  }
+  return result
+}

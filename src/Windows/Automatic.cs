@@ -198,8 +198,7 @@ internal sealed partial class BridgeWindow
             if (manualScan) cursor = Cursor.Position;
             onPrimary = bounds.Contains(cursor);
             using var frame = await Task.Run(() => IconWindow.Screenshot(bounds),token);
-            var crops = await Task.Run(() => Icons.ScreenReader.Primary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,token),token);
-            var query = await engine.ReadScreen(crops,league,token);
+            var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token);
             if (!Active()) return;
             if (query.ScreenText != null && Item.Parse(query.ScreenText) is { } item)
             {

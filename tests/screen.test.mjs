@@ -15,6 +15,18 @@ function verify(result) {
 }
 try {
   verify(await from(ring))
+  const pos=(text,x,y,w=230,h=28)=>({text,x,y,w,h})
+  const column=ring.map((text,i)=>pos(text,355,180+i*45))
+  const scan=(...positioned)=>globalThis.orbQuery({league,positioned})
+  const byPosition=await scan(pos('CHAT',4,220,84),pos('+44% TO FIRE RESISTANCE',25,410,248),
+    ...column.reverse(),pos('+88 TO MAXIMUM LIFE',355,680),pos('WORLD MAP',940,125))
+  verify(byPosition)
+  assert.ok(!byPosition.screenText.includes('44%') && !byPosition.screenText.includes('88'))
+  assert.ok((await scan(...column,pos('EXALTED ORB',920,180),pos('STACK SIZE: 1/20',920,225))).error)
+  assert.equal((await scan(pos('THE ETERNAL SPARK',320,160),pos('CRYSTAL FOCUS',360,205,150),
+    pos('+25% TO LIGHTNING RESISTANCE',270,250,330))).body.query.name,'The Eternal Spark')
+  assert.ok((await scan(pos('CHAT',5,200),pos('RANDOM TEXT',7,225))).error)
+  console.log('Positioned OCR: header pairs, column isolation, gap cutoff and ambiguity OK')
   assert.equal((await from([...ring,'+19% UNRECOGNIZED STAT'])).unknown,1)
   assert.ok((await from(ring.slice(0,4))).error)
   assert.ok((await from(['CHAT','RANDOM TEXT'])).error)

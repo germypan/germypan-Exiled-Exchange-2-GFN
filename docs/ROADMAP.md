@@ -20,5 +20,6 @@
 | 0.5.0 | Settings e temi | Preferenze locali, scorciatoia, valuta, overlay, tre palette e anteprime Windows. |
 | 0.5.1 | Anteprime | Rendering delle finestre visibili e verifica che le anteprime includano i controlli. |
 | 0.6.0 | Intervalli e OCR | Doppio cursore Min e Max, prefissi e suffissi quando identificabili, OCR integrato sul solo monitor principale. |
+| 0.6.1 | OCR posizionale | Metodo di MaxOverlay adattato a Windows OCR e EE2; ripiego su Tesseract, solo monitor principale. |
 
 Nessun automatismo di chat, acquisto o invito. Ctrl+Alt+D locale richiede una sola copia esplicita. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.

@@ -305,7 +305,7 @@ internal sealed partial class BridgeWindow : Form
             return;
         }
         var item = next.Item;
-        received.Text = $"{(item.FromScreen ? "OCR" : "PoE2")} · {item.Rarity} · {item.Label}";
+        received.Text = $"{(item.FromScreen ? prepared?.Ocr ?? "OCR" : "PoE2")} · {item.Rarity} · {item.Label}";
         preview.Text = item.Text.ReplaceLineEndings("\r\n");
         preview.SelectionStart = 0; preview.ScrollToCaret();
         if (!selfTest) Search(next, prepared: prepared);
@@ -362,6 +362,14 @@ internal sealed partial class BridgeWindow : Form
         if (recognized.ScreenText == null || Item.Parse(recognized.ScreenText) is not { } parsed ||
             !parsed.Label.Contains("Ruby Ring") || !recognized.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("OCR: "+recognized.Error+" "+recognized.ScreenText);
+        var positioned = new[] { "DOOM LOOP","RUBY RING","RING","ITEM LEVEL: 78","+98 TO MAXIMUM LIFE","+37% TO COLD RESISTANCE" }
+            .Select((s,i)=>new ScreenLine(s,330,180+i*45,280,30)).ToArray();
+        var byPosition = engine.ReadPositions(positioned,"Standard",default).GetAwaiter().GetResult();
+        if (byPosition.ScreenText != recognized.ScreenText)
+            throw new InvalidOperationException("Positioned OCR did not select the same tooltip.");
+        var automaticRead = engine.ReadPrimary(sample,-100,340,"Standard",default).GetAwaiter().GetResult();
+        if (automaticRead.ScreenText == null || !automaticRead.ScreenText.Contains("Ruby Ring"))
+            throw new InvalidOperationException("Automatic OCR failed.");
         var rawText = engine.ReadText(crops,default).GetAwaiter().GetResult();
         if (!rawText.Any(x=>x.Contains("RUBY RING",StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("OCR text mode failed.");

@@ -59,3 +59,9 @@ Sostituisce il passaggio a EE2 della 0.2.2. Il parser, i filtri e i dati inglesi
 ## 0.4.0 — Ricerca senza passaggi manuali
 
 In locale l’app richiede una sola copia al gioco e legge gli appunti soltanto durante quella richiesta. Su GFN usa una cattura del monitor, isola la zona del tooltip e riconosce le righe con Tesseract.js-core e tessdata_fast inglese inclusi. Il testo ricostruito viene interpretato con le tabelle e i filtri di EE2. La cattura non viene salvata o trasmessa. Nella finestra dei risultati possono comparire affissi o valori parziali: non tutte le righe mancanti sono rilevabili. Il test automatico riproduce una schermata sintetica e non controlla il client reale. I bridge locale e Steam restano opzioni manuali.
+
+## 0.6.1 — OCR posizionale
+
+Adattamento di _ocr_async, run_ocr_fullscreen e resolve_fullscreen da [MaxOverlay-POE2 v1.2.1](https://github.com/MaxDistroyer/MaxOverlay-POE2/blob/6765bdccb1b4e788070ca6e15e567082f23fd886/maxoverlay.py), © 2026 MaxDistroyer, MIT. MaxOverlayOcr.cs usa Windows.Media.Ocr in inglese su un’immagine in memoria, ingrandita 2× se consentito dalla dimensione massima. screen.ts usa i rettangoli delle parole e i limiti di colonna e distanza di MaxOverlay con il dizionario locale di EE2 anziché una somiglianza approssimativa. La prima lettura non convalidata passa al riconoscimento Tesseract già incluso, senza nuova cattura. L’immagine non è inviata a servizi esterni.
+
+Le prove automatiche verificano i rettangoli simulati e il percorso di riconoscimento su una schermata sintetica. Il motore nativo dipende dalle lingue OCR installate sul sistema, per cui la prova può usare il motore di riserva.

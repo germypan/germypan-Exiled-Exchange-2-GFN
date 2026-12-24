@@ -61,6 +61,31 @@ sealed class Engine : IDisposable
         throw new TradeError("Set the game language to English.");
     internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token) =>
         Execute<Query>(new { crops,league }, token);
+    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token) =>
+        Execute<Query>(new { positioned,league }, token);
+
+    internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token)
+    {
+        try
+        {
+            var rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token);
+            if (rows.Length>0)
+            {
+                var native = await ReadPositions(rows,league,token);
+                if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
+                    return native with { Ocr = "Windows OCR" };
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // WinRT is optional; the same captured bitmap works offline with Tesseract.
+        }
+        token.ThrowIfCancellationRequested();
+        var crops = await Task.Run(()=>Icons.ScreenReader.Primary(frame,x,y,token),token);
+        var fallback = await ReadScreen(crops,league,token);
+        return fallback with { Ocr = "Tesseract" };
+    }
+
     internal Task<string[]> ReadText(Icons.Crop[] crops, CancellationToken token) =>
         Execute<string[]>(new { crops, raw=true }, token);
     Task<T> Execute<T>(object request, CancellationToken token) where T : class =>

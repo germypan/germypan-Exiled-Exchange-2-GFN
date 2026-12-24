@@ -4,7 +4,7 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.6.0
+## Ricerca automatica 0.6.1
 
 1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In altri programmi Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
@@ -64,7 +64,7 @@ Non condividere screenshot con chat, nominativi, link privati o altre informazio
 
 1. Incolla il testo originale inglese di una Waystone. Verifica il tier e prova un frammento di un modificatore presente e uno assente. Controlla che il testo sia identico nell'anteprima e dopo Copia testo. La ricerca di prezzo è distinta dal filtro delle righe, che non è il pannello Map Check di EE2.
 2. In **Icon prices → Leggi testo (OCR)** usa un ritaglio PNG del tooltip in inglese. Verifica nome e quantità confrontandoli con l'originale. Prova **Cattura tra 3 s** e mantieni il cursore sull'oggetto. Correggi il nome e conferma. Solo il nome viene riportato nel campo di ricerca locale; non sono generati modificatori né copiato testo altrove.
-3. Con OCR non disponibile, ripeti la prova per nome, icone e bridge. Senza pacchetto lingua inglese di Windows l’OCR integrato deve funzionare. Per ogni errore segnala la fase, la risoluzione e la scala senza condividere link o appunti privati.
+3. Controlla il motore accanto al nome nella finestra principale: Windows OCR se la lettura posizionale riesce, Tesseract se manca il riconoscimento inglese di Windows o la prima lettura non riesce. Ripeti con la chat visibile accanto al tooltip e controlla che non vengano importate righe estranee. Per ogni errore segnala la fase, la risoluzione e la scala senza condividere link o appunti privati.
 
 ## F. Lingue
 
