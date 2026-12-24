@@ -4,7 +4,7 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.3.0
+## Ricerca automatica 0.3.1
 
 1. Scegli la lega e attiva la casella Ctrl+D / Ctrl+C. Con PoE2 locale in inglese, copia una valuta. Controlla che la stima compaia senza premere Incolla oggetto. Prova anche Ctrl+D libero. Copia un oggetto diverso e verifica che non torni il prezzo precedente. Commutando su un altro programma, Ctrl+D non deve interferire.
 2. Senza EE2, copia un raro con due modificatori. Apri **Risultati**, controlla i filtri, disattivane uno e premi **Applica filtri**. Se il mercato non risponde non deve apparire un prezzo inventato.

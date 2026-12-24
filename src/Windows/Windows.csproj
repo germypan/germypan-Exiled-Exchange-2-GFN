@@ -9,8 +9,8 @@
     <Product>OrbScope</Product>
     <Title>OrbScope · Prezzi PoE2</Title>
     <Description>Prezzi per Path of Exile 2 su GeForce NOW con motore di ricerca integrato.</Description>
-    <Version>0.3.0</Version>
-    <FileVersion>0.3.0.0</FileVersion>
+    <Version>0.3.1</Version>
+    <FileVersion>0.3.1.0</FileVersion>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

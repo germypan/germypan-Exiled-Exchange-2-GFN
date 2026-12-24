@@ -28,7 +28,7 @@ public sealed class Trade : IDisposable
         {
             UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.3.0 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.3.1 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
@@ -53,10 +53,10 @@ public sealed class Trade : IDisposable
         throw new TradeError("Il mercato non ha accettato i filtri. Controlla la lega.");
     }
 
-    static string Id(JsonElement element)
+    static string Id(JsonElement element, int maxLength = 128)
     {
         var id = element.GetString();
-        if (id == null || !Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,128}\z")) throw new InvalidDataException();
+        if (id == null || id.Length > maxLength || !Regex.IsMatch(id, @"\A[A-Za-z0-9_-]+\z")) throw new InvalidDataException();
         return id;
     }
 
@@ -79,9 +79,9 @@ public sealed class Trade : IDisposable
                 { Content = new StringContent(query.Body.GetRawText(), Encoding.UTF8, "application/json") };
             using var search = await Send(post, token);
             var root = search.RootElement;
-            var id = Id(root.GetProperty("id"));
+            var id = Id(root.GetProperty("id"), 4096);
             var total = root.GetProperty("total").GetInt32();
-            var ids = root.GetProperty("result").EnumerateArray().Take(10).Select(Id).ToArray();
+            var ids = root.GetProperty("result").EnumerateArray().Take(10).Select(x=>Id(x)).ToArray();
             if (ids.Length == 0) return new(league, id, total, []);
             using var get = new HttpRequestMessage(HttpMethod.Get, Api + "fetch/" + string.Join(',', ids) + "?query=" + id + "&realm=poe2");
             using var results = await Send(get, token);
