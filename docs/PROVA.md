@@ -7,8 +7,8 @@
 ## Ricerca automatica 0.6.0
 
 1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In altri programmi Ctrl+Alt+D non deve interferire.
-2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Attiva un filtro numerico, inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
-3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+Alt+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta, un unico, una Waystone e una gemma. Prova anche su un monitor secondario.
+2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
+3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+Alt+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta, un unico, una Waystone e una gemma. Lascia il tooltip sul monitor principale e sposta il cursore su un altro schermo: la cattura deve restare sul principale. Prova anche **OCR · 3 s** con un tooltip solo sul secondario: non deve leggerlo.
 4. Prova il tooltip piccolo o sfocato: non deve apparire una valutazione dell’equipaggiamento basata solo sul tipo. Se necessario riprova con una scala maggiore. Il test di integrazione usa un’immagine sintetica, non una partita dal vivo.
 
 ## Impostazioni
@@ -64,7 +64,7 @@ Non condividere screenshot con chat, nominativi, link privati o altre informazio
 
 1. Incolla il testo originale inglese di una Waystone. Verifica il tier e prova un frammento di un modificatore presente e uno assente. Controlla che il testo sia identico nell'anteprima e dopo Copia testo. La ricerca di prezzo è distinta dal filtro delle righe, che non è il pannello Map Check di EE2.
 2. In **Icon prices → Leggi testo (OCR)** usa un ritaglio PNG del tooltip in inglese. Verifica nome e quantità confrontandoli con l'originale. Prova **Cattura tra 3 s** e mantieni il cursore sull'oggetto. Correggi il nome e conferma. Solo il nome viene riportato nel campo di ricerca locale; non sono generati modificatori né copiato testo altrove.
-3. Con OCR non disponibile, ripeti la prova per nome, icone e bridge. La mancanza del pacchetto lingua deve impedire soltanto l'OCR. Per ogni errore segnala la fase, la risoluzione e la scala senza condividere link o appunti privati.
+3. Con OCR non disponibile, ripeti la prova per nome, icone e bridge. Senza pacchetto lingua inglese di Windows l’OCR integrato deve funzionare. Per ogni errore segnala la fase, la risoluzione e la scala senza condividere link o appunti privati.
 
 ## F. Lingue
 

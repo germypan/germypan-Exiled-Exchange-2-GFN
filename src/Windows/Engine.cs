@@ -18,6 +18,7 @@ sealed class Engine : IDisposable
         globalThis.orbQuery(request).then(result => send(JSON.stringify(result),()=>process.exit(0)))
             .catch(()=>process.exit(1));
         """;
+    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     readonly object sync = new();
     DirectoryInfo? folder;
     bool closed;
@@ -56,11 +57,13 @@ sealed class Engine : IDisposable
     }
 
     internal Task<Query> Parse(Item item, string league, FilterEdit[]? edits, CancellationToken token) =>
-        item.Language == "en" ? Execute(new { text=item.Text,league,edits }, token) :
+        item.Language == "en" ? Execute<Query>(new { text=item.Text,league,edits }, token) :
         throw new TradeError("Set the game language to English.");
     internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token) =>
-        Execute(new { crops,league }, token);
-    Task<Query> Execute(object request, CancellationToken token) =>
+        Execute<Query>(new { crops,league }, token);
+    internal Task<string[]> ReadText(Icons.Crop[] crops, CancellationToken token) =>
+        Execute<string[]>(new { crops, raw=true }, token);
+    Task<T> Execute<T>(object request, CancellationToken token) where T : class =>
         Task.Run(async () =>
         {
 
@@ -71,13 +74,13 @@ sealed class Engine : IDisposable
             using var stop = ct.Register(()=>{ try { if (!proc.HasExited) proc.Kill(); } catch (Exception) {} });
             var result = proc.StandardOutput.ReadToEndAsync(ct);
             var errors = proc.StandardError.ReadToEndAsync(ct);
-            await proc.StandardInput.WriteLineAsync(JsonSerializer.Serialize(request).AsMemory(),ct);
+            await proc.StandardInput.WriteLineAsync(JsonSerializer.Serialize(request,Json).AsMemory(),ct);
             using (var code = Resource("engine.js")) await code.CopyToAsync(proc.StandardInput.BaseStream,ct);
             proc.StandardInput.Close();
             await proc.WaitForExitAsync(ct);
             await errors;
             if (proc.ExitCode != 0) throw new TradeError("Could not read the item. Try again.");
-            return JsonSerializer.Deserialize<Query>(await result, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            return JsonSerializer.Deserialize<T>(await result, Json)
                 ?? throw new InvalidDataException();
         },token);
 

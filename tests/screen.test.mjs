@@ -24,6 +24,8 @@ try {
   assert.equal((await from(['WAYSTONE (TIER 14)','MONSTER LEVEL: 78'])).body.query.filters.map_filters.filters.map_tier.min,14)
   if (process.env.ORB_TEST_CROP) {
     const crops=JSON.parse(readFileSync(process.env.ORB_TEST_CROP,'utf8'))
+    const raw=await globalThis.orbQuery({crops,raw:true})
+    assert.ok(raw.some(line=>line.toUpperCase().includes("RUBY RING")))
     const startup=readFileSync('src/Windows/Engine.cs','utf8').split('"""')[1]
     const input=JSON.stringify({crops,league})+'\n'+readFileSync('src/Windows/Generated/engine.js','utf8')
     const proc=spawnSync(process.execPath,['--no-addons','--eval',startup],{input,encoding:'utf8',timeout:20000})

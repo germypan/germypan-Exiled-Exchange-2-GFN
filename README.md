@@ -14,7 +14,7 @@ Apri **Settings** in alto a destra. Scegli la scorciatoia Ctrl+Alt+lettera (escl
 
 ## Intervalli dei modificatori
 
-In **Results** attiva **Use** sulla riga che vuoi cercare. Modifica **Min** e **Max**, poi premi **Apply filters**. Entrambi i limiti sono inclusivi. Lascia un campo vuoto per non imporre quel limite, oppure entrambi vuoti per cercare la presenza del modificatore. Sono accettati punto e virgola decimale. **Reset** ripristina i filtri iniziali e ripete la ricerca. Un trattino indica un filtro senza intervallo modificabile.
+In **Results** attiva **Use** sulla riga che vuoi cercare. Trascina le due maniglie di **Range** o scrivi **Min** e **Max**, poi premi **Apply filters**. Spostare una maniglia attiva il filtro; trascinarla fino al bordo esterno rimuove quel limite. Entrambi i limiti sono inclusivi. Lascia un campo vuoto per non imporre quel limite, oppure entrambi vuoti per cercare la presenza del modificatore. Sono accettati punto e virgola decimale. **Reset** ripristina i filtri iniziali e ripete la ricerca. Un trattino indica un filtro senza intervallo modificabile.
 
 Le etichette **Prefix** e **Suffix** compaiono solo se le fonti del modificatore concordano. Un totale aggregato di EE2 filtra il totale, non il singolo affisso. Su GFN le informazioni sul tipo di affisso possono mancare: puoi comunque impostare i limiti numerici.
 
@@ -22,9 +22,11 @@ Le etichette **Prefix** e **Suffix** compaiono solo se le fonti del modificatore
 
 1. Avvia **OrbScope.exe**, controlla la lega (l’app sceglie in automatico una lega non Hardcore, se disponibile) e imposta PoE2 in inglese. **Ctrl+Alt+D in game** è attivo per impostazione predefinita. OrbScope non registra più Ctrl+D. Non avviare le app come amministratore.
 2. **PoE2 locale:** punta l’oggetto e premi **Ctrl+Alt+D**. OrbScope richiede una sola copia al gioco, legge il nuovo testo e avvia la ricerca. Non legge gli appunti in continuo e non ripristina il contenuto precedente.
-3. **GeForce NOW:** usa la finestra senza bordi. Quando il tooltip è visibile, premi **Ctrl+Alt+D**. OrbScope cattura il monitor sotto il mouse una sola volta e cerca nel tooltip nome, base e modificatori con OCR inglese integrato. Non richiede Steam, tunnel o pacchetto OCR di Windows. Le immagini non sono salvate né inviate a un server. Se il testo non è leggibile, tenta una stima per icona solo per voci univoche del catalogo. Non viene stimato un raro sulla sola base.
+3. **GeForce NOW:** usa la finestra senza bordi. Quando il tooltip è visibile, premi **Ctrl+Alt+D**. OrbScope cattura **solo il monitor principale di Windows** una volta e cerca nel tooltip nome, base e modificatori con OCR inglese integrato. Non richiede Steam, tunnel o pacchetto OCR di Windows. Le immagini non sono salvate né inviate a un server. Se il testo non è leggibile, tenta una stima per icona solo per voci univoche del catalogo. Non viene stimato un raro sulla sola base.
 4. **Results** mostra fino a 10 annunci. Verifica gli affissi riconosciuti, soprattutto su GFN: l’OCR può perdere righe o interpretare male un valore. Usa **Apply filters** per rifare la ricerca. Una stima per unità da poe.ninja non è un prezzo di vendita garantito.
 5. Se l’overlay non compare, prova la modalità senza bordi, verifica che il client nativo sia in primo piano e che nessun altro programma usi Ctrl+Alt+D. Se il tooltip è piccolo, aumenta la scala dell’interfaccia. La scheda Steam è una modalità di riserva facoltativa.
+
+**OCR · 3 s** avvia la lettura anche se il client non è identificato. Punta l’oggetto sul monitor principale entro tre secondi. Controlla in Impostazioni di Windows → Sistema → Schermo quale display è principale. Se il puntatore è altrove, OrbScope cerca il tooltip sul principale senza acquisire gli altri schermi. La scansione di icone F7 è separata e continua a usare il display sotto il mouse.
 
 Il catalogo automatico resta in memoria fino a dieci minuti. Una nuova ricerca annulla quella precedente. Dopo due minuti il testo ricevuto scade. Non occorre aprire il bridge per usare Ctrl+Alt+D.
 
@@ -48,7 +50,7 @@ I dati in attesa scadono dopo due minuti. Ogni ricezione ha un numero. Lo stesso
 
 La cattura è singola, locale e riguarda l'intero monitor sotto il puntatore, non soltanto GFN. Non viene inviata né salvata dall'app. Solo le richieste per leghe, prezzi e immagini di riferimento vanno a [poe.ninja](https://poe.ninja/poe2/). I prezzi sono stime **per singola unità**, non per pila, non offerte di vendita. Un intervallo con **?** indica più candidati; **—** indica assenza di prezzo. L’icona non identifica affissi, livelli o varianti con la stessa grafica. Per questi usa il bridge testuale.
 
-**Leggi testo (OCR)** è separato dalla scansione iconografica. Usa Windows OCR in inglese su un file o su un ritaglio di schermo attorno al cursore dopo 3 secondi. Controlla e correggi il nome prima di cercare. La quantità è indicativa, non moltiplica la stima. L’immagine non viene inviata al mercato. La ricerca diretta funziona anche senza il pacchetto OCR.
+**Leggi testo (OCR)** è separato dalla scansione iconografica. Usa lo stesso OCR inglese integrato su un ritaglio da file o sul monitor principale dopo 3 secondi. Controlla e correggi il nome prima di cercare. La quantità è indicativa, non moltiplica la stima. L’immagine non viene inviata al mercato. La ricerca diretta funziona anche senza il pacchetto OCR.
 
 ## Prima prova del bridge
 

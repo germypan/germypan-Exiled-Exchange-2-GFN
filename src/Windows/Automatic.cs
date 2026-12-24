@@ -143,39 +143,12 @@ internal sealed partial class BridgeWindow
 
     async void Shortcut()
     {
-        if (copying || game != GameInput.Active || mode == GameClient.None) return;
+        if (!ocrButton.Enabled || copying || game != GameInput.Active || mode == GameClient.None) return;
         var window = game;
         var cursor = Cursor.Position;
         if (mode == GameClient.Cloud)
         {
-            Current.Clear(); RefreshItem();
-            var token = BeginSearch();
-            if (marketLeague.SelectedIndex < 0) { Present("Select a league in OrbScope.", cursor); return; }
-            var league = marketLeague.Text;
-            notice.Text = "Reading tooltip…";
-            try
-            {
-                // Wait for the previous overlay to disappear before a new single capture.
-                await Task.Delay(90,token);
-                if (GameInput.Active != window || Math.Abs(Cursor.Position.X-cursor.X)>16 || Math.Abs(Cursor.Position.Y-cursor.Y)>16) return;
-                var bounds = Screen.FromPoint(cursor).Bounds;
-                using var frame = await Task.Run(() => IconWindow.Screenshot(bounds),token);
-                var crops = await Task.Run(() => Icons.ScreenReader.Capture(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,token),token);
-                var query = await engine.ReadScreen(crops,league,token);
-                if (token.IsCancellationRequested || closing || GameInput.Active != window || league != marketLeague.Text) return;
-                if (query.ScreenText != null && Item.Parse(query.ScreenText) is { } item)
-                {
-                    Current.Add(item with { FromScreen=true });
-                    RefreshItem(query);
-                    return;
-                }
-                var fallback = preferences.IconFallback ? await prices.IconPrice(frame,bounds,cursor,league,token) : null;
-                if (!token.IsCancellationRequested && !closing && GameInput.Active == window)
-                    Present(fallback ?? query.Error ?? "No reliable tooltip. Try a larger game UI.",cursor);
-            }
-            catch (Exception) when (!token.IsCancellationRequested && !closing)
-            { Present("Could not read the tooltip. Try borderless mode and check your connection.",cursor); }
-            catch (Exception) when (token.IsCancellationRequested || closing) { }
+            await ScanTooltip(window);
             return;
         }
         copying = true;
@@ -197,6 +170,64 @@ internal sealed partial class BridgeWindow
                 Present($"No item received. Hover over the item and press {preferences.Hotkey} again.", cursor);
         }
         finally { if (stamp == copyTime) copying = false; }
+    }
+
+    async Task ScanTooltip(IntPtr? gameWindow)
+    {
+        if (closing || copying || !ocrButton.Enabled) return;
+        bool manualScan = gameWindow == null;
+        var cursor = Cursor.Position;
+        Current.Clear(); RefreshItem();
+        var token = BeginSearch();
+        var league = marketLeague.Text;
+        bool Active() => !closing && !token.IsCancellationRequested && league == marketLeague.Text &&
+            (manualScan || GameInput.Active == gameWindow);
+        bool read = false;
+        bool onPrimary = true;
+        if (manualScan)
+        {
+            ocrButton.Enabled = false;
+            WindowState = FormWindowState.Minimized;
+        }
+        notice.Text = "Reading tooltip on the primary monitor…";
+        try
+        {
+            await Task.Delay(manualScan ? 3000 : 90,token);
+            if (!Active()) return;
+            var bounds = IconWindow.PrimaryBounds;
+            if (manualScan) cursor = Cursor.Position;
+            onPrimary = bounds.Contains(cursor);
+            using var frame = await Task.Run(() => IconWindow.Screenshot(bounds),token);
+            var crops = await Task.Run(() => Icons.ScreenReader.Primary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,token),token);
+            var query = await engine.ReadScreen(crops,league,token);
+            if (!Active()) return;
+            if (query.ScreenText != null && Item.Parse(query.ScreenText) is { } item)
+            {
+                read = true;
+                Current.Add(item with { FromScreen=true });
+                RefreshItem(query);
+                return;
+            }
+            var fallback = preferences.IconFallback && onPrimary && league.Length>0
+                ? await prices.IconPrice(frame,bounds,cursor,league,token) : null;
+            if (!Active()) return;
+            read = fallback != null;
+            Present(fallback ?? (onPrimary ? "No tooltip detected. Hover over an item in English and retry." :
+                "OCR only reads the primary monitor. Move PoE2 there and retry."),onPrimary ? cursor : bounds.Location);
+        }
+        catch (Exception) when (token.IsCancellationRequested || closing) { }
+        catch (Exception)
+        {
+            if (Active()) Present("OCR failed. Check the primary monitor and try borderless mode.",cursor);
+        }
+        finally
+        {
+            if (manualScan && !closing)
+            {
+                ocrButton.Enabled = true;
+                if (!read || league.Length==0) WindowState = FormWindowState.Normal;
+            }
+        }
     }
 
     readonly Trade trade = new();
@@ -246,6 +277,8 @@ internal sealed partial class BridgeWindow
         var inbox = Current;
         var cursor = Cursor.Position;
         var item = receipt.Item;
+        if (item.FromScreen && Screen.PrimaryScreen is { } primary && !primary.Bounds.Contains(cursor))
+            cursor = primary.Bounds.Location;
         var league = marketLeague.Text;
         bool Fresh() => !closing && AutoLookup.Current(receipt, inbox, token);
         if (!Fresh()) return;

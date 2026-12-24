@@ -1,8 +1,4 @@
-using SkiaSharp;
-using Windows.Media.Ocr;
-using Windows.Graphics.Imaging;
-using Windows.Globalization;
-using System.Runtime.InteropServices.WindowsRuntime;
+using Gfn.Icons;
 
 namespace Gfn;
 sealed class OcrWindow : Form
@@ -15,6 +11,7 @@ sealed class OcrWindow : Form
     readonly Label state = new();
     readonly CancellationTokenSource life = new();
     readonly Action<string> lookup;
+    readonly Engine engine = new();
     public OcrWindow(Action<string> lookup)
     {
         this.lookup = lookup;
@@ -37,7 +34,7 @@ sealed class OcrWindow : Form
         Place(name, 16, 361, 388, 30);
         Place(search, 417, 355, 177, 38);
         Place(new Label { Text = "Controlla il nome. L’immagine rimane sul PC." }, 16, 405, 572, 40);
-        state.Text = "Usa un ritaglio del tooltip in inglese o posiziona il mouse sull’oggetto durante il conto alla rovescia.";
+        state.Text = "Usa un ritaglio in inglese o posiziona il mouse sull’oggetto sul monitor principale durante il conto alla rovescia.";
         search.Tag = true;
         Skin.Apply(this);
         file.Click += async (_, _) =>
@@ -58,40 +55,33 @@ sealed class OcrWindow : Form
         bool delayed = path == null;
         try
         {
-            var engine = OcrEngine.TryCreateFromLanguage(new Language("en-US"));
-            if (engine == null)
-            {
-                state.Text = "OCR inglese non disponibile. Installa il riconoscimento ottico per English (US) nelle impostazioni di Windows.";
-                return;
-            }
+            state.Text = "Lettura locale in corso…";
             if (delayed)
             {
                 WindowState = FormWindowState.Minimized;
                 await Task.Delay(3000, token);
             }
-            var cursor = Cursor.Position;
-            var monitor = Screen.FromPoint(cursor).Bounds;
-            var crop = Rectangle.Intersect(monitor, new Rectangle(cursor.X - 650, cursor.Y - 460, 1300, 920));
-            using var frame = await Task.Run(() => path == null ? IconWindow.Screenshot(crop) : IconWindow.ReadFile(path), token);
-            token.ThrowIfCancellationRequested();
-            if (frame.Width > OcrEngine.MaxImageDimension || frame.Height > OcrEngine.MaxImageDimension)
+            var crops = await Task.Run(() =>
             {
-                state.Text = "Immagine troppo grande. Ritaglia il tooltip e riprova.";
-                return;
-            }
-            using var pixels = frame.Copy(SKColorType.Bgra8888) ?? throw new InvalidDataException();
-            using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(pixels.Bytes.AsBuffer(), BitmapPixelFormat.Bgra8,
-                pixels.Width, pixels.Height, BitmapAlphaMode.Ignore);
-            var result = await engine.RecognizeAsync(bitmap);
+                if (path != null)
+                {
+                    using var fileImage = IconWindow.ReadFile(path);
+                    return ScreenReader.TooltipImage(fileImage,token);
+                }
+                var bounds = IconWindow.PrimaryBounds;
+                var cursor = Cursor.Position;
+                using var frame = IconWindow.Screenshot(bounds);
+                return ScreenReader.Primary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,token);
+            },token);
+            var lines = await engine.ReadText(crops,token);
             if (token.IsCancellationRequested) return;
-            var lines = result.Lines.Select(x => x.Text).ToArray();
             raw.Text = string.Join("\r\n", lines);
             var candidate = Tooltip.Read(lines);
             name.Text = candidate.Name;
             state.Text = lines.Length == 0 ? "Testo non rilevato. Prova con un ritaglio più nitido." :
                 $"Quantità letta: {candidate.Count?.ToString() ?? "—"}. Verifica il nome prima di cercare. Il prezzo è per unità.";
         }
-        catch (Exception) when (!token.IsCancellationRequested) { state.Text = "Lettura non riuscita. Controlla immagine e pacchetto OCR inglese."; }
+        catch (Exception) when (!token.IsCancellationRequested) { state.Text = "Lettura non riuscita. Controlla il ritaglio o riprova in finestra senza bordi."; }
         catch (OperationCanceledException) { }
         finally
         {
@@ -105,7 +95,7 @@ sealed class OcrWindow : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        life.Cancel(); life.Dispose();
+        life.Cancel(); life.Dispose(); engine.Dispose();
         base.OnFormClosed(e);
     }
 }

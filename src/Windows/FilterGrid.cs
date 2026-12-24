@@ -23,13 +23,15 @@ sealed class FilterGrid : DataGridView
         Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Modifier", ReadOnly=true,
             AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill, MinimumWidth=170 });
         foreach (var header in new[] {"Min","Max"})
-            Columns.Add(new DataGridViewTextBoxColumn { HeaderText=header, MaxInputLength=20, Width=100,
+            Columns.Add(new DataGridViewTextBoxColumn { HeaderText=header, MaxInputLength=20, Width=66,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment=DataGridViewContentAlignment.MiddleRight } });
+        Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Range", ReadOnly=true, Width=164 });
         foreach (DataGridViewColumn c in Columns) c.SortMode=DataGridViewColumnSortMode.NotSortable;
         foreach (var m in mods)
         {
             string tag = m.Affix switch { "prefix"=>"Prefix   ·   ", "suffix"=>"Suffix   ·   ", _=>"" };
             var row = Rows[Rows.Add(m.Enabled,tag+m.Name.Trim(),m.Editable ? m.Min : "—",m.Editable ? m.Max : "—")];
+            row.Cells[4].ToolTipText = m.Editable ? "Drag either end. Move to the edge to clear the limit." : "No numeric range";
             row.Cells[1].ToolTipText = tag + m.Name.Trim();
             row.Cells[1].Style.Padding = new Padding(6,0,0,0);
             for (int i=2;i<=3;i++)
@@ -38,6 +40,10 @@ sealed class FilterGrid : DataGridView
                 row.Cells[i].ToolTipText = m.Editable ? "Leave blank for no limit" : "No numeric range";
             }
         }
+        CellValueChanged += (_,e) =>
+        {
+            if (e.RowIndex>=0 && e.ColumnIndex is >=0 and <=3) InvalidateCell(4,e.RowIndex);
+        };
         CurrentCellDirtyStateChanged += (_,_) =>
         {
             if (CurrentCell is DataGridViewCheckBoxCell && IsCurrentCellDirty) CommitEdit(DataGridViewDataErrorContexts.Commit);
@@ -52,7 +58,8 @@ sealed class FilterGrid : DataGridView
 
     internal void Restyle()
     {
-        RowTemplate.Height = ColumnHeadersHeight = Font.Height + 9;
+        ColumnHeadersHeight = Font.Height + 9;
+        RowTemplate.Height = Font.Height + 16;
         foreach (DataGridViewRow row in Rows) row.Height = RowTemplate.Height;
         BackgroundColor = Skin.Panel;
         GridColor = Skin.Edge;
@@ -74,6 +81,125 @@ sealed class FilterGrid : DataGridView
             }
         Invalidate();
     }
+    // The track is a convenience scale, not a limit on the values typed in the grid.
+    readonly record struct TrackScale(decimal Low, decimal High, decimal Step, int Start, int Span)
+    {
+        internal int X(decimal? value, bool upper) => value == null ? Start + (upper ? Span : 0) :
+            Start + (int)Math.Round((value.Value-Low)*Span/(High-Low));
+        internal decimal? Value(int x, bool upper)
+        {
+            if (upper ? x>=Start+Span : x<=Start) return null;
+            decimal raw = Low+Math.Clamp(x-Start,0,Span)*(High-Low)/Span;
+            return Math.Clamp(Math.Round(raw/Step,MidpointRounding.AwayFromZero)*Step,Low,High);
+        }
+    }
+    (int Row, bool Upper, TrackScale Track)? drag;
+    bool Track(int row, int width, out TrackScale scale, out FilterEdit edit)
+    {
+        scale = default;
+        var mod = mods[row];
+        var cells = Rows[row].Cells;
+        if (!FilterEdit.TryCreate(mod, cells[0].Value is true, cells[2].Value?.ToString(), cells[3].Value?.ToString(),
+            out edit, out _) || !mod.Editable) return false;
+        FilterEdit.TryCreate(mod,true,mod.Min,mod.Max,out var initial,out _);
+        decimal[] values = [initial.Min??0,initial.Max??0,edit.Min??0,edit.Max??0];
+        var step = values.Any(v=>v!=Math.Round(v,1)) ? 0.01m : values.Any(v=>v!=Math.Round(v)) ? 0.1m : 1m;
+        var low = Math.Floor(values.Min()*1.25m/step)*step;
+        var high = Math.Max(10*step,Math.Ceiling(values.Max()*1.25m/step)*step);
+        int inset = 10*DeviceDpi/96;
+        scale = new(low,high,step,inset,Math.Max(1,width-2*inset));
+        if (drag is { } d && d.Row==row) scale=d.Track;
+        return true;
+    }
+
+    protected override void OnCellPainting(DataGridViewCellPaintingEventArgs e)
+    {
+        base.OnCellPainting(e);
+        if (e.RowIndex<0 || e.ColumnIndex!=4 || e.Graphics==null) return;
+        e.Paint(e.ClipBounds,DataGridViewPaintParts.Background|DataGridViewPaintParts.Border);
+        e.Handled=true;
+        if (!Track(e.RowIndex,e.CellBounds.Width,out var scale,out var edit)) return;
+        int left=e.CellBounds.Left, y=e.CellBounds.Top+e.CellBounds.Height/2;
+        int a=left+scale.X(edit.Min,false), b=left+scale.X(edit.Max,true);
+        float zoom=DeviceDpi/96f;
+        using var rail = new Pen(Skin.Edge,2*zoom);
+        using var fill = new Pen(edit.Enabled ? Skin.Accent : Skin.Muted,4*zoom);
+        using var handle = new SolidBrush(edit.Enabled ? Skin.Gold : Skin.Muted);
+        var graphics=e.Graphics;
+        var old=graphics.SmoothingMode;
+        graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        graphics.DrawLine(rail,left+scale.Start,y,left+scale.Start+scale.Span,y);
+        graphics.DrawLine(fill,a,y,b,y);
+        foreach (var x in new[]{a,b})
+        {
+            var r=6*zoom;
+            graphics.FillEllipse(handle,x-r,y-r,2*r,2*r);
+            if (x==a ? edit.Min==null : edit.Max==null)
+                graphics.FillEllipse(Brushes.Black,x-r/2,y-r/2,r,r);
+        }
+        graphics.SmoothingMode=old;
+    }
+
+    protected override void OnCellMouseDown(DataGridViewCellMouseEventArgs e)
+    {
+        base.OnCellMouseDown(e);
+        if (e.Button!=MouseButtons.Left || e.RowIndex<0 || e.ColumnIndex!=4 || !EndEdit()) return;
+        if (!Track(e.RowIndex,Columns[4].Width,out var track,out var edit)) return;
+        int a=track.X(edit.Min,false), b=track.X(edit.Max,true);
+        drag = (e.RowIndex, a==b ? e.X>=a : Math.Abs(e.X-a)>Math.Abs(e.X-b), track);
+        Capture = true;
+        MoveHandle(e.X);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (drag is { } d && e.Button==MouseButtons.Left)
+            MoveHandle(e.X-GetCellDisplayRectangle(4,d.Row,false).Left);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (drag!=null) Capture=false;
+    }
+
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (!Capture && drag is { } d)
+        {
+            drag=null;
+            InvalidateCell(4,d.Row);
+        }
+    }
+
+    void MoveHandle(int x)
+    {
+        if (drag is not { } d || !Track(d.Row,Columns[4].Width,out _,out var edit)) return;
+        decimal? value=d.Track.Value(x,d.Upper);
+        if (d.Upper && value<edit.Min) value=edit.Min;
+        if (!d.Upper && value>edit.Max) value=edit.Max;
+        var cells=Rows[d.Row].Cells;
+        cells[d.Upper?3:2].Value=value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        cells[0].Value=true;
+        InvalidateCell(4,d.Row);
+    }
+
+    internal void VerifyHandles(int row)
+    {
+        if (!Track(row,Columns[4].Width,out var track,out var edit) || edit.Min==null)
+            throw new InvalidOperationException("No numeric handles.");
+        drag=(row,true,track);
+        MoveHandle(track.X(edit.Min,false));
+        if (Read(out _)?[row].Max != edit.Min) throw new InvalidOperationException("Max handle failed.");
+        drag=(row,false,track);
+        MoveHandle(track.Start);
+        if (Read(out _)?[row].Min != null) throw new InvalidOperationException("Min handle failed.");
+        drag=null;
+        Fill(mods);
+    }
+
     internal FilterEdit[]? Read(out string? error)
     {
         error = null;

@@ -8,7 +8,7 @@ sealed class SettingsWindow : Form
     readonly ComboBox results = Choose(["Filters and listings","Price notification only"]);
     readonly CheckBox hot = new() { Text = "Enable in-game shortcut" };
     readonly CheckBox top = new() { Text = "Keep main window on top" };
-    readonly CheckBox icons = new() { Text = "Try icon matching if GFN text is unreadable" };
+    readonly CheckBox icons = new() { Text = "Try icon matching if OCR fails" };
     readonly NumericUpDown opacity = new() { Minimum=65, Maximum=100, Increment=5 };
     readonly NumericUpDown seconds = new() { Minimum=2, Maximum=20 };
     readonly Label error = new() { Tag="accent", TextAlign=ContentAlignment.MiddleLeft };

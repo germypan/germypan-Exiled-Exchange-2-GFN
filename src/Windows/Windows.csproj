@@ -23,6 +23,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../tests/ScreenTests.cs" Link="ScreenTests.cs" />
     <EmbeddedResource Include="Generated/node.exe" LogicalName="OrbScope.node.exe" />
     <EmbeddedResource Include="Generated/engine.js" LogicalName="OrbScope.engine.js" />
   </ItemGroup>

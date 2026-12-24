@@ -47,6 +47,7 @@ internal sealed partial class BridgeWindow : Form
     readonly Button copyLink = new() { Text = "Copy URL", Enabled = false };
     readonly Button copy = new() { Text = "Copy text", Enabled = false };
     readonly Button retry = new() { Text = "Retry", Enabled = false };
+    readonly Button ocrButton = new() { Text = "OCR · 3 s", Tag=true };
     readonly Button icons = new() { Text = "Icon prices" };
     readonly Button paste = new() { Text = "Paste item" };
     readonly Button quote = new() { Text = "By name", Enabled = false };
@@ -99,10 +100,11 @@ internal sealed partial class BridgeWindow : Form
         Place(quote, 393, 381, 108, 36);
         Place(map, 393, 381, 108, 36);
         Place(notice, 20, 424, 620, 52);
-        Place(paste, 20, 485, 132, 36);
-        Place(icons, 162, 485, 139, 36);
-        Place(relayButton, 311, 485, 139, 36);
-        Place(updates, 460, 485, 180, 36);
+        Place(ocrButton, 20, 485, 104, 36);
+        Place(paste, 132, 485, 108, 36);
+        Place(icons, 248, 485, 112, 36);
+        Place(relayButton, 368, 485, 118, 36);
+        Place(updates, 494, 485, 146, 36);
         Place(local, 20, 554, 200, 36);
         Place(steam, 230, 554, 200, 36);
         Place(stop, 440, 554, 200, 36);
@@ -156,6 +158,7 @@ internal sealed partial class BridgeWindow : Form
         copyLink.Click += (_, _) => Write(url.Text, "Indirizzo copiato. Non condividerlo.");
         retry.Click += (_, _) => { if (displayed is { } item) Search(item); };
         showResults.Click += (_, _) => OpenResults();
+        ocrButton.Click += async (_, _) => await ScanTooltip(null);
         paste.Click += (_, _) => PasteLocal();
         clear.Click += (_, _) => { Current.Clear(); RefreshItem(); notice.Text = "Oggetto rimosso."; };
         copy.Click += (_, _) => CopyItem();
@@ -353,6 +356,15 @@ internal sealed partial class BridgeWindow : Form
         RefreshItem();
         if (!quote.Enabled || map.Enabled || !preview.Text.Contains("Exalted Orb") || !copy.Enabled)
             throw new InvalidOperationException("Anteprima non valida.");
+        using var sample = ScreenTests.Sample();
+        var crops = Icons.ScreenReader.Primary(sample,-100,340,default);
+        var recognized = engine.ReadScreen(crops,"Standard",default).GetAwaiter().GetResult();
+        if (recognized.ScreenText == null || Item.Parse(recognized.ScreenText) is not { } parsed ||
+            !parsed.Label.Contains("Ruby Ring") || !recognized.Body.GetRawText().Contains("pseudo_total_life"))
+            throw new InvalidOperationException("OCR: "+recognized.Error+" "+recognized.ScreenText);
+        var rawText = engine.ReadText(crops,default).GetAwaiter().GetResult();
+        if (!rawText.Any(x=>x.Contains("RUBY RING",StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("OCR text mode failed.");
         var ring = Item.Parse("Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n{ Prefix Modifier \"Vigorous\" (Tier: 2) — Life }\n+98(90-100) to maximum Life\n{ Suffix Modifier \"of the Penguin\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(35-40)% to Cold Resistance\n")!;
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
@@ -365,6 +377,7 @@ internal sealed partial class BridgeWindow : Form
         _ = resultsTest.Handle;
         var grid = resultsTest.Controls[0].Controls.OfType<FilterGrid>().Single();
         var life = query.Mods.Single(m=>m.Affix=="prefix");
+        grid.VerifyHandles(life.Index);
         var cells = grid.Rows[life.Index].Cells;
         cells[2].Value = "85"; cells[3].Value = "100";
         var edits = grid.Read(out _) ?? throw new InvalidOperationException("Invalid grid.");

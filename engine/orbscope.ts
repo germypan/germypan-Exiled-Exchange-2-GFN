@@ -21,7 +21,8 @@ function affix(s:StatFilter) {
 }
 
 let ready: Promise<void>
-export async function run({text, league, enabled, edits, crops, lines}: {text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
+export async function run({text, league, enabled, edits, crops, lines, raw}: {raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
+  if (raw) return (await readCrops(crops ?? [])).flat()
   await (ready ??= init('en'))
   let screen
   if (lines || crops) {

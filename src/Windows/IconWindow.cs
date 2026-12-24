@@ -118,7 +118,8 @@ sealed class IconWindow : Form
                 if (leagues.Length == 0) throw new InvalidDataException();
                 league.Items.AddRange(leagues);
                 league.SelectedIndex = Math.Max(0,Array.IndexOf(leagues,preferredLeague));
-                return;
+                if (string.IsNullOrWhiteSpace(name.Text)) return;
+                images.Checked = false;
             }
             var progress = new Progress<string>(s => { if (!token.IsCancellationRequested && busy && catalog == null) state.Text = s; });
             catalog = await source.Fetch(league.Text, progress, token, images.Checked);
@@ -203,6 +204,9 @@ sealed class IconWindow : Form
         return SKBitmap.Decode(decoder) ?? throw new InvalidDataException();
     }
 
+    internal static Rectangle PrimaryBounds => Screen.PrimaryScreen?.Bounds
+        ?? throw new InvalidOperationException("No primary monitor.");
+
     internal static SKBitmap Screenshot(Rectangle r)
     {
         using var image = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb);
@@ -219,6 +223,7 @@ sealed class IconWindow : Form
         if (!busy && catalog == null) images.Checked = false;
         name.Text = text;
         ShowQuote();
+        if (!busy && catalog == null && league.SelectedIndex >= 0) _ = LoadPrices();
     }
 
     void ShowQuote()

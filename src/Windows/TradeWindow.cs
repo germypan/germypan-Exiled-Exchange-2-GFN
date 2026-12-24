@@ -20,14 +20,14 @@ sealed class TradeWindow : Form
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(840, 550);
-        MinimumSize = new Size(570, 405);
+        ClientSize = new Size(720, 660);
+        MinimumSize = new Size(600, 405);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, Padding = new Padding(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 55));
         layout.RowStyles.Add(new(SizeType.Absolute, 40));
-        layout.RowStyles.Add(new(SizeType.Percent, 48));
+        layout.RowStyles.Add(new(SizeType.Percent, 55));
         layout.RowStyles.Add(new(SizeType.Absolute, 48));
-        layout.RowStyles.Add(new(SizeType.Percent, 52));
+        layout.RowStyles.Add(new(SizeType.Percent, 45));
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         buttons.Controls.AddRange([apply, reset, site]);
         apply.Tag = true;
@@ -51,10 +51,10 @@ sealed class TradeWindow : Form
             TextRenderer.DrawText(e.Graphics,e.SubItem!.Text,Font,e.Bounds,e.ColumnIndex<2 ? Skin.Gold : Skin.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         };
-        offers.Columns.Add("Price", 100);
-        offers.Columns.Add("Currency", 155);
-        offers.Columns.Add("Item", 315);
-        offers.Columns.Add("Seller", 205);
+        offers.Columns.Add("Price", 88);
+        offers.Columns.Add("Currency", 124);
+        offers.Columns.Add("Item", 252);
+        offers.Columns.Add("Seller", 185);
         layout.Controls.Add(header,0,0);
         layout.Controls.Add(summary,0,1);
         layout.Controls.Add(filters,0,2);

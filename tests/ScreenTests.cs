@@ -4,7 +4,7 @@ using System.Text.Json;
 
 public static class ScreenTests
 {
-    static SKBitmap Sample()
+    public static SKBitmap Sample()
     {
         // Synthetic tooltip: no game assets or screenshot files in the release.
         var bitmap = new SKBitmap(1280,720);
@@ -33,6 +33,12 @@ public static class ScreenTests
         check(crops.Length==1 && crops[0].Width is >500 and <570 && crops[0].Height is >300 and <380, "tooltip: crop by cursor");
         check(crops[0].Pixels.Any(p=>p==0) && crops[0].Pixels.Any(p=>p==255), "tooltip: text and background");
         check(ScreenReader.Capture(bitmap,-1,0,default).Length==0, "tooltip: invalid pointer");
+        foreach (var (x,y) in new[]{(-20,340),(1280,340),(80,-1),(80,720)})
+        {
+            var primary = ScreenReader.Primary(bitmap,x,y,default);
+            check(primary.Length==1 && primary[0].Pixels.SequenceEqual(crops[0].Pixels), "tooltip: primary only, pointer outside");
+        }
+        check(ScreenReader.Primary(bitmap,802,340,default)[0].Pixels.SequenceEqual(crops[0].Pixels), "tooltip: primary pointer");
         if (output != null) File.WriteAllText(output,JsonSerializer.Serialize(crops,new JsonSerializerOptions(JsonSerializerDefaults.Web)));
     }
 }

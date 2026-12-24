@@ -7,12 +7,26 @@ public record Crop(int Width, int Height, byte[] Pixels);
 public static class ScreenReader
 {
     // Match the horizontal frame, not the names of other items or chat on the monitor.
-    // Coordinates are relative to the captured monitor, including secondary monitors.
+    // A pointer on a different display must never select that display for capture.
+    public static Crop[] Primary(SKBitmap frame, int x, int y, CancellationToken token) =>
+        x>=0 && y>=0 && x<frame.Width && y<frame.Height ? Capture(frame,x,y,token) :
+            Find(frame,0,0,false,token);
+
+    public static Crop[] TooltipImage(SKBitmap frame, CancellationToken token)
+    {
+        if ((long)frame.Width*frame.Height > 6000000) throw new InvalidDataException();
+        return [Prepare(frame,new SKRectI(0,0,frame.Width,frame.Height),token)];
+    }
     public static Crop[] Capture(SKBitmap frame, int x, int y, CancellationToken token)
     {
         if (x<0 || y<0 || x>=frame.Width || y>=frame.Height) return [];
+        return Find(frame,x,y,true,token);
+    }
+
+    static Crop[] Find(SKBitmap frame, int x, int y, bool pointed, CancellationToken token)
+    {
         int reach = Math.Clamp(frame.Height*2/3,680,1300);
-        int left = Math.Max(0,x-reach), right = Math.Min(frame.Width,x+reach);
+        int left = pointed ? Math.Max(0,x-reach) : 0, right = pointed ? Math.Min(frame.Width,x+reach) : frame.Width;
         var marks = new List<(int left,int right,int y,int score)>();
         using var pixmap = frame.PeekPixels();
         var row = new byte[frame.Width*4];
@@ -41,8 +55,8 @@ public static class ScreenReader
                 if (start>=0 && width>=min && count>=width*0.72 && width<=reach && (width<right-left-5 || frame.Width<=reach))
                 {
                     int delta = Math.Max(0, Math.Max(start-x,x-last));
-                    if (delta<reach/2 && Math.Abs(i-y)<reach)
-                        marks.Add((start,last+1,i,width-2*delta-Math.Abs(y-i)/5));
+                    if (!pointed || (delta<reach/2 && Math.Abs(i-y)<reach))
+                        marks.Add((start,last+1,i,pointed ? width-2*delta-Math.Abs(y-i)/5 : width));
                 }
                 start=last=-1; count=0;
             }
@@ -70,11 +84,11 @@ public static class ScreenReader
                 gap=dark*4>w/4?0:gap+1;
                 if (gap>Math.Max(12,w/20)) { bottom=i-gap+1; break; }
             }
-            if (bottom-top<w/4 || y<top-w/2 || y>bottom+w/2) continue;
+            if (bottom-top<w/4 || (pointed && (y<top-w/2 || y>bottom+w/2))) continue;
             bands.Add(new(m.left+6,top+Math.Clamp(w/60,4,10),m.right-6,bottom));
-            if (bands.Count==1) break;
+            if (bands.Count==(pointed ? 1 : 2)) break;
         }
-        if (bands.Count==0)
+        if (pointed && bands.Count==0)
         {
             // Borderless tooltips and low-contrast streams: try the two sides independently.
             int top=Math.Max(0,y-reach), bottom=Math.Min(frame.Height,y+reach);
@@ -86,7 +100,7 @@ public static class ScreenReader
 
     static Crop Prepare(SKBitmap frame, SKRectI region, CancellationToken token)
     {
-        int scale=region.Width<420 ? 2 : 1;
+        int scale=region.Width<420 && (long)region.Width*region.Height<=1500000 ? 2 : 1;
         using var piece = new SKBitmap();
         if (!frame.ExtractSubset(piece,region)) throw new InvalidDataException();
         using var expanded = piece.Resize(new SKImageInfo(region.Width*scale,region.Height*scale),

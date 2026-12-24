@@ -28,11 +28,11 @@ echo "$DIGEST  $zip" > "$zip.sha256"
 cat > notes.md <<END
 **OrbScope $tag per Windows 11 x64** · Scarica **$zip** da Assets, estrai tutti i file e avvia OrbScope.exe. Per l'installazione facoltativa consulta INSTALLAZIONE.md.
 
-In **Results** modifica **Min** e **Max** dei filtri numerici e premi **Apply filters**. Un campo vuoto rimuove il limite, **Reset** ripristina i valori iniziali. Le etichette Prefix e Suffix compaiono quando il tipo è noto.
+In **Results** trascina le maniglie di **Range** o modifica **Min** e **Max** dei filtri numerici e premi **Apply filters**. Un campo vuoto rimuove il limite, **Reset** ripristina i valori iniziali. Le etichette Prefix e Suffix compaiono quando il tipo è noto.
 
 Apri **Settings** per scegliere tema, scorciatoia, valuta delle stime e modalità dell’overlay. Le preferenze sono locali. In Previews trovi le schermate con dati dimostrativi.
 
-Punta un oggetto in PoE2 in inglese e premi Ctrl+Alt+D (predefinito). La ricerca locale usa gli appunti automaticamente. Su GFN OrbScope legge il tooltip con OCR locale, senza Steam o cloudflared. Controlla la lega e i filtri: il riconoscimento su GFN può essere parziale. Non occorre installare EE2, Node.js o un modulo OCR.
+Punta un oggetto in PoE2 in inglese e premi Ctrl+Alt+D (predefinito). La ricerca locale usa gli appunti automaticamente. Su GFN OrbScope legge il tooltip con OCR locale, senza Steam o cloudflared. Se la scorciatoia non parte, premi **OCR · 3 s** e torna al gioco. L’OCR legge solo il monitor principale di Windows, anche se il mouse è altrove. Controlla la lega e i filtri: il riconoscimento su GFN può essere parziale. Non occorre installare EE2, Node.js o un modulo OCR.
 
 Build e test automatici superati. Il pacchetto non è firmato; questi test non certificano la compatibilità con una partita reale su GFN o Steam.
 
