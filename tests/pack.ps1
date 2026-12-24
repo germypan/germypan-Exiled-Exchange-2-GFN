@@ -10,7 +10,10 @@ try {
     $env:ORB_PREVIEWS = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName
     $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru
     if (!$test.WaitForExit(30000)) { $test.Kill(); throw 'Timeout self-test Windows' }
-    if ($test.ExitCode -ne 0) { throw "Self-test Windows: $($test.ExitCode)" }
+    if ($test.ExitCode -ne 0) {
+        if (Test-Path "$env:ORB_PREVIEWS/test-error.txt") { Get-Content "$env:ORB_PREVIEWS/test-error.txt" }
+        throw "Self-test Windows: $($test.ExitCode)"
+    }
     Write-Host 'Self-test Windows: anteprima, finestre, parser EE2 integrato, filtri, SkiaSharp.'
     New-Item -ItemType Directory -Path upload | Out-Null
     Copy-Item -Path $env:ORB_PREVIEWS -Destination upload/Previews -Recurse

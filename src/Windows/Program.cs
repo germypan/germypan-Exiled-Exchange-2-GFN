@@ -10,8 +10,17 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         if (args is ["--self-test"])
         {
-            using var form = new BridgeWindow();
-            form.SelfTest();
+            try
+            {
+                using var form = new BridgeWindow();
+                form.SelfTest();
+            }
+            catch (Exception ex)
+            {
+                if (Environment.GetEnvironmentVariable("ORB_PREVIEWS") is { } path)
+                    File.WriteAllText(Path.Combine(path,"test-error.txt"),ex.ToString());
+                throw;
+            }
             return;
         }
         Application.Run(new BridgeWindow());

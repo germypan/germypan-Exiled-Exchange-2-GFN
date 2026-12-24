@@ -52,6 +52,8 @@ sealed class FilterGrid : DataGridView
 
     internal void Restyle()
     {
+        RowTemplate.Height = ColumnHeadersHeight = Font.Height + 9;
+        foreach (DataGridViewRow row in Rows) row.Height = RowTemplate.Height;
         BackgroundColor = Skin.Panel;
         GridColor = Skin.Edge;
         DefaultCellStyle.BackColor = Skin.Panel;
@@ -72,13 +74,6 @@ sealed class FilterGrid : DataGridView
             }
         Invalidate();
     }
-    protected override void OnFontChanged(EventArgs e)
-    {
-        base.OnFontChanged(e);
-        RowTemplate.Height = ColumnHeadersHeight = Font.Height + 9;
-        foreach (DataGridViewRow r in Rows) r.Height = RowTemplate.Height;
-    }
-
     internal FilterEdit[]? Read(out string? error)
     {
         error = null;
@@ -89,7 +84,7 @@ sealed class FilterGrid : DataGridView
             var cells = Rows[i].Cells;
             if (FilterEdit.TryCreate(mods[i],cells[0].Value is true, cells[2].Value?.ToString(),
                 cells[3].Value?.ToString(), out result[i],out error)) continue;
-            CurrentCell = cells[2];
+            if (Visible) CurrentCell = cells[2];
             error = $"Row {i+1}: {error}";
             return null;
         }
