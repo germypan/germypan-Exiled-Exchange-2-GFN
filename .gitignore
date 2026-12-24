@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.vs/
+publish/
+upload/
+*.user
+upstream/ee2/
+*.log

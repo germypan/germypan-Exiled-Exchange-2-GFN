@@ -1,0 +1,30 @@
+# Analisi tecnica · 24 dicembre 2026
+
+## EE2 — base del progetto
+
+[Kvan7/Exiled-Exchange-2](https://github.com/Kvan7/Exiled-Exchange-2/tree/a025aebee21c7cda8076186806df482bba791204), versione 1.0.104. MIT, attribuzione in upstream/EE2-LICENSE. AI_POLICY.md chiede di non utilizzare agenti o blocchi generati da LLM. Questo progetto non invia patch al repository originale. Compila il renderer intatto e usa l'app ufficiale esterna. Il bridge è indipendente e non eredita il sistema di aggiornamento di EE2.
+
+- main/src/windowing/GameWindow.ts si aggancia al titolo della finestra, non al processo PoE2. Il titolo predefinito è Path of Exile 2; cambiarlo richiede riavvio. Il titolo GFN può variare in base a client e sessione.
+- main/src/shortcuts/Shortcuts.ts richiede un nuovo testo agli appunti e invia la combinazione di copia. HostClipboard.ts elimina un oggetto già presente e attende un cambiamento per circa 500 ms. Perciò scrivere prima negli appunti e poi premere Ctrl+D è fragile.
+- renderer/src/web/overlay/WidgetMenu.vue accetta un incolla manuale. handleItemPaste invia MAIN->CLIENT::item-text con target price-check e focusOverlay=true. PriceCheckWindow.vue usa parseClipboard e, se va a buon fine, accoda la richiesta dei prezzi. È il punto di integrazione scelto. Nessun accesso all'IPC privato.
+- Parser.ts supporta più lingue ma non l'italiano nella revisione esaminata. Il bridge accetta solo il formato inglese. I dati dei modificatori restano interi. Per le Waystone l'analisi del parser è distinta dall'eventuale pannello di controllo mappe.
+- [Download ufficiale](https://kvan7.github.io/Exiled-Exchange-2/download): GFN non è supportato direttamente. Il prototipo non cambia questa dichiarazione; il percorso manuale deve essere collaudato.
+
+## Avonae — riferimento non incorporato
+
+[GFNPoEPriceCheck-new](https://github.com/Avonae/GFNPoEPriceCheck-new/tree/f6dfba81cabd50ddb5a4846c70b0c54ba1995d1d). Nessuna licenza identificata nella revisione. Il README descrive Awakened PoE Trade, non un test di EE2 su PoE2. Lo script AutoIt apre Steam, incolla in un documento Google condiviso e recupera il testo con curl. Dipende da ritardi, posizioni del mouse e dalla struttura del documento. Disattiva la verifica TLS nel trasferimento e include comandi di chat e inviti. Non è stato eseguito né copiato. Da scartare per questo progetto.
+
+## Minijinski — riferimento per il trasporto
+
+[poe2-geforce-overlay](https://gitlab.com/Minijinski/poe2-geforce-overlay/-/tree/356c15716d88552bbb2a259285e91343776fa71d), MIT, copyright Minijinski 2026. relay/server.py espone una pagina di ricezione e un secondo servizio di controllo locale. La pagina intercetta l'incolla, riporta focus e conferme. windows/gfn_ee2.py gestisce la sequenza di tasti, attende il nuovo testo dopo la scorciatoia di EE2 e ripristina gli appunti. L'autore dichiara prove reali su macOS, non su Windows. I 18 test HTTP del relay originale sono passati localmente; non certificano la compatibilità GFN.
+Il nostro bridge reimplementa il concetto in C# e non usa l'agente Windows né il codice originale. Un solo servizio in loopback, nessuna API di lettura degli oggetti, niente simulazione dei tasti. L'utente conferma ogni copia. Il rischio residuo è il testo vecchio negli appunti remoti: il nome mostrato è un controllo umano, non una garanzia.
+
+## Nokranger — alternativa futura
+
+[poe-price-check](https://github.com/nokranger/poe-price-check/tree/5d7eefb616691c3d74e38988a7a24dbb641cd5af), MIT, copyright Nokranger 2026. capture.py e ocr/windows_ocr.py usano acquisizione locale e Windows.Media.Ocr. matcher.py, normalizer.py e clip_price.py distinguono approssimazione OCR da corrispondenza esatta del testo. Prezzi da poe.ninja, anche ricerca trade per casi specifici. Utile per valute e nomi riconoscibili, non equivalente al parser di EE2: una cifra o una riga di affisso errata può cambiare la stima. Non è stato incorporato.
+
+## Verifiche e limiti
+
+Compilazione del renderer EE2 con Node 24, 403 test originali del parser, 45 verifiche del bridge e confronto di 7 oggetti con parseClipboard, incluso l'esempio di valuta. Build win-x64 con SDK .NET 8.0.428, runtime 8.0.34. Prove eseguite su Linux. Non verificati: applicazione Windows, appunti nativi, browser Steam, rete Cloudflare, aggancio GFN e mercato live. Nessun test automatico esegue azioni di gioco.
+
+Il Quick Tunnel è un servizio di prova, non una garanzia di disponibilità. Il token casuale protegge l'accesso ma chi possiede il link può inviare testo. Il server accetta solo testo di forma compatibile, non autentica l'oggetto. Non conserva un archivio. Il browser può conservare il link nella cronologia; a fine sessione l'indirizzo viene invalidato. Gli appunti del PC restano sotto il controllo dell'utente.

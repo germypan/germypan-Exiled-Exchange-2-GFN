@@ -1,0 +1,7 @@
+Item Class: Currency
+Rarity: Currency
+Exalted Orb
+--------
+Stack Size: 1/20
+--------
+Enchants a rare item with a new random modifier
