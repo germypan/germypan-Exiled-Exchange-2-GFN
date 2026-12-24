@@ -68,10 +68,10 @@ sealed class Engine : IDisposable
     {
         try
         {
-            var rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token);
+            var rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token).ConfigureAwait(false);
             if (rows.Length>0)
             {
-                var native = await ReadPositions(rows,league,token);
+                var native = await ReadPositions(rows,league,token).ConfigureAwait(false);
                 if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
                     return native with { Ocr = "Windows OCR" };
             }
@@ -81,8 +81,8 @@ sealed class Engine : IDisposable
             // WinRT is optional; the same captured bitmap works offline with Tesseract.
         }
         token.ThrowIfCancellationRequested();
-        var crops = await Task.Run(()=>Icons.ScreenReader.Primary(frame,x,y,token),token);
-        var fallback = await ReadScreen(crops,league,token);
+        var crops = await Task.Run(()=>Icons.ScreenReader.Primary(frame,x,y,token),token).ConfigureAwait(false);
+        var fallback = await ReadScreen(crops,league,token).ConfigureAwait(false);
         return fallback with { Ocr = "Tesseract" };
     }
 

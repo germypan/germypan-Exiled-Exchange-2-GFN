@@ -14,6 +14,8 @@ try {
         if (Test-Path "$env:ORB_PREVIEWS/test-error.txt") { Get-Content "$env:ORB_PREVIEWS/test-error.txt" }
         throw "Self-test Windows: $($test.ExitCode)"
     }
+    Get-Content "$env:ORB_PREVIEWS/ocr-test.txt"
+    Remove-Item "$env:ORB_PREVIEWS/ocr-test.txt"
     Write-Host 'Self-test Windows: anteprima, finestre, parser EE2 integrato, OCR locale, filtri, SkiaSharp.'
     New-Item -ItemType Directory -Path upload | Out-Null
     Copy-Item -Path $env:ORB_PREVIEWS -Destination upload/Previews -Recurse

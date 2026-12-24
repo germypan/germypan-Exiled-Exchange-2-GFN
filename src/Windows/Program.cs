@@ -367,7 +367,10 @@ internal sealed partial class BridgeWindow : Form
         var byPosition = engine.ReadPositions(positioned,"Standard",default).GetAwaiter().GetResult();
         if (byPosition.ScreenText != recognized.ScreenText)
             throw new InvalidOperationException("Positioned OCR did not select the same tooltip.");
-        var automaticRead = engine.ReadPrimary(sample,-100,340,"Standard",default).GetAwaiter().GetResult();
+        // The self-test runs before the WinForms message loop starts.
+        var automaticRead = Task.Run(()=>engine.ReadPrimary(sample,-100,340,"Standard",default)).GetAwaiter().GetResult();
+        if (Environment.GetEnvironmentVariable("ORB_PREVIEWS") is { } previewFolder)
+            File.WriteAllText(Path.Combine(previewFolder,"ocr-test.txt"), "Synthetic tooltip: " + automaticRead.Ocr);
         if (automaticRead.ScreenText == null || !automaticRead.ScreenText.Contains("Ruby Ring"))
             throw new InvalidOperationException("Automatic OCR failed.");
         var rawText = engine.ReadText(crops,default).GetAwaiter().GetResult();
