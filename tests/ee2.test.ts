@@ -19,7 +19,7 @@ it("EE2: bridge loopback", async () => {
     setupTests();
     await init("en");
     for (const [name, text] of Object.entries(fixtures)) {
-        const original = parseClipboard(text);
+        const original = parseClipboard(text.replaceAll("\r\n", "\n"));
         const result = parseClipboard(received[name]);
         expect(original.isOk(), name).toBe(true);
         expect(result.isOk(), name).toBe(true);
