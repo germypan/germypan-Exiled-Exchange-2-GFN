@@ -55,3 +55,7 @@ In EE2 1.0.104 il campo del menu ha il segnaposto inglese Price check (Ctrl + V)
 ## 0.3.0 — ricerca autonoma
 
 Sostituisce il passaggio a EE2 della 0.2.2. Il parser, i filtri e i dati inglesi sono compilati in un modulo eseguito da Node incluso nel pacchetto. La build adatta in memoria Parser.ts per usare parseModifiersPoe2 anche nel formato breve. I dati di fallback vengono dalle fixture della revisione fissata. Il testo completo viene analizzato sul PC; la richiesta al mercato contiene i filtri, non gli appunti. Il client interroga gli endpoint web trade2 senza account, limita la frequenza e mostra fino a 10 annunci. Le risposte del mercato sono simulate nei test; disponibilità e dati attuali non sono garantiti. Nessuna equivalenza completa con i widget di EE2.
+
+## 0.4.0 — Ctrl+D senza passaggi manuali
+
+In locale l’app richiede una sola copia al gioco e legge gli appunti soltanto durante quella richiesta. Su GFN usa una cattura del monitor, isola la zona del tooltip e riconosce le righe con Tesseract.js-core e tessdata_fast inglese inclusi. Il testo ricostruito viene interpretato con le tabelle e i filtri di EE2. La cattura non viene salvata o trasmessa. Nella finestra dei risultati possono comparire affissi o valori parziali: non tutte le righe mancanti sono rilevabili. Il test automatico riproduce una schermata sintetica e non controlla il client reale. I bridge locale e Steam restano opzioni manuali.

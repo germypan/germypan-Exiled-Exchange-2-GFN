@@ -49,6 +49,8 @@ jobs:
       - name: Integra il parser e i filtri di EE2 e verifica il motore autonomo
         shell: pwsh
         run: |
+          node scripts/build-ocr.mjs
+          if ($LASTEXITCODE -ne 0) { throw "OCR build failed" }
           node scripts/build-engine.mjs
           if ($LASTEXITCODE -ne 0) { throw "Build motore fallita" }
           node tests/engine.test.mjs
@@ -60,7 +62,11 @@ jobs:
         run: node tests/steam.test.mjs
       - name: Verifica il passaggio relay → parser
         shell: pwsh
-        run: ./tests/verify.ps1
+        run: |
+          $env:ORB_TEST_CROP = Join-Path $env:RUNNER_TEMP "screen.json"
+          ./tests/verify.ps1
+          node tests/screen.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "OCR and filter test failed" }
       - name: Compila, verifica l’app Windows e collauda l’installer
         shell: pwsh
         run: ./tests/pack.ps1

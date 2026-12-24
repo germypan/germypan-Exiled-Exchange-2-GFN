@@ -41,7 +41,7 @@ const bundle = await require('esbuild').build({
   minify:true, legalComments:'external', metafile:true,
   define:{'import.meta.env.BASE_URL':'"/"','process.env.NODE_ENV':'"production"','import.meta.vitest':'undefined'},
   alias:{'@':join(renderer,'src')}, nodePaths:[join(renderer,'node_modules')],
-  loader:{'.ndjson':'text','.bin':'binary'},
+  loader:{'.ndjson':'text','.bin':'binary','.traineddata':'binary'},
   plugins:[{name:'orbscope',setup(build){
     // Use EE2's own compact-modifier parser for sections not handled by the advanced one.
     // Patch only the in-memory copy, and fail if the pinned entry point changes.

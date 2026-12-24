@@ -3,6 +3,7 @@ namespace Gfn;
 public sealed record Item(string Text, string Name, string Class, string Rarity, string Language, string Label)
 {
     public const int Limit = 32768;
+    public bool FromScreen { get; init; }
     // Only the two header labels are interpreted. The remaining text is passed intact to the parser.
     private static readonly (string Code, string Class, string Rarity)[] Headers =
     [

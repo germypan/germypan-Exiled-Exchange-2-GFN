@@ -4,7 +4,7 @@ namespace Gfn;
 
 internal sealed partial class BridgeWindow
 {
-    readonly CheckBox automatic = new() { Text = "Ctrl+D / Ctrl+C in gioco" };
+    readonly CheckBox automatic = new() { Text = "Ctrl+D in game" };
     readonly ComboBox marketLeague = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     readonly QuickPrices prices = new();
     readonly System.Windows.Forms.Timer gameTimer = new() { Interval = 180 };
@@ -25,9 +25,8 @@ internal sealed partial class BridgeWindow
         {
             if (automatic.Checked)
             {
-                sequence = GameInput.GetClipboardSequenceNumber();
                 gameTimer.Start();
-                shortcutStatus.Text = "In PoE2: Ctrl+D o Ctrl+C. In GFN: Ctrl+D legge lo schermo.";
+                shortcutStatus.Text = "Hover over an item and press Ctrl+D.";
             }
             else
             {
@@ -36,7 +35,7 @@ internal sealed partial class BridgeWindow
                 game = IntPtr.Zero;
                 mode = GameClient.None;
                 CancelSearch();
-                shortcutStatus.Text = "Copia e scorciatoia disattivate. L’incolla avvia sempre la ricerca.";
+                shortcutStatus.Text = "In-game shortcut disabled.";
             }
         };
         gameTimer.Tick += (_, _) => MonitorGame();
@@ -59,10 +58,14 @@ internal sealed partial class BridgeWindow
             var names = await prices.Leagues(cancel.Token);
             if (closing) return;
             marketLeague.Items.AddRange(names);
-            if (names.Length == 1) marketLeague.SelectedIndex = 0;
-            if (names.Length == 0) shortcutStatus.Text = "Nessuna lega disponibile. Riapri l’elenco per riprovare.";
+            if (names.Length > 0)
+            {
+                var index = Array.FindIndex(names,n=>!n.Contains("Hardcore",StringComparison.OrdinalIgnoreCase) && !n.StartsWith("HC ",StringComparison.OrdinalIgnoreCase) && n!="Standard");
+                marketLeague.SelectedIndex = Math.Max(0,index);
+            }
+            if (names.Length == 0) shortcutStatus.Text = "No leagues available. Reopen the league list to retry.";
         }
-        catch (Exception) when (!closing) { shortcutStatus.Text = "Rete o leghe non disponibili. Riapri l’elenco per riprovare."; }
+        catch (Exception) when (!closing) { shortcutStatus.Text = "Could not load leagues. Reopen the league list to retry."; }
         catch (Exception) when (closing) { }
         finally { loadingLeagues = false; }
     }
@@ -77,26 +80,28 @@ internal sealed partial class BridgeWindow
     {
         if (closing || !automatic.Checked) return;
         var active = GameInput.Active;
-        var latest = GameInput.GetClipboardSequenceNumber();
+        var latest = copying ? GameInput.GetClipboardSequenceNumber() : 0;
         if (active != game)
         {
+            if (results is {Visible:true} && active != results.Handle && active != Handle)
+                results.Hide();
             UnregisterShortcut();
             game = active;
             mode = GameInput.Identify(active);
             lastAttempt = 0;
         }
-        if (mode == GameClient.None) { sequence = latest; return; }
+        if (mode == GameClient.None) return;
         if (!registered && Environment.TickCount64 - lastAttempt >= 1500)
         {
             lastAttempt = Environment.TickCount64;
             registered = GameInput.Register(Handle);
             shortcutStatus.Text = registered
-                ? (mode == GameClient.Local ? "PoE2: Ctrl+D o Ctrl+C cerca l’oggetto." : "GFN: Ctrl+D cerca dal tooltip o dall’icona.")
-                : "Ctrl+D occupato. Usa Ctrl+C in locale o libera la scorciatoia.";
+                ? (mode == GameClient.Local ? "PoE2: hover over an item and press Ctrl+D." : "GeForce NOW: hover over an item and press Ctrl+D.")
+                : "Ctrl+D is in use. Close the other price checker or change its shortcut.";
         }
-        if (!AutoLookup.IsFresh(sequence, latest)) return;
-        if (mode == GameClient.Local && (GameInput.Owner(GameInput.GetClipboardOwner()) == GameInput.Owner(active)
-            || (copying && GameInput.Active == active)))
+        if (!copying || !AutoLookup.IsFresh(sequence, latest)) return;
+        if (mode == GameClient.Local && GameInput.Active == active &&
+            GameInput.Owner(GameInput.GetClipboardOwner()) == GameInput.Owner(active))
         {
             try
             {
@@ -132,16 +137,31 @@ internal sealed partial class BridgeWindow
         {
             Current.Clear(); RefreshItem();
             var token = BeginSearch();
-            if (marketLeague.SelectedIndex < 0) { Present("Scegli la lega in OrbScope prima di cercare.", cursor); return; }
+            if (marketLeague.SelectedIndex < 0) { Present("Select a league in OrbScope.", cursor); return; }
             var league = marketLeague.Text;
-            Present("GFN · ricerca in corso…", cursor, false);
+            notice.Text = "Reading tooltip…";
             try
             {
-                var result = await prices.ScreenPrice(cursor, league, token);
-                if (!token.IsCancellationRequested && !closing) Present(result, cursor);
+                // Wait for the previous overlay to disappear before a new single capture.
+                await Task.Delay(90,token);
+                if (GameInput.Active != window || Math.Abs(Cursor.Position.X-cursor.X)>16 || Math.Abs(Cursor.Position.Y-cursor.Y)>16) return;
+                var bounds = Screen.FromPoint(cursor).Bounds;
+                using var frame = await Task.Run(() => IconWindow.Screenshot(bounds),token);
+                var crops = await Task.Run(() => Icons.ScreenReader.Capture(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,token),token);
+                var query = await engine.ReadScreen(crops,league,token);
+                if (token.IsCancellationRequested || closing || GameInput.Active != window || league != marketLeague.Text) return;
+                if (query.ScreenText != null && Item.Parse(query.ScreenText) is { } item)
+                {
+                    Current.Add(item with { FromScreen=true });
+                    RefreshItem(query);
+                    return;
+                }
+                var fallback = await prices.IconPrice(frame,bounds,cursor,league,token);
+                if (!token.IsCancellationRequested && !closing && GameInput.Active == window)
+                    Present(fallback ?? query.Error ?? "No reliable tooltip. Try a larger game UI.",cursor);
             }
             catch (Exception) when (!token.IsCancellationRequested && !closing)
-            { Present("Cattura o prezzi non disponibili. Controlla rete e modalità finestra.", cursor); }
+            { Present("Could not read the tooltip. Try borderless mode and check your connection.",cursor); }
             catch (Exception) when (token.IsCancellationRequested || closing) { }
             return;
         }
@@ -149,19 +169,19 @@ internal sealed partial class BridgeWindow
         var stamp = ++copyTime;
         try
         {
-            for (int i = 0; i < 30 && !GameInput.Ready; i++) await Task.Delay(20);
+            for (int i = 0; i < 100 && !GameInput.Ready; i++) await Task.Delay(20);
             if (closing || !automatic.Checked || game != window || !copying || stamp != copyTime) return;
             CancelSearch();
             Current.Clear(); RefreshItem();
             sequence = GameInput.GetClipboardSequenceNumber();
-            if (!GameInput.CopyOnce(window)) { Present("Copia non riuscita. Riprova con Ctrl+C.", cursor); return; }
-            for (int i = 0; i < 16 && copying && !closing && automatic.Checked && stamp == copyTime; i++)
+            if (!GameInput.CopyOnce(window)) { Present("Could not read the item. Try Ctrl+D again.", cursor); return; }
+            for (int i = 0; i < 32 && copying && !closing && automatic.Checked && stamp == copyTime; i++)
             {
                 await Task.Delay(45);
                 MonitorGame();
             }
             if (copying && !closing && automatic.Checked && stamp == copyTime)
-                Present("Nessuna nuova copia di PoE2. Controlla il cursore e riprova.", cursor);
+                Present("No item received. Hover over the item and press Ctrl+D again.", cursor);
         }
         finally { if (stamp == copyTime) copying = false; }
     }
@@ -207,7 +227,7 @@ internal sealed partial class BridgeWindow
         }
     }
 
-    async void Search(Receipt receipt, int[]? enabled = null, bool refine = false)
+    async void Search(Receipt receipt, int[]? enabled = null, bool refine = false, Query? prepared = null)
     {
         var token = BeginSearch(refine);
         var inbox = Current;
@@ -218,10 +238,10 @@ internal sealed partial class BridgeWindow
         if (!Fresh()) return;
         if (marketLeague.SelectedIndex < 0)
         {
-            Present("Scegli una lega in OrbScope per avviare la ricerca.", cursor);
+            Present("Select a league in OrbScope.", cursor);
             return;
         }
-        notice.Text = $"Ricerca: {item.Label}…";
+        notice.Text = $"Searching: {item.Label}…";
         Query? query = null;
         try
         {
@@ -233,31 +253,33 @@ internal sealed partial class BridgeWindow
                 if (!Fresh()) return;
                 if (price != null) { Present(price,cursor); return; }
             }
-            query = await engine.Parse(item,league,enabled,token);
+            query = prepared ?? await engine.Parse(item,league,enabled,token);
             if (!Fresh()) return;
             if (query.Error != null) throw new TradeError(query.Error);
             if (results == null || results.IsDisposed)
                 results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true));
             showResults.Enabled = true;
-            results.UpdateResults(query,null,"Cerco gli annunci in " + league + "…");
+            results.UpdateResults(query,null,"Looking up listings in " + league + "…");
             if (ContainsFocus || relay != null && mode == GameClient.None) OpenResults();
+            else if (!results.Visible) results.ShowOverlay(cursor);
             var found = await trade.Search(league,query,token);
             if (!Fresh()) return;
-            var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} modificatori non riconosciuti";
+            var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} unrecognized lines";
+            if (item.FromScreen) warning += " · OCR";
             var description = found.Offers.Length == 0
-                ? (found.Total == 0 ? "Nessun annuncio. Prova a ridurre i filtri." : "Nessun prezzo disponibile nei primi annunci.")
-                : $"{found.Offers.Length} annunci con prezzo su {found.Total} risultati in {league}.";
+                ? (found.Total == 0 ? "No listings. Try fewer filters." : "No prices in the first listings.")
+                : $"{found.Offers.Length} priced listings out of {found.Total} results in {league}.";
             if (!results.IsDisposed) results.UpdateResults(query,found,description + warning);
             string message = found.Offers.FirstOrDefault() is { } first
-                ? $"Primo annuncio: {first.Amount:0.########} {first.Currency} · {found.Total} risultati\n{item.Name} · {league}"
+                ? $"First listing: {first.Amount:0.########} {first.Currency} · {found.Total} results\n{item.Name} · {league}"
                 : description;
-            Present(message + warning, cursor);
+            Present(message + warning, cursor, results.IsDisposed || !results.Visible);
         }
         catch (Exception ex)
         {
             if (!Fresh()) return;
             var message = ex is TradeError error ? error.Message :
-                "Ricerca non disponibile. Controlla rete e lega, poi riprova.";
+                "Search unavailable. Check your connection and league.";
             if (query != null && results is { IsDisposed:false }) results.UpdateResults(query,null,message);
             Present(message,cursor);
         }

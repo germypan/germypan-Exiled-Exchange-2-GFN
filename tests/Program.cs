@@ -80,6 +80,7 @@ if (args.Length == 2)
 IconTests.Run(Check);
 BridgeTests.Run(Check);
 AutomaticTests.Run(Check);
+ScreenTests.Run(Check,Environment.GetEnvironmentVariable("ORB_TEST_CROP"));
 await TradeTests.Run(Check);
 Console.WriteLine($"{count} verifiche superate");
 sealed class Clock : TimeProvider

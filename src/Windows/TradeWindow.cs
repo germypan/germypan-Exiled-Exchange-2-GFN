@@ -7,9 +7,9 @@ sealed class TradeWindow : Form
     readonly CheckedListBox filters = new() { Dock = DockStyle.Fill, CheckOnClick = true, HorizontalScrollbar = true };
     readonly ListView offers = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
     readonly Label summary = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
-    readonly Button apply = new() { Text = "Applica filtri", AutoSize = true };
-    readonly Button site = new() { Text = "Apri sul sito", AutoSize = true };
-    readonly Button reset = new() { Text = "Reimposta", AutoSize = true };
+    readonly Button apply = new() { Text = "Apply filters", AutoSize = true };
+    readonly Button site = new() { Text = "Open trade", AutoSize = true };
+    readonly Button reset = new() { Text = "Reset", AutoSize = true };
     string? link;
     bool updating;
 
@@ -40,10 +40,10 @@ sealed class TradeWindow : Form
             list.BackColor = Color.FromArgb(31,44,52);
             list.ForeColor = Color.White;
         }
-        offers.Columns.Add("Prezzo", 100);
-        offers.Columns.Add("Valuta", 155);
-        offers.Columns.Add("Oggetto", 315);
-        offers.Columns.Add("Venditore", 205);
+        offers.Columns.Add("Price", 100);
+        offers.Columns.Add("Currency", 155);
+        offers.Columns.Add("Item", 315);
+        offers.Columns.Add("Seller", 205);
         layout.Controls.Add(summary,0,0);
         layout.Controls.Add(filters,0,1);
         layout.Controls.Add(buttons,0,2);
@@ -57,15 +57,28 @@ sealed class TradeWindow : Form
             filters.Items.Add(m.Name.Trim() + bounds, m.Enabled);
         }
         apply.Enabled = reset.Enabled = filters.Items.Count != 0;
+        KeyPreview = true;
+        KeyDown += (_,e)=> { if (e.KeyCode == Keys.Escape) Hide(); };
         apply.Click += (_,_) => search(filters.CheckedIndices.Cast<int>().ToArray());
         reset.Click += (_,_) => search(null);
         site.Click += (_,_) =>
         {
             if (link == null) return;
             try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); }
-            catch (System.ComponentModel.Win32Exception) { summary.Text = "Non riesco ad aprire il browser."; }
+            catch (System.ComponentModel.Win32Exception) { summary.Text = "Could not open the browser."; }
         };
-        filters.ItemCheck += (_,_) => { if (!updating) summary.Text = "Filtri modificati. Premi Applica filtri per aggiornare gli annunci."; };
+        filters.ItemCheck += (_,_) => { if (!updating) summary.Text = "Filters changed. Click Apply filters to refresh."; };
+    }
+
+    internal void ShowOverlay(Point cursor)
+    {
+        var area = Screen.FromPoint(cursor).WorkingArea;
+        StartPosition = FormStartPosition.Manual;
+        TopMost = true;
+        ShowInTaskbar = false;
+        int left = cursor.X < area.Left + area.Width / 2 ? area.Right - Width - 12 : area.Left + 12;
+        Location = new Point(Math.Max(area.Left,left),area.Top + 20);
+        Show();
     }
 
     protected override bool ShowWithoutActivation => true;

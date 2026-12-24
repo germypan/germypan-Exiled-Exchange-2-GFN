@@ -1,0 +1,38 @@
+using SkiaSharp;
+using Gfn.Icons;
+using System.Text.Json;
+
+public static class ScreenTests
+{
+    static SKBitmap Sample()
+    {
+        // Synthetic tooltip: no game assets or screenshot files in the release.
+        var bitmap = new SKBitmap(1280,720);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(new SKColor(108,105,110));
+        using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        canvas.DrawRect(190, 160, 560, 340, paint);
+        paint.Color = new SKColor(188,152,59);
+        canvas.DrawRect(190,160,560,5,paint);
+        canvas.DrawRect(190,255,560,4,paint);
+        using var typeface = SKTypeface.FromFamilyName(OperatingSystem.IsWindows() ? "Arial" : "DejaVu Sans");
+        using var font = new SKFont(typeface,30);
+        var lines = new[]{"DOOM LOOP","RUBY RING","RING","ITEM LEVEL: 78","+98 TO MAXIMUM LIFE","+37% TO COLD RESISTANCE"};
+        for(int i=0;i<lines.Length;i++)
+        {
+            paint.Color = i<2 ? new SKColor(255,230,110) : new SKColor(178,165,255);
+            canvas.DrawText(lines[i],470,201+i*45,SKTextAlign.Center,font,paint);
+        }
+        return bitmap;
+    }
+
+    public static void Run(Action<bool,string> check, string? output)
+    {
+        using var bitmap = Sample();
+        var crops = ScreenReader.Capture(bitmap,802,340,default);
+        check(crops.Length==1 && crops[0].Width is >500 and <570 && crops[0].Height is >300 and <380, "tooltip: crop by cursor");
+        check(crops[0].Pixels.Any(p=>p==0) && crops[0].Pixels.Any(p=>p==255), "tooltip: text and background");
+        check(ScreenReader.Capture(bitmap,-1,0,default).Length==0, "tooltip: invalid pointer");
+        if (output != null) File.WriteAllText(output,JsonSerializer.Serialize(crops,new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+    }
+}

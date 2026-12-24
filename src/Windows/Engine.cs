@@ -22,7 +22,7 @@ sealed class Engine : IDisposable
     DirectoryInfo? folder;
     bool closed;
     static Stream Resource(string name) => typeof(Engine).Assembly.GetManifestResourceStream("OrbScope." + name)
-        ?? throw new InvalidDataException("Motore non incluso.");
+        ?? throw new InvalidDataException("Missing parser.");
 
     Process Start()
     {
@@ -39,7 +39,7 @@ sealed class Engine : IDisposable
             var binary = Path.Combine(folder.FullName, "node.exe");
             using var check = File.OpenRead(binary);
             if (Convert.ToHexString(SHA256.HashData(check)) != "48D1892809AC34D21AED7B21B3FBF6D6A4273B34A6637215E02F2D8FCEFCB38E")
-                throw new InvalidDataException("Runtime non valido.");
+                throw new InvalidDataException("Invalid runtime.");
             var info = new ProcessStartInfo(binary)
             {
                 WorkingDirectory=folder.FullName, UseShellExecute=false, CreateNoWindow=true,
@@ -56,22 +56,27 @@ sealed class Engine : IDisposable
     }
 
     internal Task<Query> Parse(Item item, string league, int[]? enabled, CancellationToken token) =>
+        item.Language == "en" ? Execute(new { text=item.Text,league,enabled }, token) :
+        throw new TradeError("Set the game language to English.");
+    internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token) =>
+        Execute(new { crops,league }, token);
+    Task<Query> Execute(object request, CancellationToken token) =>
         Task.Run(async () =>
         {
-            if (item.Language != "en") throw new TradeError("Per i filtri imposta PoE2 in inglese e ricopia l’oggetto.");
+
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(12));
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
             var ct = timeout.Token;
             using var proc = Start();
             using var stop = ct.Register(()=>{ try { if (!proc.HasExited) proc.Kill(); } catch (Exception) {} });
             var result = proc.StandardOutput.ReadToEndAsync(ct);
             var errors = proc.StandardError.ReadToEndAsync(ct);
-            await proc.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {text=item.Text,league,enabled}).AsMemory(),ct);
+            await proc.StandardInput.WriteLineAsync(JsonSerializer.Serialize(request).AsMemory(),ct);
             using (var code = Resource("engine.js")) await code.CopyToAsync(proc.StandardInput.BaseStream,ct);
             proc.StandardInput.Close();
             await proc.WaitForExitAsync(ct);
             await errors;
-            if (proc.ExitCode != 0) throw new TradeError("Analisi non riuscita. Verifica il testo e riprova.");
+            if (proc.ExitCode != 0) throw new TradeError("Could not read the item. Try again.");
             return JsonSerializer.Deserialize<Query>(await result, new JsonSerializerOptions(JsonSerializerDefaults.Web))
                 ?? throw new InvalidDataException();
         },token);

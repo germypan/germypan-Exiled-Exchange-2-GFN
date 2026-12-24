@@ -20,9 +20,9 @@ internal static class Program
 
 internal sealed partial class BridgeWindow : Form
 {
-    readonly Label state = new() { Text = "Nessuna sessione attiva. Puoi incollare il testo direttamente qui." };
-    readonly Label received = new() { Text = "Nessun oggetto in attesa." };
-    readonly Label notice = new() { Text = "Scegli la lega e incolla un oggetto in inglese." };
+    readonly Label state = new() { Text = "No active relay. Ctrl+D works without a relay." };
+    readonly Label received = new() { Text = "No item yet." };
+    readonly Label notice = new() { Text = "Select your league. Ctrl+D starts a search." };
     readonly TextBox url = new() { ReadOnly = true, ShortcutsEnabled = false };
     readonly TextBox preview = new()
     {
@@ -34,19 +34,19 @@ internal sealed partial class BridgeWindow : Form
         BackColor = Color.FromArgb(31, 44, 52),
         ForeColor = Color.White
     };
-    readonly Button local = new() { Text = "Prova locale" };
-    readonly Button steam = new() { Text = "Sessione Steam" };
-    readonly Button stop = new() { Text = "Chiudi sessione", Enabled = false };
-    readonly Button copyLink = new() { Text = "Copia indirizzo", Enabled = false };
-    readonly Button copy = new() { Text = "Copia testo", Enabled = false };
-    readonly Button retry = new() { Text = "Riprova", Enabled = false };
-    readonly Button icons = new() { Text = "Icone e prezzi" };
-    readonly Button paste = new() { Text = "Incolla oggetto" };
-    readonly Button quote = new() { Text = "Stima per nome", Enabled = false };
+    readonly Button local = new() { Text = "Local relay" };
+    readonly Button steam = new() { Text = "Steam relay" };
+    readonly Button stop = new() { Text = "Stop relay", Enabled = false };
+    readonly Button copyLink = new() { Text = "Copy URL", Enabled = false };
+    readonly Button copy = new() { Text = "Copy text", Enabled = false };
+    readonly Button retry = new() { Text = "Retry", Enabled = false };
+    readonly Button icons = new() { Text = "Icon prices" };
+    readonly Button paste = new() { Text = "Paste item" };
+    readonly Button quote = new() { Text = "By name", Enabled = false };
     readonly Button map = new() { Text = "Waystone", Enabled = false };
-    readonly Button clear = new() { Text = "Rimuovi", Enabled = false };
-    readonly Button showResults = new() { Text = "Risultati", Enabled = false };
-    readonly CheckBox pin = new() { Text = "In primo piano" };
+    readonly Button clear = new() { Text = "Clear", Enabled = false };
+    readonly Button showResults = new() { Text = "Results", Enabled = false };
+    readonly CheckBox pin = new() { Text = "Always on top" };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 300 };
     readonly CancellationTokenSource cancel = new();
     readonly Inbox manual = new();
@@ -64,7 +64,7 @@ internal sealed partial class BridgeWindow : Form
     public BridgeWindow()
     {
         var version = typeof(Program).Assembly.GetName().Version!.ToString(3);
-        Text = $"OrbScope · Prezzi PoE2   {version}";
+        Text = $"OrbScope · PoE2 Prices   {version}";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(660, 765);
@@ -90,7 +90,7 @@ internal sealed partial class BridgeWindow : Form
             if (emphasis) l.ForeColor = Color.FromArgb(255, 202, 130);
             Place(l, 18, y, 624, h);
         }
-        Note("Ricevi il testo dell’oggetto", 13, 26, true);
+        Note("Hover over an item in PoE2 or GeForce NOW and press Ctrl+D", 13, 26, true);
         Place(paste, 18, 42, 152, 37);
         Place(local, 179, 42, 135, 37);
         Place(steam, 323, 42, 157, 37);
@@ -98,26 +98,27 @@ internal sealed partial class BridgeWindow : Form
         Place(state, 18, 88, 624, 42);
         Place(url, 18, 137, 451, 30);
         Place(copyLink, 479, 131, 163, 37);
-        Note("Steam: apri l’indirizzo nel browser di Maiusc+Tab. Copia l’oggetto in PoE2 con Ctrl+C e incollalo nella pagina con Ctrl+V.", 175, 49);
+        Note("Set PoE2 to English. For GeForce NOW, keep the full tooltip visible. Steam relay and manual input are optional.", 175, 49);
         Place(received, 18, 229, 624, 46);
         Place(preview, 18, 277, 624, 137);
         Place(copy, 18, 423, 166, 37);
         Place(quote, 192, 423, 165, 37);
         Place(map, 365, 423, 134, 37);
         Place(clear, 507, 423, 135, 37);
-        Note("Per i modificatori copia il testo completo in inglese. In Risultati puoi cambiare i filtri e confrontare gli annunci.", 474, 52);
+        Note("Check the modifiers in Results. Screen recognition may miss some lines, especially in a compressed stream.", 474, 52);
         Place(showResults, 18, 530, 135, 37);
         Place(retry, 161, 530, 141, 37);
         Place(icons, 310, 530, 153, 37);
         Place(pin, 482, 530, 160, 37);
         Place(notice, 18, 575, 624, 48);
-        var updates = new Button { Text = "Aggiornamenti su GitHub" };
+        var updates = new Button { Text = "GitHub releases" };
         Place(updates, 18, 623, 235, 34);
         Place(automatic, 18, 667, 248, 36);
         Place(marketLeague, 285, 669, 357, 32);
         Place(shortcutStatus, 18, 709, 624, 48);
-        shortcutStatus.Text = "Scegli la lega. Attiva la casella per cercare dalla copia in gioco.";
+        shortcutStatus.Text = "Select the league and use Ctrl+D in game.";
         InitAutomatic();
+        automatic.Checked = true;
         updates.Click += (_, _) => OpenUpdates();
         received.ForeColor = Color.FromArgb(255, 202, 130);
         notice.ForeColor = Color.FromArgb(156, 224, 214);
@@ -141,7 +142,7 @@ internal sealed partial class BridgeWindow : Form
     async Task SelectTunnel()
     {
         if (MessageBox.Show(this, "La pagina sarà raggiungibile da Internet tramite Cloudflare. Chi ha l’indirizzo può inviare oggetti. Non condividerlo. Il testo incollato passa per Cloudflare. Vuoi avviare il tunnel?",
-            "Sessione Steam", MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            "Steam relay", MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         using var picker = new OpenFileDialog { Filter = "Cloudflared|cloudflared*.exe", Title = "Seleziona cloudflared.exe di Cloudflare" };
         if (picker.ShowDialog(this) == DialogResult.OK) await Start(picker.FileName);
     }
@@ -165,8 +166,8 @@ internal sealed partial class BridgeWindow : Form
                 origin = await tunnel.Start(cancel.Token);
             }
             url.Text = origin + relay.Path;
-            state.Text = binary == null ? "Prova locale: apri l’indirizzo nel browser di questo PC." :
-                "Sessione Steam attiva. Usa l’indirizzo solo nel browser di Steam.";
+            state.Text = binary == null ? "Local relay: apri l’indirizzo nel browser di questo PC." :
+                "Steam relay attiva. Usa l’indirizzo solo nel browser di Steam.";
             notice.Text = "Copia l’indirizzo per aprire la pagina.";
             stop.Enabled = copyLink.Enabled = true;
             nextCheck = DateTime.UtcNow.AddSeconds(15); failures = 0; paste.Enabled = true;
@@ -186,7 +187,7 @@ internal sealed partial class BridgeWindow : Form
         timer.Stop(); CancelSearch(); manual.Clear();
         stop.Enabled = copyLink.Enabled = copy.Enabled = false;
         url.Clear();
-        received.Text = "Nessun oggetto in attesa.";
+        received.Text = "No item yet.";
         displayed = null; preview.Clear(); map.Enabled = quote.Enabled = clear.Enabled = retry.Enabled = false;
         try { tunnel?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { notice.Text = "Verifica che cloudflared sia terminato."; }
@@ -245,7 +246,7 @@ internal sealed partial class BridgeWindow : Form
         if (closing || current != tunnel || working) return;
         nextCheck = DateTime.UtcNow.AddSeconds(15);
         failures = ok ? 0 : failures + 1;
-        state.Text = ok ? "Sessione Steam attiva. Usa il link solo nel browser di Steam." :
+        state.Text = ok ? "Steam relay attiva. Usa il link solo nel browser di Steam." :
             $"Link non raggiungibile ({failures}/3). Nuova verifica tra 15 s.";
         if (failures >= 3)
         {
@@ -254,7 +255,7 @@ internal sealed partial class BridgeWindow : Form
         }
     }
 
-    void RefreshItem()
+    void RefreshItem(Query? prepared = null)
     {
         var next = Current.Snapshot();
         if (ReferenceEquals(next, displayed)) return;
@@ -265,16 +266,16 @@ internal sealed partial class BridgeWindow : Form
         if (next == null)
         {
             CancelSearch();
-            received.Text = "Nessun oggetto in attesa.";
+            received.Text = "No item yet.";
             preview.Clear();
-            notice.Text = "Il testo in attesa è stato rimosso o è scaduto.";
+            notice.Text = "Item cleared or expired.";
             return;
         }
         var item = next.Item;
-        received.Text = $"#{next.Id} · {item.Language} · {item.Rarity} · {item.Label}";
+        received.Text = $"{(item.FromScreen ? "OCR" : "PoE2")} · {item.Rarity} · {item.Label}";
         preview.Text = item.Text.ReplaceLineEndings("\r\n");
         preview.SelectionStart = 0; preview.ScrollToCaret();
-        if (!selfTest) Search(next);
+        if (!selfTest) Search(next, prepared: prepared);
     }
 
     void PasteLocal()
@@ -285,7 +286,7 @@ internal sealed partial class BridgeWindow : Form
             if (item == null) { notice.Text = "Gli appunti non contengono un oggetto PoE2 valido."; return; }
             Current.Add(item); RefreshItem();
         }
-        catch (ExternalException) { notice.Text = "Appunti occupati. Riprova."; }
+        catch (ExternalException) { notice.Text = "Appunti occupati. Retry."; }
     }
     void CopyItem()
     {
@@ -316,7 +317,7 @@ internal sealed partial class BridgeWindow : Form
     {
         selfTest = true;
         timer.Stop();
-        if (!Text.StartsWith("OrbScope · Prezzi PoE2", StringComparison.Ordinal) || Application.ProductName != "OrbScope")
+        if (!Text.StartsWith("OrbScope · PoE2 Prices", StringComparison.Ordinal) || Application.ProductName != "OrbScope")
             throw new InvalidOperationException("Identità del prodotto non valida.");
         manual.Add(Item.Parse("Item Class: Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 1/20\n")!);
         RefreshItem();
@@ -343,7 +344,7 @@ internal sealed partial class BridgeWindow : Form
     {
         if (text.Length == 0) return false;
         try { Clipboard.SetText(text, TextDataFormat.UnicodeText); sequence = GameInput.GetClipboardSequenceNumber(); notice.Text = message; return true; }
-        catch (ExternalException) { notice.Text = "Appunti occupati. Riprova."; return false; }
+        catch (ExternalException) { notice.Text = "Appunti occupati. Retry."; return false; }
     }
 
 }

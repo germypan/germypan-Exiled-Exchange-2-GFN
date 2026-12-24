@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Gfn;
 
 public sealed record Mod(int Index, string Name, bool Enabled, string? Min, string? Max);
-public sealed record Query(JsonElement Body, Mod[] Mods, string? Error, int Unknown);
+public sealed record Query(JsonElement Body, Mod[] Mods, string? Error, int Unknown, string? ScreenText = null);
 public sealed record Offer(decimal Amount, string Currency, string Seller, string Name);
 public sealed record Listings(string League, string Id, int Total, Offer[] Offers)
 {
@@ -28,7 +28,7 @@ public sealed class Trade : IDisposable
         {
             UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.3.1 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.4.0 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
@@ -40,17 +40,17 @@ public sealed class Trade : IDisposable
             var now = clock.GetUtcNow();
             var delay = result.Headers.RetryAfter?.Delta ?? result.Headers.RetryAfter?.Date - now ?? TimeSpan.FromMinutes(1);
             blocked = now + (delay >= TimeSpan.FromSeconds(5) ? delay : TimeSpan.FromSeconds(5));
-            throw new TradeError("Limite del mercato raggiunto. Attendi prima di riprovare.");
+            throw new TradeError("Market rate limit. Wait before trying again.");
         }
         if (result.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
-            throw new TradeError("Il mercato ha rifiutato la richiesta. Nessun prezzo disponibile.");
+            throw new TradeError("The market rejected the request. No prices available.");
         if (result.StatusCode == HttpStatusCode.BadRequest)
-            throw new TradeError("Ricerca rifiutata. Verifica la lega e i filtri.");
+            throw new TradeError("Search rejected. Check your league and filters.");
         result.EnsureSuccessStatusCode();
         var doc = JsonDocument.Parse(await result.Content.ReadAsByteArrayAsync(token));
         if (!doc.RootElement.TryGetProperty("error", out var error) || error.ValueKind == JsonValueKind.Null) return doc;
         doc.Dispose();
-        throw new TradeError("Il mercato non ha accettato i filtri. Controlla la lega.");
+        throw new TradeError("Check your league and filters.");
     }
 
     static string Id(JsonElement element, int maxLength = 128)
@@ -63,7 +63,7 @@ public sealed class Trade : IDisposable
     public async Task<Listings> Search(string league, Query query, CancellationToken token)
     {
         if (league.Length is 0 or > 100 || league is "." or ".." || league.Any(c=>char.IsControl(c) || c is '/' or '\\'))
-            throw new TradeError("Seleziona una lega valida.");
+            throw new TradeError("Select a valid league.");
         if (query.Error != null) throw new TradeError(query.Error);
         if (query.Body.ValueKind != JsonValueKind.Object || !query.Body.TryGetProperty("query",out _))
             throw new InvalidDataException();
@@ -71,7 +71,7 @@ public sealed class Trade : IDisposable
         try
         {
             var now = clock.GetUtcNow();
-            if (blocked > now) throw new TradeError("Limite del mercato. Attendi prima di riprovare.");
+            if (blocked > now) throw new TradeError("Market rate limit. Wait before trying again.");
             if (next > now) await Task.Delay(next - now, clock, token);
             token.ThrowIfCancellationRequested();
             next = clock.GetUtcNow().AddSeconds(5);
