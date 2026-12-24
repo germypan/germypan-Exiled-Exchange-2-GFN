@@ -4,11 +4,11 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.4.0
+## Ricerca automatica 0.4.1
 
-1. Avvia OrbScope. Verifica che **Ctrl+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+D. Verifica il prezzo senza azioni sugli appunti. In altri programmi Ctrl+D non deve interferire.
-2. Punta un raro e premi Ctrl+D. Confronta gli affissi in **Results**. Disattiva un filtro e premi **Apply filters**. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
-3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta, un unico, una Waystone e una gemma. Prova anche su un monitor secondario.
+1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In altri programmi Ctrl+Alt+D non deve interferire.
+2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Disattiva un filtro e premi **Apply filters**. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
+3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+Alt+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta, un unico, una Waystone e una gemma. Prova anche su un monitor secondario.
 4. Prova il tooltip piccolo o sfocato: non deve apparire una valutazione dell’equipaggiamento basata solo sul tipo. Se necessario riprova con una scala maggiore. Il test di integrazione usa un’immagine sintetica, non una partita dal vivo.
 
 ## A. Confronto locale, senza Steam

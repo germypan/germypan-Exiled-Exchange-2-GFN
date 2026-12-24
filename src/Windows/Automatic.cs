@@ -4,7 +4,7 @@ namespace Gfn;
 
 internal sealed partial class BridgeWindow
 {
-    readonly CheckBox automatic = new() { Text = "Ctrl+D in game" };
+    readonly CheckBox automatic = new() { Text = "Ctrl+Alt+D in game" };
     readonly ComboBox marketLeague = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     readonly QuickPrices prices = new();
     readonly System.Windows.Forms.Timer gameTimer = new() { Interval = 180 };
@@ -26,7 +26,7 @@ internal sealed partial class BridgeWindow
             if (automatic.Checked)
             {
                 gameTimer.Start();
-                shortcutStatus.Text = "Hover over an item and press Ctrl+D.";
+                shortcutStatus.Text = "Hover over an item and press Ctrl+Alt+D.";
             }
             else
             {
@@ -96,8 +96,8 @@ internal sealed partial class BridgeWindow
             lastAttempt = Environment.TickCount64;
             registered = GameInput.Register(Handle);
             shortcutStatus.Text = registered
-                ? (mode == GameClient.Local ? "PoE2: hover over an item and press Ctrl+D." : "GeForce NOW: hover over an item and press Ctrl+D.")
-                : "Ctrl+D is in use. Close the other price checker or change its shortcut.";
+                ? (mode == GameClient.Local ? "PoE2: hover over an item and press Ctrl+Alt+D." : "GeForce NOW: hover over an item and press Ctrl+Alt+D.")
+                : "Ctrl+Alt+D is in use. Close the other price checker or change its shortcut.";
         }
         if (!copying || !AutoLookup.IsFresh(sequence, latest)) return;
         if (mode == GameClient.Local && GameInput.Active == active &&
@@ -174,14 +174,14 @@ internal sealed partial class BridgeWindow
             CancelSearch();
             Current.Clear(); RefreshItem();
             sequence = GameInput.GetClipboardSequenceNumber();
-            if (!GameInput.CopyOnce(window)) { Present("Could not read the item. Try Ctrl+D again.", cursor); return; }
+            if (!GameInput.CopyOnce(window)) { Present("Could not read the item. Try Ctrl+Alt+D again.", cursor); return; }
             for (int i = 0; i < 32 && copying && !closing && automatic.Checked && stamp == copyTime; i++)
             {
                 await Task.Delay(45);
                 MonitorGame();
             }
             if (copying && !closing && automatic.Checked && stamp == copyTime)
-                Present("No item received. Hover over the item and press Ctrl+D again.", cursor);
+                Present("No item received. Hover over the item and press Ctrl+Alt+D again.", cursor);
         }
         finally { if (stamp == copyTime) copying = false; }
     }

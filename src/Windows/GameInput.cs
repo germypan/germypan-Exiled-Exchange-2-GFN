@@ -57,7 +57,9 @@ internal static class GameInput
         { return GameClient.None; }
     }
 
-    internal static bool Register(IntPtr hwnd) => RegisterHotKey(hwnd, Shortcut, 0x4002, (uint)Keys.D);
+    const uint ModAlt = 0x0001, ModControl = 0x0002, ModNoRepeat = 0x4000;
+    internal static bool Register(IntPtr hwnd) =>
+        RegisterHotKey(hwnd, Shortcut, ModControl | ModAlt | ModNoRepeat, (uint)Keys.D);
     internal static void Release(IntPtr hwnd) => UnregisterHotKey(hwnd, Shortcut);
     static bool Down(Keys key) => GetAsyncKeyState((int)key) < 0;
     internal static bool Ready => !Down(Keys.D) && !Down(Keys.ControlKey) && !Down(Keys.ShiftKey) && !Down(Keys.Menu)

@@ -12,13 +12,13 @@ export async function run({text, league, enabled, crops, lines}: {text:string, l
   let screen
   if (lines || crops) {
     const candidates = (lines ?? await readCrops(crops!)).map(fromScreen).filter(x=>x!=null)
-    if (new Set(candidates.map(x=>x.text)).size!==1) return {error:'No reliable tooltip. Hover over the item and press Ctrl+D again.'}
+    if (new Set(candidates.map(x=>x.text)).size!==1) return {error:'No reliable tooltip. Hover over the item and press Ctrl+Alt+D again.'}
     screen=candidates[0]
     text=screen.text
   }
   if (!text.startsWith("Item Class: ") || !text.includes("\nRarity: ")) return {error:"Incomplete item text."}
   const parsed = parseClipboard(text)
-  if (!parsed.isOk()) return {error:'Unrecognized item. Set PoE2 to English and press Ctrl+D.'}
+  if (!parsed.isOk()) return {error:'Unrecognized item. Set PoE2 to English and press Ctrl+Alt+D.'}
   const item = parsed._unsafeUnwrap()
   const {presets, active} = createPresets(item, {
     league, currency:null, listingType:'online', collapseListings:'app',

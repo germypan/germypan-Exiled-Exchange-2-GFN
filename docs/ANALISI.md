@@ -48,7 +48,7 @@ L'installer facoltativo per utente verifica SHA256 dell'eseguibile, rifiuta modi
 
 ## 0.2.2 — ricerca su richiesta
 
-La finestra principale avvia una ricerca per ogni nuova ricevuta, anche da Steam. Il controllo della ricevuta e l’annullamento impediscono di presentare risultati scaduti. La modalità in gioco è facoltativa. Ctrl+D è registrato solo con un client riconosciuto in primo piano; il percorso locale invia un singolo Ctrl+C dopo il rilascio dei tasti. Nessuna sequenza viene inviata in GFN. Il percorso remoto non usa la memoria del gioco.
+La finestra principale avvia una ricerca per ogni nuova ricevuta, anche da Steam. Il controllo della ricevuta e l’annullamento impediscono di presentare risultati scaduti. La modalità in gioco è facoltativa. Ctrl+Alt+D è registrato solo con un client riconosciuto in primo piano; il percorso locale invia un singolo Ctrl+C dopo il rilascio dei tasti. Nessuna sequenza viene inviata in GFN. Il percorso remoto non usa la memoria del gioco.
 
 In EE2 1.0.104 il campo del menu ha il segnaposto inglese Price check (Ctrl + V). OrbScope prova a impostare il valore del solo campo vuoto e visibile con Windows UI Automation. La conferma è lo svuotamento del campo, non l’esito di mercato. Se la finestra non espone il controllo resta la procedura manuale. Non sono usati IPC privati. Il browser Steam può negare la lettura degli appunti o non notificare il ritorno in primo piano. Vedi PROVA.md. Le indicazioni precedenti descrivono le versioni storiche.
 
@@ -56,6 +56,6 @@ In EE2 1.0.104 il campo del menu ha il segnaposto inglese Price check (Ctrl + V)
 
 Sostituisce il passaggio a EE2 della 0.2.2. Il parser, i filtri e i dati inglesi sono compilati in un modulo eseguito da Node incluso nel pacchetto. La build adatta in memoria Parser.ts per usare parseModifiersPoe2 anche nel formato breve. I dati di fallback vengono dalle fixture della revisione fissata. Il testo completo viene analizzato sul PC; la richiesta al mercato contiene i filtri, non gli appunti. Il client interroga gli endpoint web trade2 senza account, limita la frequenza e mostra fino a 10 annunci. Le risposte del mercato sono simulate nei test; disponibilità e dati attuali non sono garantiti. Nessuna equivalenza completa con i widget di EE2.
 
-## 0.4.0 — Ctrl+D senza passaggi manuali
+## 0.4.0 — Ricerca senza passaggi manuali
 
 In locale l’app richiede una sola copia al gioco e legge gli appunti soltanto durante quella richiesta. Su GFN usa una cattura del monitor, isola la zona del tooltip e riconosce le righe con Tesseract.js-core e tessdata_fast inglese inclusi. Il testo ricostruito viene interpretato con le tabelle e i filtri di EE2. La cattura non viene salvata o trasmessa. Nella finestra dei risultati possono comparire affissi o valori parziali: non tutte le righe mancanti sono rilevabili. Il test automatico riproduce una schermata sintetica e non controlla il client reale. I bridge locale e Steam restano opzioni manuali.

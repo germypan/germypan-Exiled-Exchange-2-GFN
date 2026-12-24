@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.4.0
+# OrbScope · Prezzi PoE2 — 0.4.1
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -8,13 +8,13 @@
 
 ## Ricerca automatica
 
-1. Avvia **OrbScope.exe**, controlla la lega (l’app sceglie in automatico una lega non Hardcore, se disponibile) e imposta PoE2 in inglese. **Ctrl+D in game** è attivo all’avvio. Se EE2 è aperto, chiudilo o libera la scorciatoia. Non avviare le app come amministratore.
-2. **PoE2 locale:** punta l’oggetto e premi **Ctrl+D**. OrbScope richiede una sola copia al gioco, legge il nuovo testo e avvia la ricerca. Non legge gli appunti in continuo e non ripristina il contenuto precedente.
-3. **GeForce NOW:** usa la finestra senza bordi. Quando il tooltip è visibile, premi **Ctrl+D**. OrbScope cattura il monitor sotto il mouse una sola volta e cerca nel tooltip nome, base e modificatori con OCR inglese integrato. Non richiede Steam, tunnel o pacchetto OCR di Windows. Le immagini non sono salvate né inviate a un server. Se il testo non è leggibile, tenta una stima per icona solo per voci univoche del catalogo. Non viene stimato un raro sulla sola base.
+1. Avvia **OrbScope.exe**, controlla la lega (l’app sceglie in automatico una lega non Hardcore, se disponibile) e imposta PoE2 in inglese. **Ctrl+Alt+D in game** è attivo all’avvio. OrbScope non registra più Ctrl+D. Non avviare le app come amministratore.
+2. **PoE2 locale:** punta l’oggetto e premi **Ctrl+Alt+D**. OrbScope richiede una sola copia al gioco, legge il nuovo testo e avvia la ricerca. Non legge gli appunti in continuo e non ripristina il contenuto precedente.
+3. **GeForce NOW:** usa la finestra senza bordi. Quando il tooltip è visibile, premi **Ctrl+Alt+D**. OrbScope cattura il monitor sotto il mouse una sola volta e cerca nel tooltip nome, base e modificatori con OCR inglese integrato. Non richiede Steam, tunnel o pacchetto OCR di Windows. Le immagini non sono salvate né inviate a un server. Se il testo non è leggibile, tenta una stima per icona solo per voci univoche del catalogo. Non viene stimato un raro sulla sola base.
 4. **Results** mostra fino a 10 annunci. Verifica gli affissi riconosciuti, soprattutto su GFN: l’OCR può perdere righe o interpretare male un valore. Usa **Apply filters** per rifare la ricerca. Una stima per unità da poe.ninja non è un prezzo di vendita garantito.
-5. Se l’overlay non compare, prova la modalità senza bordi, verifica che il client nativo sia in primo piano e che nessun altro programma usi Ctrl+D. Se il tooltip è piccolo, aumenta la scala dell’interfaccia. La scheda Steam è una modalità di riserva facoltativa.
+5. Se l’overlay non compare, prova la modalità senza bordi, verifica che il client nativo sia in primo piano e che nessun altro programma usi Ctrl+Alt+D. Se il tooltip è piccolo, aumenta la scala dell’interfaccia. La scheda Steam è una modalità di riserva facoltativa.
 
-Il catalogo automatico resta in memoria fino a dieci minuti. Una nuova ricerca annulla quella precedente. Dopo due minuti il testo ricevuto scade. Non occorre aprire il bridge per usare Ctrl+D.
+Il catalogo automatico resta in memoria fino a dieci minuti. Una nuova ricerca annulla quella precedente. Dopo due minuti il testo ricevuto scade. Non occorre aprire il bridge per usare Ctrl+Alt+D.
 
 **Da EE2-GFN a OrbScope:** per aggiornare un’installazione della 0.2.0 usa [la modalità Migrate](docs/INSTALLAZIONE.md). Per una prova portatile apri OrbScope.exe.
 
@@ -45,7 +45,7 @@ La cattura è singola, locale e riguarda l'intero monitor sotto il puntatore, no
 3. Per la sessione reale, chiudi la prova locale. Seleziona **Steam relay** e il file [cloudflared per Windows x64](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) scaricato dal produttore. Il programma non scarica o installa software. Vedi [procedura e diagnosi](docs/PROVA.md).
 4. Nell’overlay Steam apri l’indirizzo privato. Copia un oggetto con Ctrl+C in PoE2. Torna alla pagina con Maiusc+Tab e incolla con Ctrl+V. L’invio avvia la ricerca sul PC. Per evitare Ctrl+V puoi attivare **Attiva lettura al ritorno in Steam** e concedere il permesso nel browser. La pagina legge gli appunti quando la abiliti e quando torna in primo piano, non in background. Solo un nuovo testo compatibile viene inviato. Se il browser non consente la lettura, usa Ctrl+V. Disattiva l’opzione o chiudi la pagina a fine sessione.
 
-Il collegamento pubblico temporaneo è facoltativo e usa Cloudflare. Chi conosce il link può inviare oggetti. Non condividere l'indirizzo, non incollare dati personali e chiudi la sessione a fine prova. Copiare l'indirizzo o un oggetto sostituisce gli appunti. Il programma non li ripristina. Il percorso opzionale via browser richiede Steam. Non sono inclusi automatismi di chat, acquisto o vendita. Ctrl+D in locale richiede una sola copia su richiesta esplicita, mai per effetto di una scansione.
+Il collegamento pubblico temporaneo è facoltativo e usa Cloudflare. Chi conosce il link può inviare oggetti. Non condividere l'indirizzo, non incollare dati personali e chiudi la sessione a fine prova. Copiare l'indirizzo o un oggetto sostituisce gli appunti. Il programma non li ripristina. Il percorso opzionale via browser richiede Steam. Non sono inclusi automatismi di chat, acquisto o vendita. Ctrl+Alt+D in locale richiede una sola copia su richiesta esplicita, mai per effetto di una scansione.
 
 ## Sorgenti e build
 

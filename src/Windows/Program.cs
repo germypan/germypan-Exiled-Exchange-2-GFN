@@ -20,9 +20,9 @@ internal static class Program
 
 internal sealed partial class BridgeWindow : Form
 {
-    readonly Label state = new() { Text = "No active relay. Ctrl+D works without a relay." };
+    readonly Label state = new() { Text = "No active relay. Ctrl+Alt+D works without a relay." };
     readonly Label received = new() { Text = "No item yet." };
-    readonly Label notice = new() { Text = "Select your league. Ctrl+D starts a search." };
+    readonly Label notice = new() { Text = "Select your league. Ctrl+Alt+D starts a search." };
     readonly TextBox url = new() { ReadOnly = true, ShortcutsEnabled = false };
     readonly TextBox preview = new()
     {
@@ -90,7 +90,7 @@ internal sealed partial class BridgeWindow : Form
             if (emphasis) l.ForeColor = Color.FromArgb(255, 202, 130);
             Place(l, 18, y, 624, h);
         }
-        Note("Hover over an item in PoE2 or GeForce NOW and press Ctrl+D", 13, 26, true);
+        Note("Hover over an item in PoE2 or GeForce NOW and press Ctrl+Alt+D", 13, 26, true);
         Place(paste, 18, 42, 152, 37);
         Place(local, 179, 42, 135, 37);
         Place(steam, 323, 42, 157, 37);
@@ -116,7 +116,7 @@ internal sealed partial class BridgeWindow : Form
         Place(automatic, 18, 667, 248, 36);
         Place(marketLeague, 285, 669, 357, 32);
         Place(shortcutStatus, 18, 709, 624, 48);
-        shortcutStatus.Text = "Select the league and use Ctrl+D in game.";
+        shortcutStatus.Text = "Select the league and use Ctrl+Alt+D in game.";
         InitAutomatic();
         automatic.Checked = true;
         updates.Click += (_, _) => OpenUpdates();

@@ -16,5 +16,6 @@
 | 0.3.0 | Applicazione autonoma | Parser e filtri EE2 incorporati, finestra annunci di OrbScope, ricerca senza EE2. Verificare su Steam, GFN e mercato reale. |
 | 0.3.1 | Risultati mercato | Accetta gli identificativi estesi restituiti dal mercato PoE2. |
 | 0.4.0 | Ctrl+D senza incolla | OCR inglese integrato, lettura degli affissi da GFN, finestra dei filtri in gioco, test con tooltip sintetico. Da provare su GFN reale. |
+| 0.4.1 | Ctrl+Alt+D | Sostituisce Ctrl+D in locale e su GeForce NOW. |
 
-Nessun automatismo di chat, acquisto o invito. Ctrl+D locale richiede una sola copia esplicita. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.
+Nessun automatismo di chat, acquisto o invito. Ctrl+Alt+D locale richiede una sola copia esplicita. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.
