@@ -5,10 +5,10 @@ public static class Page
         <!doctype html>
         <html lang="it"><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>EE2 · Ricevi da Steam</title>
+        <title>OrbScope · Ricevi da Steam</title>
         <link rel="stylesheet" href="SESSION_PATH/style.css">
         <main>
-          <h1>Invia un oggetto a EE2</h1>
+          <h1>Invia un oggetto a OrbScope</h1>
           <p>In PoE2, punta l'oggetto e premi Ctrl+C. Torna qui con Shift+Tab.</p>
           <textarea autofocus readonly spellcheck="false" aria-label="Incolla oggetto" placeholder="Clicca qui e premi Ctrl+V"></textarea>
           <p role="status" id="status">In attesa del testo copiato da PoE2.</p>

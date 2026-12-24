@@ -5,9 +5,12 @@
     <UseWindowsForms>true</UseWindowsForms>
     <WindowsSdkPackageVersion>10.0.19041.56</WindowsSdkPackageVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <AssemblyName>EE2-GFN</AssemblyName>
-    <Version>0.2.0</Version>
-    <FileVersion>0.2.0.0</FileVersion>
+    <AssemblyName>OrbScope</AssemblyName>
+    <Product>OrbScope</Product>
+    <Title>OrbScope · Prezzi PoE2</Title>
+    <Description>Prezzi per Path of Exile 2 su GeForce NOW con integrazione Exiled Exchange 2.</Description>
+    <Version>0.2.1</Version>
+    <FileVersion>0.2.1.0</FileVersion>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

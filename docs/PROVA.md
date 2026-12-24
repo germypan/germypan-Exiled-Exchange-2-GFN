@@ -1,8 +1,8 @@
-# Prova di accettazione · Windows 11
+# OrbScope · Prova di accettazione · Windows 11
 
 **Non condividere il link di sessione, il contenuto degli appunti o screenshot con il link.** L'eseguibile è autonomo e non firmato. Esegui come utente normale. Per controllare l'integrità, confronta l'hash del file con SHA256SUMS.txt:
 
-    Get-FileHash .\EE2-GFN.exe -Algorithm SHA256
+    Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
 ## A. Confronto locale, senza Steam
 
@@ -43,7 +43,7 @@
 
 Non condividere screenshot con chat, nominativi, link privati o altre informazioni personali. Il modulo non richiede la sessione Steam; il bridge testuale resta separato.
 
-## D. 0.2.0 · incolla diretto e ricerca per nome
+## D. OrbScope · incolla diretto e ricerca per nome
 
 1. Senza avviare alcuna sessione, copia ESEMPIO.txt negli appunti e premi **Incolla oggetto**. Verifica anteprima e nome. Incolla lo stesso testo due volte: il numero cambia e compare l'avviso. Attendi due minuti senza inviare altro e verifica che la copia si disabiliti. Il programma non cancella gli appunti.
 2. Premi **Stima per nome**, scegli la lega e carica il catalogo con le icone disattivate. Confronta Exalted Orb e Perfect Exalted Orb: la ricerca per nome deve distinguerle. Una ricerca parziale non deve restituire un prezzo. Verifica anche il cambio valuta e il cambio lega.

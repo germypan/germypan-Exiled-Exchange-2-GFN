@@ -1,8 +1,10 @@
-# Exiled Exchange 2 · GeForce NOW — bridge 0.2.0
+# OrbScope · Prezzi PoE2 — 0.2.1
 
-Prototipo indipendente per Windows 11 x64 e Path of Exile 2 su GeForce NOW **via Steam**. Usa l'app ufficiale di Exiled Exchange 2 (EE2) per tutta la parte grafica, il parser, i filtri e la ricerca. Il bridge trasferisce testo su richiesta. Il modulo Icone e prezzi è separato e non richiede Steam, EE2 o un tunnel. Non è un fork che sostituisce EE2 né un prodotto ufficiale di GGG, NVIDIA o Kvan7.
+OrbScope è un’app indipendente per Windows 11 x64, compatibile con GeForce NOW e integrata con Exiled Exchange 2 (EE2). Per la ricerca completa con filtri e affissi usa l’interfaccia e il motore originali di EE2, installato separatamente. Il bridge trasferisce testo su richiesta. Il modulo Icone e prezzi è separato e non richiede Steam, EE2 o un tunnel. Non è un fork che sostituisce EE2 né un prodotto ufficiale di GGG, NVIDIA o Kvan7.
 
 **Stato:** prototipo Windows x64. Il bridge supporta l’incolla diretto, la ricezione da Steam, la stima per nome, le icone e l’OCR opzionale. Da provare su Windows 11, con il client GFN, il browser di Steam e il mercato reale. Nessuna scorciatoia sintetica, nessun accesso alla memoria del gioco, nessuna lettura continua degli appunti e nessuna azione automatica nel gioco.
+
+**Da EE2-GFN a OrbScope:** per aggiornare un’installazione della 0.2.0 usa [la modalità Migrate](docs/INSTALLAZIONE.md). Per una prova portatile apri OrbScope.exe.
 
 ## Prima prova senza OCR, senza Steam e senza tunnel
 
@@ -27,7 +29,7 @@ La cattura è singola, locale e riguarda l'intero monitor sotto il puntatore, no
 ## Prima prova del bridge
 
 1. Installa [EE2 originale](https://kvan7.github.io/Exiled-Exchange-2/download) e usa l'inglese sia in EE2 sia in PoE2. La versione di riferimento è 1.0.104. Scegli la tua lega in EE2.
-2. Avvia EE2-GFN.exe, **Prova locale**. Apri l'indirizzo di loopback nel browser sullo stesso PC. Incolla il contenuto di [ESEMPIO.txt](docs/ESEMPIO.txt). Verifica che il bridge mostri Exalted Orb.
+2. Avvia OrbScope.exe, **Prova locale**. Apri l'indirizzo di loopback nel browser sullo stesso PC. Incolla il contenuto di [ESEMPIO.txt](docs/ESEMPIO.txt). Verifica che il bridge mostri Exalted Orb.
 3. Per la sessione reale, chiudi la prova locale. Seleziona **Sessione Steam** e il file [cloudflared per Windows x64](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) scaricato dal produttore. Il programma non scarica o installa software. Vedi [procedura e diagnosi](docs/PROVA.md).
 4. Nell'overlay Steam apri l'indirizzo privato. Copia un oggetto con Ctrl+C in PoE2 e incollalo nella pagina con Ctrl+V. Verifica il nome, fai clic su **Copia per EE2**, torna in gioco, apri EE2 con Maiusc+Spazio e incolla nel campo **Price check**. Non premere Ctrl+D.
 

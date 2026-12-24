@@ -18,7 +18,7 @@ sealed class OcrWindow : Form
     public OcrWindow(Action<string> lookup)
     {
         this.lookup = lookup;
-        Text = "OCR locale · nome e quantità";
+        Text = "OrbScope · OCR locale · nome e quantità";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(610, 450);

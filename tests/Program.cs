@@ -33,6 +33,8 @@ Check((await http.GetAsync("/")).StatusCode == HttpStatusCode.NotFound, "nessun 
 using (var probe = new HttpRequestMessage(HttpMethod.Head, server.Path))
     Check((await http.SendAsync(probe)).StatusCode == HttpStatusCode.NoContent && server.Items.Revision == 0, "verifica di connessione senza oggetti");
 var page = await http.GetAsync(server.Path);
+var html = await page.Content.ReadAsStringAsync();
+Check(html.Contains("<title>OrbScope · Ricevi da Steam</title>") && html.Contains("Invia un oggetto a OrbScope"), "identità pagina Steam");
 Check(page.IsSuccessStatusCode && page.Headers.CacheControl!.NoStore, "pagina non memorizzabile");
 Check((await http.GetStringAsync(server.Path + "/app.js")).Contains("event.clipboardData"), "script di incolla");
 Check((await http.GetAsync(server.Path + "/style.css")).IsSuccessStatusCode, "stili");

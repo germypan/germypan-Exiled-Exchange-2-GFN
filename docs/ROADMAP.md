@@ -1,4 +1,4 @@
-# Roadmap
+# Roadmap · OrbScope
 
 | Versione | Obiettivo | Condizione di completamento |
 |---|---|---|
@@ -11,5 +11,6 @@
 | 0.1.0 | Versione di prova per utenti | Dipendenze bloccate, confronto di 12 oggetti col parser EE2 bloccato alla revisione indicata. Aggiornamento di EE2 da verificare separatamente. |
 | 0.1.5 | OCR locale opzionale | OCR locale con conferma del nome, senza tunnel. Test su Windows con pacchetto lingua da eseguire. |
 | 0.2.0 | Distribuzione | Pacchetto portatile, installer per utente, verifica SHA256 e aggiornamento manuale. Nessuna firma disponibile. |
+| 0.2.1 | OrbScope | Nuovo nome per la versione Windows, la pagina Steam e il pacchetto. Il repository e l’integrazione con EE2 restano invariati. |
 
 Nessun automatismo di gioco, chat, acquisto o invito. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.

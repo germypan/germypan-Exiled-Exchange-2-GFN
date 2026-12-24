@@ -8,7 +8,7 @@ sealed class MapWindow : Form
     public MapWindow(Item item)
     {
         this.item = item;
-        Text = "Waystone · controllo del testo";
+        Text = "OrbScope · Waystone · controllo del testo";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(650, 485);

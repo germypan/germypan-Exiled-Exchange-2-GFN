@@ -29,7 +29,7 @@ sealed class IconWindow : Form
 
     public IconWindow()
     {
-        Text = "EE2 · Icone e prezzi — poe.ninja";
+        Text = "OrbScope · Icone e prezzi — poe.ninja";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(650, 557);

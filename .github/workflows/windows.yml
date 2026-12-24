@@ -1,4 +1,4 @@
-name: Bridge Windows 11
+name: OrbScope · Windows 11
 on:
   push:
     branches: [main]
@@ -41,7 +41,7 @@ jobs:
         run: ./tests/pack.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: EE2-GFN-0.2.0-win-x64
+          name: OrbScope-0.2.1-win-x64
           path: upload/
           if-no-files-found: error
           retention-days: 14

@@ -63,7 +63,8 @@ internal sealed class BridgeWindow : Form
 
     public BridgeWindow()
     {
-        Text = "EE2 · GeForce NOW   0.2.0";
+        var version = typeof(Program).Assembly.GetName().Version!.ToString(3);
+        Text = $"OrbScope · Prezzi PoE2   {version}";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(660, 666);
@@ -330,6 +331,8 @@ internal sealed class BridgeWindow : Form
     public void SelfTest()
     {
         timer.Stop();
+        if (!Text.StartsWith("OrbScope · Prezzi PoE2", StringComparison.Ordinal) || Application.ProductName != "OrbScope")
+            throw new InvalidOperationException("Identità del prodotto non valida.");
         manual.Add(Item.Parse("Item Class: Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 1/20\n")!);
         RefreshItem();
         if (!quote.Enabled || map.Enabled || !preview.Text.Contains("Exalted Orb") || !copy.Enabled)
