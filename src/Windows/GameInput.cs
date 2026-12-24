@@ -58,18 +58,18 @@ internal static class GameInput
     }
 
     const uint ModAlt = 0x0001, ModControl = 0x0002, ModNoRepeat = 0x4000;
-    internal static bool Register(IntPtr hwnd) =>
-        RegisterHotKey(hwnd, Shortcut, ModControl | ModAlt | ModNoRepeat, (uint)Keys.D);
+    internal static bool Register(IntPtr hwnd, char key) =>
+        RegisterHotKey(hwnd, Shortcut, ModControl | ModAlt | ModNoRepeat, (uint)key);
     internal static void Release(IntPtr hwnd) => UnregisterHotKey(hwnd, Shortcut);
     static bool Down(Keys key) => GetAsyncKeyState((int)key) < 0;
-    internal static bool Ready => !Down(Keys.D) && !Down(Keys.ControlKey) && !Down(Keys.ShiftKey) && !Down(Keys.Menu)
+    internal static bool Ready(char key) => !Down((Keys)key) && !Down(Keys.ControlKey) && !Down(Keys.ShiftKey) && !Down(Keys.Menu)
         && !Down(Keys.LWin) && !Down(Keys.RWin) && !Down(Keys.C);
     static Input Key(Keys key, bool up) => new() { Type = 1, Key = new Keyboard { Vk = (ushort)key, Flags = up ? 2u : 0u } };
 
     // One manually requested copy, never on a timer, a remote session or a clipboard event.
-    internal static bool CopyOnce(IntPtr window)
+    internal static bool CopyOnce(IntPtr window, char key)
     {
-        if (!Ready || Identify(window) != GameClient.Local || Active != window) return false;
+        if (!Ready(key) || Identify(window) != GameClient.Local || Active != window) return false;
         Input[] keys = [Key(Keys.ControlKey, false), Key(Keys.C, false), Key(Keys.C, true), Key(Keys.ControlKey, true)];
         int size = Marshal.SizeOf<Input>();
         if (size != 40) return false;

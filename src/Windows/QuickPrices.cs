@@ -23,9 +23,10 @@ sealed class QuickPrices : IDisposable
         finally { gate.Release(); }
     }
 
-    static string Format(Catalog data, Quote[] entries, string origin)
+    internal string Unit { get; set; } = "exalted";
+    string Format(Catalog data, Quote[] entries, string origin)
     {
-        var price = Market.Display(entries, "exalted");
+        var price = Market.Display(entries, Unit);
         return $"{origin} · {string.Join(" / ", entries.Select(x => x.Name).Take(3))}\n{price} per unit · {data.League}" +
             (data.Failed.Length == 0 ? "" : " · partial catalogue");
     }
@@ -33,7 +34,7 @@ sealed class QuickPrices : IDisposable
     {
         var data = await Fetch(league, false, token);
         var matches = data.Lookup(name);
-        return matches.Length == 0 || Market.Display(matches, "exalted") == "—" ? null : Format(data, matches, "poe.ninja");
+        return matches.Length == 0 || Market.Display(matches, Unit) == "—" ? null : Format(data, matches, "poe.ninja");
     }
 
     internal async Task<string?> IconPrice(SKBitmap frame, Rectangle bounds, Point cursor, string league, CancellationToken token)
@@ -42,7 +43,7 @@ sealed class QuickPrices : IDisposable
         var scan = await Task.Run(() => Scanner.Scan(frame, icons.Icons, token), token);
         var hits = scan.Hits.Where(h => new Rectangle(h.X + bounds.X, h.Y + bounds.Y, h.Size, h.Size).Contains(cursor))
             .SelectMany(h => h.Quotes).DistinctBy(x => x.Name).ToArray();
-        if (hits.Length == 1 && Market.Display(hits, "exalted") != "—")
+        if (hits.Length == 1 && Market.Display(hits, Unit) != "—")
             return Format(icons, hits, "GFN · icon only");
         return null;
     }
@@ -53,18 +54,31 @@ sealed class QuickPrices : IDisposable
 sealed class PriceToast : Form
 {
     readonly System.Windows.Forms.Timer expiry = new() { Interval = 5500 };
-    internal PriceToast(string text, Point cursor)
+    internal PriceToast(string text, Point cursor, Preferences prefs)
     {
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = true;
         StartPosition = FormStartPosition.Manual;
-        BackColor = Color.FromArgb(22, 32, 39);
-        ForeColor = Color.FromArgb(255, 216, 155);
+        expiry.Interval = prefs.Seconds*1000;
+        Opacity = prefs.Opacity/100d;
+        BackColor = Skin.Ink;
+        ForeColor = Skin.Gold;
         Font = new Font("Segoe UI", 11);
-        Controls.Add(new Label { Text = text, Dock = DockStyle.Fill, Padding = new Padding(12), TextAlign = ContentAlignment.MiddleLeft });
+        DoubleBuffered = true;
+        Paint += (_,e) =>
+        {
+            using var outline = new Pen(Skin.Edge);
+            using var bar = new SolidBrush(Skin.Accent);
+            e.Graphics.DrawRectangle(outline,0,0,Width-1,Height-1);
+            e.Graphics.FillRectangle(bar,0,0,4,Height);
+            TextRenderer.DrawText(e.Graphics,text,Font,new Rectangle(16,6,Width-28,Height-12),Skin.Gold,
+                TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        };
         var area = Screen.FromPoint(cursor).WorkingArea;
-        Size = new Size(Math.Min(470, area.Width), 96);
+        int width=Math.Min(470*DeviceDpi/96, area.Width-24);
+        var height=TextRenderer.MeasureText(text,Font,new Size(width-28,0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+        Size = new Size(width,Math.Clamp(height+28,78,Math.Max(110,area.Height/3)));
         Location = new Point(cursor.X > area.Left + area.Width / 2 ? area.Left + 12 : area.Right - Width - 12, area.Top + 35);
         expiry.Tick += (_, _) => Close();
         expiry.Start();

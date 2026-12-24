@@ -7,11 +7,15 @@ try {
     dotnet publish src/Windows -c Release -o publish --no-restore
     if ($LASTEXITCODE -ne 0) { throw 'Publish fallita' }
     $exe = (Resolve-Path publish/OrbScope.exe).Path
+    $env:ORB_PREVIEWS = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName
     $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru
     if (!$test.WaitForExit(30000)) { $test.Kill(); throw 'Timeout self-test Windows' }
     if ($test.ExitCode -ne 0) { throw "Self-test Windows: $($test.ExitCode)" }
     Write-Host 'Self-test Windows: anteprima, finestre, parser EE2 integrato, filtri, SkiaSharp.'
     New-Item -ItemType Directory -Path upload | Out-Null
+    Copy-Item -Path $env:ORB_PREVIEWS -Destination upload/Previews -Recurse
+    Remove-Item $env:ORB_PREVIEWS -Recurse
+    Remove-Item Env:ORB_PREVIEWS
     Copy-Item $exe,README.md,LICENSE,docs/PROVA.md,docs/ESEMPIO.txt,docs/INSTALLAZIONE.md,installer/Installa.ps1 -Destination upload
     Copy-Item upstream/EE2-LICENSE,upstream/NOKRANGER-LICENSE,docs/ANALISI.md,docs/ROADMAP.md -Destination upload
     Copy-Item src/Windows/Generated/NODE-LICENSE.txt,src/Windows/Generated/ENGINE-LICENSES.txt,src/Windows/Generated/OCR-LICENSE.txt -Destination upload

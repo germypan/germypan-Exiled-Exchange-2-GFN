@@ -4,18 +4,24 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.4.1
+## Ricerca automatica 0.5.0
 
 1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In altri programmi Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Disattiva un filtro e premi **Apply filters**. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
 3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+Alt+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta, un unico, una Waystone e una gemma. Prova anche su un monitor secondario.
 4. Prova il tooltip piccolo o sfocato: non deve apparire una valutazione dell’equipaggiamento basata solo sul tipo. Se necessario riprova con una scala maggiore. Il test di integrazione usa un’immagine sintetica, non una partita dal vivo.
 
+## Impostazioni
+
+1. Apri **Settings**, seleziona Ember e Ctrl+Alt+K, poi premi **Cancel**. Verifica che il tema e la scorciatoia non cambino. Ripeti con **Save**, riavvia e verifica che le preferenze persistano. Controlla che la vecchia combinazione non attivi la ricerca.
+2. Scegli **Price notification only**, opacità 75% e durata 4 secondi. Verifica che la notifica compaia senza la finestra dei filtri in gioco, poi apri **Results**. Con **Restore defaults** e **Save** torna a Obsidian e Ctrl+Alt+D.
+3. Controlla che **Relay tools** mostri i controlli senza avviare alcun collegamento.
+
 ## A. Confronto locale, senza Steam
 
 1. Avvia solo OrbScope e seleziona la lega.
 2. Verifica che il programma non richieda altri eseguibili per la ricerca.
-3. Premi **Local relay**. Apri l'URL nel browser dello stesso PC. Incolla il testo di ESEMPIO.txt nel riquadro. La pagina deve dire “Ricevuto” e la finestra “Exalted Orb”. Verifica che una stringa generica non venga inviata.
+3. Apri **Relay tools** e premi **Local relay**. Apri l'URL nel browser dello stesso PC. Incolla il testo di ESEMPIO.txt nel riquadro. La pagina deve dire “Ricevuto” e la finestra “Exalted Orb”. Verifica che una stringa generica non venga inviata.
 4. Verifica il prezzo per unità. Premi **Copy text** e verifica che il testo sia identico e che il risultato rimanga.
 5. Chiudi la sessione. Il vecchio URL non deve più rispondere.
 

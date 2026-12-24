@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.4.1
+# OrbScope · Prezzi PoE2 — 0.5.0
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -6,9 +6,15 @@
 
 [Scarica l’ultima release per Windows](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest) · In **Assets** scegli il file `OrbScope-…-win-x64.zip`, non l’archivio dei sorgenti.
 
+## Settings
+
+Apri **Settings** in alto a destra. Scegli la scorciatoia Ctrl+Alt+lettera (esclusa C), la valuta per le stime di poe.ninja, il tema e la modalità di visualizzazione. Gli annunci mantengono la valuta del venditore. **Price notification only** mostra il primo prezzo senza aprire il pannello in gioco; **Results** permette comunque di consultare gli annunci. Regola l’opacità (65–100%) e la durata delle notifiche (2–20 s). Puoi disattivare il riconoscimento per icona su GFN e mantenere la finestra principale in primo piano.
+
+**Save** applica subito i cambiamenti. **Restore defaults** ripristina le opzioni della finestra dopo il salvataggio, senza cambiare la lega. La lega e le preferenze sono salvate in `%LOCALAPPDATA%\OrbScope\settings.json`. Se la lega non è più disponibile l’app ne sceglie una disponibile. Nessun testo degli oggetti o link di sessione viene salvato. **Relay tools** mostra i controlli facoltativi per il relay. In `Previews` trovi le schermate generate con dati di prova su Windows.
+
 ## Ricerca automatica
 
-1. Avvia **OrbScope.exe**, controlla la lega (l’app sceglie in automatico una lega non Hardcore, se disponibile) e imposta PoE2 in inglese. **Ctrl+Alt+D in game** è attivo all’avvio. OrbScope non registra più Ctrl+D. Non avviare le app come amministratore.
+1. Avvia **OrbScope.exe**, controlla la lega (l’app sceglie in automatico una lega non Hardcore, se disponibile) e imposta PoE2 in inglese. **Ctrl+Alt+D in game** è attivo per impostazione predefinita. OrbScope non registra più Ctrl+D. Non avviare le app come amministratore.
 2. **PoE2 locale:** punta l’oggetto e premi **Ctrl+Alt+D**. OrbScope richiede una sola copia al gioco, legge il nuovo testo e avvia la ricerca. Non legge gli appunti in continuo e non ripristina il contenuto precedente.
 3. **GeForce NOW:** usa la finestra senza bordi. Quando il tooltip è visibile, premi **Ctrl+Alt+D**. OrbScope cattura il monitor sotto il mouse una sola volta e cerca nel tooltip nome, base e modificatori con OCR inglese integrato. Non richiede Steam, tunnel o pacchetto OCR di Windows. Le immagini non sono salvate né inviate a un server. Se il testo non è leggibile, tenta una stima per icona solo per voci univoche del catalogo. Non viene stimato un raro sulla sola base.
 4. **Results** mostra fino a 10 annunci. Verifica gli affissi riconosciuti, soprattutto su GFN: l’OCR può perdere righe o interpretare male un valore. Usa **Apply filters** per rifare la ricerca. Una stima per unità da poe.ninja non è un prezzo di vendita garantito.
@@ -20,7 +26,7 @@ Il catalogo automatico resta in memoria fino a dieci minuti. Una nuova ricerca a
 
 ## Modalità manuale facoltativa
 
-Estrai il pacchetto e consulta [installazione e aggiornamenti](docs/INSTALLAZIONE.md). Copia il contenuto di [ESEMPIO.txt](docs/ESEMPIO.txt) e premi **Paste item**. Con la casella disattivata questa azione legge gli appunti locali su richiesta. La ricerca parte subito. Puoi anche scegliere:
+Estrai il pacchetto e consulta [installazione e aggiornamenti](docs/INSTALLAZIONE.md). Copia il contenuto di [ESEMPIO.txt](docs/ESEMPIO.txt) e premi **Paste item**. Questa azione legge gli appunti locali su richiesta. La ricerca parte subito. Puoi anche scegliere:
 
 - **By name** per una valuta in inglese. Scegli la lega e carica i prezzi: non servono le immagini. Il nome deve corrispondere esattamente a una voce di poe.ninja. La stima viene mostrata nella nostra app, non usa il motore trade di EE2.
 - **Copy text** per copiare il testo senza rimuoverlo. **Retry** ripete la ricerca con i filtri iniziali.

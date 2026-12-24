@@ -25,12 +25,9 @@ sealed class OcrWindow : Form
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        BackColor = Color.FromArgb(22, 32, 39);
-        ForeColor = Color.FromArgb(232, 241, 238);
         void Place(Control c, int x, int y, int w, int h)
         {
             c.SetBounds(x, y, w, h);
-            if (c is Button b) { b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(42, 63, 73); }
             Controls.Add(c);
         }
         Place(file, 16, 16, 170, 38);
@@ -41,6 +38,8 @@ sealed class OcrWindow : Form
         Place(search, 417, 355, 177, 38);
         Place(new Label { Text = "Controlla il nome. L’immagine rimane sul PC." }, 16, 405, 572, 40);
         state.Text = "Usa un ritaglio del tooltip in inglese o posiziona il mouse sull’oggetto durante il conto alla rovescia.";
+        search.Tag = true;
+        Skin.Apply(this);
         file.Click += async (_, _) =>
         {
             using var picker = new OpenFileDialog { Filter = "Immagini|*.png;*.jpg;*.jpeg;*.webp" };

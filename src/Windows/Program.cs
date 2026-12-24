@@ -20,9 +20,9 @@ internal static class Program
 
 internal sealed partial class BridgeWindow : Form
 {
-    readonly Label state = new() { Text = "No active relay. Ctrl+Alt+D works without a relay." };
+    readonly Label state = new() { Text = "No active relay." };
     readonly Label received = new() { Text = "No item yet." };
-    readonly Label notice = new() { Text = "Select your league. Ctrl+Alt+D starts a search." };
+    readonly Label notice = new() { Text = "Set the game language to English." };
     readonly TextBox url = new() { ReadOnly = true, ShortcutsEnabled = false };
     readonly TextBox preview = new()
     {
@@ -30,9 +30,7 @@ internal sealed partial class BridgeWindow : Form
         Multiline = true,
         WordWrap = true,
         ScrollBars = ScrollBars.Vertical,
-        ShortcutsEnabled = false,
-        BackColor = Color.FromArgb(31, 44, 52),
-        ForeColor = Color.White
+        ShortcutsEnabled = false
     };
     readonly Button local = new() { Text = "Local relay" };
     readonly Button steam = new() { Text = "Steam relay" };
@@ -46,7 +44,6 @@ internal sealed partial class BridgeWindow : Form
     readonly Button map = new() { Text = "Waystone", Enabled = false };
     readonly Button clear = new() { Text = "Clear", Enabled = false };
     readonly Button showResults = new() { Text = "Results", Enabled = false };
-    readonly CheckBox pin = new() { Text = "Always on top" };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 300 };
     readonly CancellationTokenSource cancel = new();
     readonly Inbox manual = new();
@@ -67,68 +64,89 @@ internal sealed partial class BridgeWindow : Form
         Text = $"OrbScope · PoE2 Prices   {version}";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(660, 765);
+        ClientSize = new Size(660, 539);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        BackColor = Color.FromArgb(22, 32, 39);
-        ForeColor = Color.FromArgb(232, 241, 238);
-        void Place(Control c, int x, int y, int w, int h)
+        DoubleBuffered = true;
+        void Place(Control c, int x, int y, int width, int height)
         {
-            c.SetBounds(x, y, w, h);
-            if (c is Button b)
-            {
-                b.FlatStyle = FlatStyle.Flat;
-                b.BackColor = Color.FromArgb(42, 63, 73);
-                b.FlatAppearance.BorderColor = Color.FromArgb(90, 119, 124);
-            }
+            c.SetBounds(x, y, width, height);
             Controls.Add(c);
         }
-        void Note(string text, int y, int h, bool emphasis = false)
+        var settings = new Button {Text="Settings", Tag=true};
+        var updates = new Button {Text="GitHub releases"};
+        var relayButton = new Button {Text="Relay tools"};
+        Place(settings, 502, 17, 138, 38);
+        Place(new Label {Text="League",Tag="muted",TextAlign=ContentAlignment.MiddleLeft},20,89,72,32);
+        Place(marketLeague, 95, 90, 275, 32);
+        Place(automatic, 391, 87, 249, 35);
+        Place(shortcutStatus, 20, 130, 620, 35);
+        Place(received, 20, 177, 620, 42);
+        Place(preview, 20, 225, 620, 145);
+        Place(showResults, 20, 381, 126, 36);
+        Place(retry, 156, 381, 100, 36);
+        Place(copy, 266, 381, 117, 36);
+        Place(quote, 393, 381, 108, 36);
+        Place(map, 393, 381, 108, 36);
+        Place(notice, 20, 424, 620, 52);
+        Place(paste, 20, 485, 132, 36);
+        Place(icons, 162, 485, 139, 36);
+        Place(relayButton, 311, 485, 139, 36);
+        Place(updates, 460, 485, 180, 36);
+        Place(local, 20, 554, 200, 36);
+        Place(steam, 230, 554, 200, 36);
+        Place(stop, 440, 554, 200, 36);
+        Place(clear, 511, 381, 129, 36);
+        Place(state, 20, 600, 620, 43);
+        Place(url, 20, 656, 453, 32);
+        Place(copyLink, 485, 650, 155, 36);
+        var relayControls = new Control[] {local,steam,stop,state,url,copyLink};
+        // Keep Clear available regardless of the visibility of the optional relay.
+        map.Visible = quote.Visible = false;
+        clear.SetBounds(393,381,247,36);
+        var expanded = false;
+        foreach (var control in relayControls) control.Visible = false;
+        relayButton.Click += (_,_) =>
         {
-            var l = new Label { Text = text };
-            if (emphasis) l.ForeColor = Color.FromArgb(255, 202, 130);
-            Place(l, 18, y, 624, h);
-        }
-        Note("Hover over an item in PoE2 or GeForce NOW and press Ctrl+Alt+D", 13, 26, true);
-        Place(paste, 18, 42, 152, 37);
-        Place(local, 179, 42, 135, 37);
-        Place(steam, 323, 42, 157, 37);
-        Place(stop, 489, 42, 153, 37);
-        Place(state, 18, 88, 624, 42);
-        Place(url, 18, 137, 451, 30);
-        Place(copyLink, 479, 131, 163, 37);
-        Note("Set PoE2 to English. For GeForce NOW, keep the full tooltip visible. Steam relay and manual input are optional.", 175, 49);
-        Place(received, 18, 229, 624, 46);
-        Place(preview, 18, 277, 624, 137);
-        Place(copy, 18, 423, 166, 37);
-        Place(quote, 192, 423, 165, 37);
-        Place(map, 365, 423, 134, 37);
-        Place(clear, 507, 423, 135, 37);
-        Note("Check the modifiers in Results. Screen recognition may miss some lines, especially in a compressed stream.", 474, 52);
-        Place(showResults, 18, 530, 135, 37);
-        Place(retry, 161, 530, 141, 37);
-        Place(icons, 310, 530, 153, 37);
-        Place(pin, 482, 530, 160, 37);
-        Place(notice, 18, 575, 624, 48);
-        var updates = new Button { Text = "GitHub releases" };
-        Place(updates, 18, 623, 235, 34);
-        Place(automatic, 18, 667, 248, 36);
-        Place(marketLeague, 285, 669, 357, 32);
-        Place(shortcutStatus, 18, 709, 624, 48);
-        shortcutStatus.Text = "Select the league and use Ctrl+Alt+D in game.";
+            expanded = !expanded;
+            relayButton.Text = expanded ? "Hide relay" : "Relay tools";
+            foreach (var control in relayControls) control.Visible = expanded;
+            var size = new Size(ClientSize.Width,(expanded ? 705 : 539)*DeviceDpi/96);
+            ClientSize = size;
+            var area = Screen.FromControl(this).WorkingArea;
+            Top = Math.Max(area.Top, Math.Min(Top,area.Bottom-Height));
+            Invalidate();
+        };
+        Paint += (_,e) =>
+        {
+            int y(int n) => n*DeviceDpi/96;
+            Skin.Banner(e.Graphics,new Rectangle(0,0,ClientSize.Width,y(73)),"OrbScope","Path of Exile 2   /   "+version);
+            Skin.Rule(e.Graphics,y(20),y(170),ClientSize.Width-y(40));
+            if (expanded) Skin.Rule(e.Graphics,y(20),y(539),ClientSize.Width-y(40));
+        };
+        received.Tag = "gold";
+        received.Font = new Font("Georgia",13);
+        received.TextAlign = ContentAlignment.MiddleLeft;
+        received.AutoEllipsis = true;
+        shortcutStatus.Tag = "muted";
+        notice.Tag = "accent";
+        notice.TextAlign = ContentAlignment.MiddleLeft;
+        showResults.Tag = true;
         InitAutomatic();
-        automatic.Checked = true;
+        ApplyPreferences();
+        settings.Click += (_,_) =>
+        {
+            using var dialog = new SettingsWindow(preferences, SavePreferences);
+            if (dialog.ShowDialog(this) == DialogResult.OK) ApplyPreferences();
+        };
         updates.Click += (_, _) => OpenUpdates();
-        received.ForeColor = Color.FromArgb(255, 202, 130);
-        notice.ForeColor = Color.FromArgb(156, 224, 214);
         local.Click += async (_, _) => await Start(null);
         steam.Click += async (_, _) => await SelectTunnel();
         stop.Click += async (_, _) => await Stop();
         copyLink.Click += (_, _) => Write(url.Text, "Indirizzo copiato. Non condividerlo.");
         retry.Click += (_, _) => { if (displayed is { } item) Search(item); };
         showResults.Click += (_, _) => OpenResults();
-        pin.CheckedChanged += (_, _) => TopMost = pin.Checked;
         paste.Click += (_, _) => PasteLocal();
         clear.Click += (_, _) => { Current.Clear(); RefreshItem(); notice.Text = "Oggetto rimosso."; };
         copy.Click += (_, _) => CopyItem();
@@ -188,7 +206,8 @@ internal sealed partial class BridgeWindow : Form
         stop.Enabled = copyLink.Enabled = copy.Enabled = false;
         url.Clear();
         received.Text = "No item yet.";
-        displayed = null; preview.Clear(); map.Enabled = quote.Enabled = clear.Enabled = retry.Enabled = false;
+        clear.SetBounds(copy.Right+10*DeviceDpi/96,clear.Top,preview.Right-copy.Right-10*DeviceDpi/96,clear.Height);
+        displayed = null; preview.Clear(); map.Visible = quote.Visible = map.Enabled = quote.Enabled = clear.Enabled = retry.Enabled = false;
         try { tunnel?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { notice.Text = "Verifica che cloudflared sia terminato."; }
         tunnel = null;
@@ -261,8 +280,10 @@ internal sealed partial class BridgeWindow : Form
         if (ReferenceEquals(next, displayed)) return;
         displayed = next;
         copy.Enabled = clear.Enabled = retry.Enabled = next != null;
-        quote.Enabled = next?.Item.IsCommodity == true;
-        map.Enabled = next?.Item.IsWaystone == true;
+        quote.Visible = quote.Enabled = next?.Item.IsCommodity == true;
+        map.Visible = map.Enabled = next?.Item.IsWaystone == true;
+        int left = (quote.Enabled || map.Enabled ? 511 : 393) * DeviceDpi / 96;
+        clear.SetBounds(left, clear.Top, preview.Right-left, clear.Height);
         if (next == null)
         {
             CancelSearch();
@@ -298,7 +319,7 @@ internal sealed partial class BridgeWindow : Form
     {
         if (iconWindow == null || iconWindow.IsDisposed)
         {
-            iconWindow = new IconWindow();
+            iconWindow = new IconWindow(preferences.Unit,marketLeague.Text);
             iconWindow.Show(this);
         }
         iconWindow.WindowState = FormWindowState.Normal;
@@ -327,8 +348,14 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75},_=>true);
+        _ = settingsTest.Handle;
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75})
+            throw new InvalidOperationException("Settings mismatch.");
         using var resultsTest = new TradeWindow(ring.Label,query,_=>{});
         _ = resultsTest.Handle;
+        using var defaultSettings = new SettingsWindow(new Preferences(),_=>true);
+        TestScreens(defaultSettings, resultsTest, query, ring);
         using var icon = new IconWindow();
         using var ocr = new OcrWindow(icon.Lookup);
         _ = ocr.Handle;
@@ -340,6 +367,36 @@ internal sealed partial class BridgeWindow : Form
         if (copy.Enabled || preview.Text.Length != 0) throw new InvalidOperationException("Anteprima non azzerata.");
         StopAutomatic(); health.Dispose(); timer.Dispose(); cancel.Dispose();
     }
+    void TestScreens(SettingsWindow settings, TradeWindow tradeWindow, Query query, Item ring)
+    {
+        // Only synthetic items are used for package previews. No screen capture or network.
+        var directory = Environment.GetEnvironmentVariable("ORB_PREVIEWS");
+        if (directory == null) return;
+        Skin.Select("Obsidian");
+        Skin.Apply(this); Skin.Apply(settings); Skin.Apply(tradeWindow);
+        manual.Add(ring);
+        RefreshItem();
+        marketLeague.Items.Add("Standard");
+        marketLeague.SelectedIndex = 0;
+        showResults.Enabled = true;
+        notice.Text = "3 priced listings in Standard.";
+        tradeWindow.UpdateResults(query,new Listings("Standard","sample",3,[
+            new Offer(4,"exalted","Sample A","Doom Loop"),
+            new Offer(5,"exalted","Sample B","Gloom Band"),
+            new Offer(6,"exalted","Sample C","Stone Coil")
+        ]),"3 priced listings in Standard.");
+        foreach (var form in new Form[] {this,settings,tradeWindow})
+        {
+            var client = form.ClientSize;
+            form.FormBorderStyle = FormBorderStyle.None;
+            form.ClientSize = client;
+            form.PerformLayout();
+            using var image = new Bitmap(form.ClientSize.Width,form.ClientSize.Height);
+            form.DrawToBitmap(image,form.ClientRectangle);
+            image.Save(Path.Combine(directory,form.GetType().Name+".png"),System.Drawing.Imaging.ImageFormat.Png);
+        }
+    }
+
     bool Write(string text, string message)
     {
         if (text.Length == 0) return false;

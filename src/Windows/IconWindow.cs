@@ -27,8 +27,10 @@ sealed class IconWindow : Form
     bool busy;
     bool registered;
 
-    public IconWindow()
+    readonly string preferredLeague;
+    public IconWindow(int defaultUnit=1, string preferredLeague="")
     {
+        this.preferredLeague=preferredLeague;
         Text = "OrbScope · Icone e prezzi — poe.ninja";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -36,12 +38,9 @@ sealed class IconWindow : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        BackColor = Color.FromArgb(22, 32, 39);
-        ForeColor = Color.FromArgb(232, 241, 238);
         void Place(Control c, int x, int y, int w, int h)
         {
             c.SetBounds(x, y, w, h);
-            if (c is Button b) { b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(42, 63, 73); }
             Controls.Add(c);
         }
         Place(league, 16, 19, 285, 32);
@@ -57,19 +56,19 @@ sealed class IconWindow : Form
         Place(name, 16, 435, 373, 32);
         Place(ocr, 399, 430, 235, 37);
         Place(price, 16, 482, 618, 63);
-        price.ForeColor = Color.FromArgb(255, 202, 130);
+        price.Tag="gold";
         name.TextChanged += (_, _) => ShowQuote();
         images.CheckedChanged += (_, _) => Clear();
         ocr.Click += (_, _) => { using var window = new OcrWindow(Lookup); window.ShowDialog(this); };
-        state.ForeColor = Color.FromArgb(156, 224, 214);
-        market.ForeColor = Color.FromArgb(255, 202, 130);
-        list.BackColor = Color.FromArgb(31, 44, 52);
-        list.ForeColor = ForeColor;
+        state.Tag="muted";
+        market.Tag="gold";
+        load.Tag=true;
+        Skin.Apply(this);
         list.Columns.Add("Oggetto / possibili corrispondenze", 345);
         list.Columns.Add("Per unità", 145);
         list.Columns.Add("Posizione", 95);
         unit.Items.AddRange(new[] { "Divine Orb", "Exalted Orb", "Chaos Orb" });
-        unit.SelectedIndex = 1;
+        unit.SelectedIndex = defaultUnit;
         unit.SelectedIndexChanged += (_, _) => RefreshPrices();
         league.SelectedIndexChanged += (_, _) => Clear();
         load.Click += async (_, _) => await LoadPrices();
@@ -78,6 +77,13 @@ sealed class IconWindow : Form
         hot.CheckedChanged += (_, _) => Toggle();
         Shown += async (_, _) => await LoadPrices();
         SetBusy(false);
+    }
+
+    internal void Restyle(int index)
+    {
+        Skin.Apply(this);
+        unit.SelectedIndex = index;
+        layer?.Invalidate();
     }
 
     string Unit => Market.Units[unit.SelectedIndex];
@@ -111,7 +117,7 @@ sealed class IconWindow : Form
                 if (token.IsCancellationRequested) return;
                 if (leagues.Length == 0) throw new InvalidDataException();
                 league.Items.AddRange(leagues);
-                league.SelectedIndex = 0;
+                league.SelectedIndex = Math.Max(0,Array.IndexOf(leagues,preferredLeague));
                 return;
             }
             var progress = new Progress<string>(s => { if (!token.IsCancellationRequested && busy && catalog == null) state.Text = s; });
@@ -321,8 +327,8 @@ sealed class PriceLayer : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        using var bg = new SolidBrush(Color.FromArgb(15, 24, 29));
-        using var text = new SolidBrush(Color.FromArgb(255, 217, 148));
+        using var bg = new SolidBrush(Skin.Ink);
+        using var text = new SolidBrush(Skin.Gold);
         using var font = new Font("Segoe UI", Math.Clamp(hits[0].Size * .22f, 9, 24), FontStyle.Bold, GraphicsUnit.Pixel);
         using var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
         foreach (var hit in hits)

@@ -15,8 +15,6 @@ sealed class MapWindow : Form
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        BackColor = Color.FromArgb(22, 32, 39);
-        ForeColor = Color.FromArgb(232, 241, 238);
         void Place(Control c, int y, int h)
         {
             c.SetBounds(18, y, 614, h);
@@ -27,6 +25,8 @@ sealed class MapWindow : Form
         Place(terms, 110, 81);
         Place(new Label { Text = "Righe trovate e testo originale. Nessuna valutazione automatica della difficoltà." }, 204, 49);
         Place(output, 256, 212);
+        summary.Tag = "gold";
+        Skin.Apply(this);
         terms.TextChanged += (_, _) => Check();
         Check();
     }

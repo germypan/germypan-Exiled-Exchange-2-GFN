@@ -4,11 +4,11 @@ namespace Gfn;
 
 internal sealed partial class BridgeWindow
 {
-    readonly CheckBox automatic = new() { Text = "Ctrl+Alt+D in game" };
+    readonly CheckBox automatic = new();
     readonly ComboBox marketLeague = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     readonly QuickPrices prices = new();
     readonly System.Windows.Forms.Timer gameTimer = new() { Interval = 180 };
-    readonly Label shortcutStatus = new();
+    readonly Label shortcutStatus = new() {TextAlign=ContentAlignment.MiddleLeft};
     CancellationTokenSource? activeSearch;
     PriceToast? toast;
     IntPtr game;
@@ -23,10 +23,18 @@ internal sealed partial class BridgeWindow
     {
         automatic.CheckedChanged += (_, _) =>
         {
+            if (!applying && !SavePreferences(preferences with {Shortcut=automatic.Checked}))
+            {
+                applying=true;
+                automatic.Checked=preferences.Shortcut;
+                applying=false;
+                notice.Text="Could not save your preference.";
+                return;
+            }
             if (automatic.Checked)
             {
                 gameTimer.Start();
-                shortcutStatus.Text = "Hover over an item and press Ctrl+Alt+D.";
+                shortcutStatus.Text = $"Hover over an item and press {preferences.Hotkey}.";
             }
             else
             {
@@ -41,6 +49,10 @@ internal sealed partial class BridgeWindow
         gameTimer.Tick += (_, _) => MonitorGame();
         marketLeague.SelectedIndexChanged += (_, _) =>
         {
+            if (selfTest) return;
+            if (marketLeague.SelectedIndex >= 0 && marketLeague.Text != preferences.League &&
+                !SavePreferences(preferences with {League=marketLeague.Text}))
+                notice.Text = "Could not save the selected league.";
             if (displayed is { } receipt)
                 Search(receipt);
             else if (displayed == null) CancelSearch();
@@ -60,7 +72,8 @@ internal sealed partial class BridgeWindow
             marketLeague.Items.AddRange(names);
             if (names.Length > 0)
             {
-                var index = Array.FindIndex(names,n=>!n.Contains("Hardcore",StringComparison.OrdinalIgnoreCase) && !n.StartsWith("HC ",StringComparison.OrdinalIgnoreCase) && n!="Standard");
+                var index = Array.IndexOf(names, preferences.League);
+                if (index < 0) index = Array.FindIndex(names,n=>!n.Contains("Hardcore",StringComparison.OrdinalIgnoreCase) && !n.StartsWith("HC ",StringComparison.OrdinalIgnoreCase) && n!="Standard");
                 marketLeague.SelectedIndex = Math.Max(0,index);
             }
             if (names.Length == 0) shortcutStatus.Text = "No leagues available. Reopen the league list to retry.";
@@ -94,10 +107,10 @@ internal sealed partial class BridgeWindow
         if (!registered && Environment.TickCount64 - lastAttempt >= 1500)
         {
             lastAttempt = Environment.TickCount64;
-            registered = GameInput.Register(Handle);
+            registered = GameInput.Register(Handle,preferences.Key[0]);
             shortcutStatus.Text = registered
-                ? (mode == GameClient.Local ? "PoE2: hover over an item and press Ctrl+Alt+D." : "GeForce NOW: hover over an item and press Ctrl+Alt+D.")
-                : "Ctrl+Alt+D is in use. Close the other price checker or change its shortcut.";
+                ? (mode == GameClient.Local ? $"PoE2: hover over an item and press {preferences.Hotkey}." : $"GeForce NOW: hover over an item and press {preferences.Hotkey}.")
+                : $"{preferences.Hotkey} is in use. Close the other price checker or change its shortcut.";
         }
         if (!copying || !AutoLookup.IsFresh(sequence, latest)) return;
         if (mode == GameClient.Local && GameInput.Active == active &&
@@ -123,7 +136,7 @@ internal sealed partial class BridgeWindow
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == 0x0312 && m.WParam.ToInt32() == GameInput.Shortcut && registered && automatic.Checked && !closing)
+        if (m.Msg == 0x0312 && m.WParam.ToInt32() == GameInput.Shortcut && (m.LParam.ToInt64() >> 16) == preferences.Key[0] && registered && automatic.Checked && !closing)
             Shortcut();
         base.WndProc(ref m);
     }
@@ -156,7 +169,7 @@ internal sealed partial class BridgeWindow
                     RefreshItem(query);
                     return;
                 }
-                var fallback = await prices.IconPrice(frame,bounds,cursor,league,token);
+                var fallback = preferences.IconFallback ? await prices.IconPrice(frame,bounds,cursor,league,token) : null;
                 if (!token.IsCancellationRequested && !closing && GameInput.Active == window)
                     Present(fallback ?? query.Error ?? "No reliable tooltip. Try a larger game UI.",cursor);
             }
@@ -169,19 +182,19 @@ internal sealed partial class BridgeWindow
         var stamp = ++copyTime;
         try
         {
-            for (int i = 0; i < 100 && !GameInput.Ready; i++) await Task.Delay(20);
+            for (int i = 0; i < 100 && !GameInput.Ready(preferences.Key[0]); i++) await Task.Delay(20);
             if (closing || !automatic.Checked || game != window || !copying || stamp != copyTime) return;
             CancelSearch();
             Current.Clear(); RefreshItem();
             sequence = GameInput.GetClipboardSequenceNumber();
-            if (!GameInput.CopyOnce(window)) { Present("Could not read the item. Try Ctrl+Alt+D again.", cursor); return; }
+            if (!GameInput.CopyOnce(window,preferences.Key[0])) { Present($"Could not read the item. Try {preferences.Hotkey} again.", cursor); return; }
             for (int i = 0; i < 32 && copying && !closing && automatic.Checked && stamp == copyTime; i++)
             {
                 await Task.Delay(45);
                 MonitorGame();
             }
             if (copying && !closing && automatic.Checked && stamp == copyTime)
-                Present("No item received. Hover over the item and press Ctrl+Alt+D again.", cursor);
+                Present($"No item received. Hover over the item and press {preferences.Hotkey} again.", cursor);
         }
         finally { if (stamp == copyTime) copying = false; }
     }
@@ -222,7 +235,7 @@ internal sealed partial class BridgeWindow
         toast?.Close();
         if (show && (WindowState == FormWindowState.Minimized || !ContainsFocus))
         {
-            toast = new PriceToast(message, cursor);
+            toast = new PriceToast(message, cursor, preferences);
             toast.Show();
         }
     }
@@ -255,13 +268,14 @@ internal sealed partial class BridgeWindow
             }
             query = prepared ?? await engine.Parse(item,league,enabled,token);
             if (!Fresh()) return;
-            if (query.Error != null) throw new TradeError(query.Error);
+            if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",preferences.Hotkey));
             if (results == null || results.IsDisposed)
                 results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true));
+            results.Restyle(preferences);
             showResults.Enabled = true;
             results.UpdateResults(query,null,"Looking up listings in " + league + "…");
             if (ContainsFocus || relay != null && mode == GameClient.None) OpenResults();
-            else if (!results.Visible) results.ShowOverlay(cursor);
+            else if (preferences.FullResults && !results.Visible) results.ShowOverlay(cursor);
             var found = await trade.Search(league,query,token);
             if (!Fresh()) return;
             var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} unrecognized lines";

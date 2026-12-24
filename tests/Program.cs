@@ -10,6 +10,7 @@ void Check(bool valid, string name)
     if (!valid) throw new Exception(name);
     Console.WriteLine($"OK {++count}: {name}");
 }
+PreferencesTests.Run(Check);
 const string sample = "Item Class: Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 1/20\n";
 foreach (var value in new[] { sample, sample.ReplaceLineEndings("\r\n"), "\uFEFF" + sample, sample.TrimEnd() })
     Check(Item.Parse(value)?.Text == sample, "normalizzazione");

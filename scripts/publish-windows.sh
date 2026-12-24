@@ -28,7 +28,9 @@ echo "$DIGEST  $zip" > "$zip.sha256"
 cat > notes.md <<END
 **OrbScope $tag per Windows 11 x64** · Scarica **$zip** da Assets, estrai tutti i file e avvia OrbScope.exe. Per l'installazione facoltativa consulta INSTALLAZIONE.md.
 
-Punta un oggetto in PoE2 in inglese e premi Ctrl+Alt+D. La ricerca locale usa gli appunti automaticamente. Su GFN OrbScope legge il tooltip con OCR locale, senza Steam o cloudflared. Controlla la lega e i filtri: il riconoscimento su GFN può essere parziale. Non occorre installare EE2, Node.js o un modulo OCR.
+Apri **Settings** per scegliere tema, scorciatoia, valuta delle stime e modalità dell’overlay. Le preferenze sono locali. In Previews trovi le schermate con dati dimostrativi.
+
+Punta un oggetto in PoE2 in inglese e premi Ctrl+Alt+D (predefinito). La ricerca locale usa gli appunti automaticamente. Su GFN OrbScope legge il tooltip con OCR locale, senza Steam o cloudflared. Controlla la lega e i filtri: il riconoscimento su GFN può essere parziale. Non occorre installare EE2, Node.js o un modulo OCR.
 
 Build e test automatici superati. Il pacchetto non è firmato; questi test non certificano la compatibilità con una partita reale su GFN o Steam.
 

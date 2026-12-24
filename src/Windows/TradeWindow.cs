@@ -21,35 +21,51 @@ sealed class TradeWindow : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(840, 550);
         MinimumSize = new Size(570, 405);
-        BackColor = Color.FromArgb(22,32,39);
-        ForeColor = Color.White;
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 4, ColumnCount = 1, Padding = new Padding(12) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, Padding = new Padding(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 55));
-        layout.RowStyles.Add(new(SizeType.Percent, 46));
+        layout.RowStyles.Add(new(SizeType.Absolute, 40));
+        layout.RowStyles.Add(new(SizeType.Percent, 42));
         layout.RowStyles.Add(new(SizeType.Absolute, 48));
-        layout.RowStyles.Add(new(SizeType.Percent, 54));
+        layout.RowStyles.Add(new(SizeType.Percent, 58));
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         buttons.Controls.AddRange([apply, reset, site]);
-        foreach (Button button in buttons.Controls)
+        apply.Tag = true;
+        summary.Tag = "muted";
+        var header = new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
+        header.Paint += (_,e) => Skin.Banner(e.Graphics,header.ClientRectangle,label);
+        offers.GridLines = false;
+        offers.OwnerDraw = true;
+        offers.DrawColumnHeader += (_,e) =>
         {
-            button.FlatStyle = FlatStyle.Flat;
-            button.BackColor = Color.FromArgb(42,63,73);
-        }
-        foreach (var list in new Control[] { filters, offers })
+            using var brush = new SolidBrush(Skin.Button);
+            e.Graphics.FillRectangle(brush,e.Bounds);
+            TextRenderer.DrawText(e.Graphics,e.Header!.Text,Font,e.Bounds,Skin.Gold,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        };
+        offers.DrawItem += (_,e) => { if (offers.View != View.Details) e.DrawDefault=true; };
+        offers.DrawSubItem += (_,e) =>
         {
-            list.BackColor = Color.FromArgb(31,44,52);
-            list.ForeColor = Color.White;
-        }
+            using var brush = new SolidBrush(e.Item!.Selected ? Skin.Highlight : e.ItemIndex%2==0 ? Skin.Panel : Skin.Ink);
+            e.Graphics.FillRectangle(brush,e.Bounds);
+            TextRenderer.DrawText(e.Graphics,e.SubItem!.Text,Font,e.Bounds,e.ColumnIndex<2 ? Skin.Gold : Skin.Text,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        };
         offers.Columns.Add("Price", 100);
         offers.Columns.Add("Currency", 155);
         offers.Columns.Add("Item", 315);
         offers.Columns.Add("Seller", 205);
-        layout.Controls.Add(summary,0,0);
-        layout.Controls.Add(filters,0,1);
-        layout.Controls.Add(buttons,0,2);
-        layout.Controls.Add(offers,0,3);
+        layout.Controls.Add(header,0,0);
+        layout.Controls.Add(summary,0,1);
+        layout.Controls.Add(filters,0,2);
+        layout.Controls.Add(buttons,0,3);
+        layout.Controls.Add(offers,0,4);
         Controls.Add(layout);
-        if (query.Mods.Length == 0) layout.RowStyles[1].Height = 0;
+        if (query.Mods.Length == 0)
+        {
+            layout.RowStyles[2].Height = 0;
+            filters.Visible = false;
+        }
+        Skin.Apply(this);
         foreach (var m in query.Mods)
         {
             var bounds = (string.IsNullOrEmpty(m.Min) ? "" : "    ≥ " + m.Min) +
@@ -70,10 +86,17 @@ sealed class TradeWindow : Form
         filters.ItemCheck += (_,_) => { if (!updating) summary.Text = "Filters changed. Click Apply filters to refresh."; };
     }
 
+    internal void Restyle(Preferences p)
+    {
+        Skin.Apply(this);
+        Opacity = p.Opacity / 100d;
+    }
+
     internal void ShowOverlay(Point cursor)
     {
         var area = Screen.FromPoint(cursor).WorkingArea;
         StartPosition = FormStartPosition.Manual;
+        Size = new Size(Math.Min(Width,area.Width-24),Math.Min(Height,area.Height-40));
         TopMost = true;
         ShowInTaskbar = false;
         int left = cursor.X < area.Left + area.Width / 2 ? area.Right - Width - 12 : area.Left + 12;

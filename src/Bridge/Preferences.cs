@@ -1,0 +1,51 @@
+using System.Text.Json;
+
+namespace Gfn;
+
+public sealed record Preferences
+{
+    public const string Keys = "ABDEFGHIJKLMNOPQRSTUVWXYZ"; // C is reserved for the local copy.
+    public string Key { get; init; } = "D";
+    public bool Shortcut { get; init; } = true;
+    public bool Pin { get; init; }
+    public bool FullResults { get; init; } = true;
+    public bool IconFallback { get; init; } = true;
+    public string League { get; init; } = "";
+    public string Theme { get; init; } = "Obsidian";
+    public int Opacity { get; init; } = 100;
+    public int Seconds { get; init; } = 6;
+    public int Unit { get; init; } = 1;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Hotkey => "Ctrl+Alt+" + Key;
+    public bool Valid() => Key is { Length: 1 } && Keys.Contains(Key[0]) &&
+        Theme is "Obsidian" or "Ember" or "Slate" && Opacity is >= 65 and <= 100 &&
+        Seconds is >= 2 and <= 20 && Unit is >= 0 and <= 2 &&
+        League is { Length: <= 100 } && !League.Any(char.IsControl);
+
+    public static Preferences Load(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            if (stream.Length <= 8192 && JsonSerializer.Deserialize<Preferences>(stream) is { } p && p.Valid())
+                return p;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        return new();
+    }
+
+    public void Save(string path)
+    {
+        if (!Valid()) throw new InvalidDataException("Invalid preferences.");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                JsonSerializer.Serialize(stream, this);
+            File.Move(temp, path, true);
+        }
+        finally { File.Delete(temp); }
+    }
+}
