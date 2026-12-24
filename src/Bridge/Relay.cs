@@ -18,7 +18,9 @@ public sealed class Relay : IAsyncDisposable
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
-            Args = [], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production"
+            Args = [],
+            ContentRootPath = AppContext.BaseDirectory,
+            EnvironmentName = "Production"
         });
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(o =>
@@ -55,6 +57,11 @@ public sealed class Relay : IAsyncDisposable
         res.Headers["X-Content-Type-Options"] = "nosniff";
         res.Headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
         var route = req.Path.Value;
+        if (route == Path && HttpMethods.IsHead(req.Method))
+        {
+            res.StatusCode = 204;
+            return;
+        }
         if (route != Path && route != Path + "/app.js" && route != Path + "/style.css")
         {
             res.StatusCode = 404; return;
@@ -76,8 +83,13 @@ public sealed class Relay : IAsyncDisposable
         {
             res.Headers.Connection = "close"; res.StatusCode = 413; return;
         }
-        var bodyBytes = new byte[(int)(req.ContentLength ?? Limit)];
+        var bodyBytes = new byte[(int)(req.ContentLength ?? Limit + 1)];
         int read = await req.Body.ReadAtLeastAsync(bodyBytes, bodyBytes.Length, throwOnEndOfStream: false, cancellationToken: ctx.RequestAborted);
+        if (read > Limit)
+        {
+            res.StatusCode = 413;
+            return;
+        }
         Item? item;
         try { item = Item.Parse(new UTF8Encoding(false, true).GetString(bodyBytes, 0, read)); }
         catch (DecoderFallbackException) { item = null; }

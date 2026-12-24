@@ -42,3 +42,20 @@
 5. Confronta manualmente una pila, una valuta, due varianti con la stessa grafica, una runa, un’essenza e un raro. Non moltiplicare il valore per la quantità senza prima verificare l’oggetto. Chiudi la finestra e verifica che le scorciatoie vengano rilasciate. Se sono già occupate usa il pulsante con conto alla rovescia.
 
 Non condividere screenshot con chat, nominativi, link privati o altre informazioni personali. Il modulo non richiede la sessione Steam; il bridge testuale resta separato.
+
+## D. 0.2.0 · incolla diretto e ricerca per nome
+
+1. Senza avviare alcuna sessione, copia ESEMPIO.txt negli appunti e premi **Incolla oggetto**. Verifica anteprima e nome. Incolla lo stesso testo due volte: il numero cambia e compare l'avviso. Attendi due minuti senza inviare altro e verifica che la copia si disabiliti. Il programma non cancella gli appunti.
+2. Premi **Stima per nome**, scegli la lega e carica il catalogo con le icone disattivate. Confronta Exalted Orb e Perfect Exalted Orb: la ricerca per nome deve distinguerle. Una ricerca parziale non deve restituire un prezzo. Verifica anche il cambio valuta e il cambio lega.
+3. Prova **In primo piano** su uno dei monitor. Verifica che il testo rimanga leggibile e che la finestra non nasconda il campo di incolla del gioco. Disattiva l'opzione se interferisce con EE2.
+4. Per il tunnel, prova a chiudere cloudflared durante una sessione di test: il link deve sparire. Una rete non raggiungibile provoca tre tentativi prima della chiusura. Verifica che il nuovo link sia diverso.
+
+## E. Waystone e OCR opzionale
+
+1. Incolla il testo originale inglese di una Waystone. Verifica il tier e prova un frammento di un modificatore presente e uno assente. Controlla che il testo sia identico nell'anteprima e dopo la copia in EE2. La ricerca di prezzo è distinta dal filtro delle righe, che non è il pannello Map Check di EE2.
+2. In **Icone e prezzi → Leggi testo (OCR)** usa un ritaglio PNG del tooltip in inglese. Verifica nome e quantità confrontandoli con l'originale. Prova **Cattura tra 3 s** e mantieni il cursore sull'oggetto. Correggi il nome e conferma. Solo il nome viene riportato nel campo di ricerca locale; non sono generati modificatori né effettuata una copia per EE2.
+3. Con OCR non disponibile, ripeti la prova per nome, icone e bridge. La mancanza del pacchetto lingua deve impedire soltanto l'OCR. Per ogni errore segnala la fase, la risoluzione e la scala senza condividere link o appunti privati.
+
+## F. Lingue
+
+Il trasporto riconosce le intestazioni en, de, fr, pt, es, ru, ja, ko, cmn-Hant, th. Seleziona in EE2 la stessa lingua di PoE2. Le prove automatiche sulle intestazioni non garantiscono la lettura di ogni oggetto tradotto. Per questo primo collaudo usa l'inglese. Non sono incluse traduzioni di affissi.

@@ -12,7 +12,9 @@ try {
     npx --no-install vitest run specs/Parser/gfn.test.ts
     if ($LASTEXITCODE -ne 0) { throw 'Esportazione fallita' }
     $env:GFN_STAGE = 'compare'
-    dotnet run --project "$root/tests" -c Release -- "$env:GFN_DATA/input.json" "$env:GFN_DATA/output.json"
+    dotnet restore "$root/tests" --locked-mode
+    if ($LASTEXITCODE -ne 0) { throw "Restore fallita" }
+    dotnet run --project "$root/tests" -c Release --no-restore -- "$env:GFN_DATA/input.json" "$env:GFN_DATA/output.json"
     if ($LASTEXITCODE -ne 0) { throw 'Relay fallito' }
     npx --no-install vitest run specs/Parser/gfn.test.ts
     if ($LASTEXITCODE -ne 0) { throw 'Confronto fallito' }

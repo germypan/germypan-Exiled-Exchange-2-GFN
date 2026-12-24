@@ -3,10 +3,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { init } from "@/assets/data";
 import { parseClipboard } from "@/parser";
 import { setupTests } from "@specs/vitest.setup";
-import { NormalItem, RareItem, UniqueItem, UncutSkillGem, RareMap, RareWithImplicit } from "./items";
+import { NormalItem, RareItem, UniqueItem, UncutSkillGem, RareMap, RareMapFakeAllProps, Map8Mod, RareWithImplicit, WandRareItem, HighDamageRareItem, ArmourHighValueRareItem } from "./items";
 
 const sample = { rawText: readFileSync(process.env.GFN_DATA! + "/sample.txt", "utf-8") };
-const cases = { sample, NormalItem, RareItem, UniqueItem, UncutSkillGem, RareMap, RareWithImplicit };
+const cases = { sample, NormalItem, RareItem, UniqueItem, UncutSkillGem, RareMap, RareMapFakeAllProps, Map8Mod, RareWithImplicit, WandRareItem, HighDamageRareItem, ArmourHighValueRareItem };
 it("EE2: bridge loopback", async () => {
     const path = process.env.GFN_DATA!;
     const fixtures = Object.fromEntries(Object.entries(cases).map(([k, v]) => [k, v.rawText]));

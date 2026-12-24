@@ -11,7 +11,7 @@ public static class Page
           <h1>Invia un oggetto a EE2</h1>
           <p>In PoE2, punta l'oggetto e premi Ctrl+C. Torna qui con Shift+Tab.</p>
           <textarea autofocus readonly spellcheck="false" aria-label="Incolla oggetto" placeholder="Clicca qui e premi Ctrl+V"></textarea>
-          <p role="status" id="status">In attesa di un oggetto in inglese.</p>
+          <p role="status" id="status">In attesa del testo copiato da PoE2.</p>
           <p>Il testo dell'oggetto passa tramite Cloudflare se usi il tunnel. Non incollare dati personali.</p>
         </main>
         <script src="SESSION_PATH/app.js"></script>
@@ -35,9 +35,9 @@ public static class Page
           if (busy) return;
           const text = event.clipboardData?.getData("text/plain") || "";
           const lines = text.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
-          if (text.length > 32768 || !/^Item Class: \S/.test(lines[0]) ||
-              !/^Rarity: \S/.test(lines[1]) || !lines.includes("--------")) {
-            status.textContent = "Non inviato. Verifica la copia in PoE2 e la lingua inglese.";
+          if (text.length > 32768 || !lines[0]?.includes(": ") ||
+              !lines[1]?.includes(": ") || !lines.includes("--------")) {
+            status.textContent = "Non inviato. Verifica il testo copiato in PoE2.";
             return;
           }
           busy = true;
@@ -50,7 +50,7 @@ public static class Page
               cache:"no-store", credentials:"omit", redirect:"error"});
             status.textContent = response.status === 204
               ? "Ricevuto: " + lines[lines.indexOf("--------") - 1] + ". Controlla il bridge sul PC."
-              : "Non accettato. Verifica l'oggetto e che la sessione sia ancora aperta.";
+              : "Non accettato. Controlla la lingua, il testo e la sessione.";
           } catch { status.textContent = "Connessione interrotta. Verifica la sessione prima di riprovare."; }
           finally { clearTimeout(timer); busy = false; }
         });

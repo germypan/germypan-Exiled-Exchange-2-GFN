@@ -1,22 +1,36 @@
-
 namespace Gfn;
-public sealed record Item(string Text, string Name)
+
+public sealed record Item(string Text, string Name, string Class, string Rarity, string Language, string Label)
 {
     public const int Limit = 32768;
+    // Only the two header labels are interpreted. The remaining text is passed intact to EE2.
+    private static readonly (string Code, string Class, string Rarity)[] Headers =
+    [
+        ("en", "Item Class: ", "Rarity: "), ("fr", "Classe d'objet: ", "Rareté: "),
+        ("de", "Gegenstandsklasse: ", "Seltenheit: "), ("es", "Clase de objeto: ", "Rareza: "),
+        ("pt", "Classe do Item: ", "Raridade: "), ("ru", "Класс предмета: ", "Редкость: "),
+        ("ja", "アイテムクラス: ", "レアリティ: "), ("ko", "아이템 종류: ", "아이템 희귀도: "),
+        ("cmn-Hant", "物品種類: ", "稀有度: "), ("th", "ชนิดไอเทม: ", "Rarity: ")
+    ];
+    public bool IsWaystone => Language == "en" && Class.Equals("Waystones", StringComparison.OrdinalIgnoreCase);
+    public bool IsCommodity => Language == "en" && Rarity == "Currency" && Name == Label;
+
     public static Item? Parse(string raw)
     {
-        if (raw.Length > Limit || raw.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))
-            return null;
+        if (raw.Length > Limit || raw.Any(c => (char.IsControl(c) && c is not ('\n' or '\r' or '\t')) ||
+                c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069')) return null;
         var text = raw.TrimStart('\ufeff').ReplaceLineEndings("\n").TrimEnd('\n');
         var lines = text.Split('\n');
         if (lines.Length < 5 || lines.Length > 512 || lines.Any(l => l.Length > 2048)) return null;
-        if (!Field(lines[0], "Item Class: ") || !Field(lines[1], "Rarity: ")) return null;
+        var lang = Headers.FirstOrDefault(x => Field(lines[0], x.Class) && Field(lines[1], x.Rarity));
+        if (lang.Code == null) return null;
         int split = Array.IndexOf(lines, "--------");
         if (split < 3 || split > 6 || !lines.Skip(split + 1).Any(l => !string.IsNullOrWhiteSpace(l) && l != "--------"))
             return null;
-        var name = lines[split - 1].Trim();
-        if (name.Length is 0 or > 160 || name.Contains(':')) return null;
-        return new Item(text + "\n", name);
+        var names = lines[2..split];
+        if (names.Any(n => string.IsNullOrWhiteSpace(n) || n.Length > 160 || n.Contains(':'))) return null;
+        return new Item(text + "\n", names[^1].Trim(), lines[0][lang.Class.Length..].Trim(),
+            lines[1][lang.Rarity.Length..].Trim(), lang.Code, string.Join(" · ", names.Select(x => x.Trim())));
     }
 
     private static bool Field(string line, string prefix) =>
@@ -24,28 +38,44 @@ public sealed record Item(string Text, string Name)
         !string.IsNullOrWhiteSpace(line[prefix.Length..]);
 }
 
+public sealed record Receipt(long Id, Item Item, bool Duplicate);
 public sealed class Inbox(TimeProvider? time = null)
 {
     private readonly object gate = new();
     private readonly TimeProvider clock = time ?? TimeProvider.System;
-    private (Item Item, long At)? current;
-    public long Revision { get; private set; }
-    public Item? Peek()
+    private (Receipt Receipt, long At)? current;
+    private long revision;
+    public long Revision { get { lock (gate) return revision; } }
+    public Receipt? Snapshot()
     {
         lock (gate)
         {
             if (current is { } entry && clock.GetElapsedTime(entry.At) >= TimeSpan.FromMinutes(2))
                 current = null;
-            return current?.Item;
+            return current?.Receipt;
         }
     }
+    public Item? Peek() => Snapshot()?.Item;
     public void Add(Item item)
     {
-        lock (gate) { current = (item, clock.GetTimestamp()); Revision++; }
+        lock (gate)
+        {
+            var duplicate = Snapshot()?.Item.Text == item.Text;
+            current = (new Receipt(++revision, item, duplicate), clock.GetTimestamp());
+        }
+    }
+    public bool Consume(Receipt expected, Func<Item, bool> write)
+    {
+        lock (gate)
+        {
+            if (!ReferenceEquals(Snapshot(), expected) || !write(expected.Item)) return false;
+            current = null;
+            return true;
+        }
     }
     public void RemoveIfCurrent(Item item)
     {
-        lock (gate) if (ReferenceEquals(current?.Item, item)) current = null;
+        lock (gate) if (ReferenceEquals(current?.Receipt.Item, item)) current = null;
     }
     public void Clear()
     {

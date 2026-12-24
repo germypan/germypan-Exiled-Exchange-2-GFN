@@ -3,11 +3,11 @@ using System.Globalization;
 
 
 namespace Gfn.Icons;
-public record Quote(string Name, Uri Icon, Dictionary<string,decimal> Prices);
+public record Quote(string Name, Uri Icon, Dictionary<string, decimal> Prices);
 public static class Market
 {
     public static readonly string[] Units = ["divine", "exalted", "chaos"];
-    public static readonly string[] Categories = ["Currency","Essences","Runes","Ritual","Fragments","SoulCores","UncutGems"];
+    public static readonly string[] Categories = ["Currency", "Essences", "Runes", "Ritual", "Fragments", "SoulCores", "UncutGems"];
     public const string Root = "https://poe.ninja/poe2/api/";
     public static string[] Leagues(string json)
     {
@@ -45,10 +45,10 @@ public static class Market
             var name = item.GetProperty("name").GetString();
             if (string.IsNullOrWhiteSpace(name) || name.Length > 120 || !item.TryGetProperty("image", out var image)
                 || !Uri.TryCreate(image.GetString(), UriKind.Absolute, out var uri) || !Allowed(uri)) continue;
-            var prices = new Dictionary<string,decimal>();
+            var prices = new Dictionary<string, decimal>();
             if (values.TryGetValue(item.GetProperty("id").GetString()!, out var v))
                 foreach (var (u, r) in rates) prices[u] = v * r;
-            result.Add(new(name,uri,prices));
+            result.Add(new(name, uri, prices));
         }
         return result;
     }

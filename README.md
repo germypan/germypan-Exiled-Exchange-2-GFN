@@ -1,8 +1,18 @@
-# Exiled Exchange 2 · GeForce NOW — bridge 0.0.2
+# Exiled Exchange 2 · GeForce NOW — bridge 0.2.0
 
 Prototipo indipendente per Windows 11 x64 e Path of Exile 2 su GeForce NOW **via Steam**. Usa l'app ufficiale di Exiled Exchange 2 (EE2) per tutta la parte grafica, il parser, i filtri e la ricerca. Il bridge trasferisce testo su richiesta. Il modulo Icone e prezzi è separato e non richiede Steam, EE2 o un tunnel. Non è un fork che sostituisce EE2 né un prodotto ufficiale di GGG, NVIDIA o Kvan7.
 
-**Stato:** build Windows x64, prove HTTP, parser e riconoscimento su immagini salvate. Da provare su Windows 11, con il client GFN, il browser di Steam e il mercato reale. Nessuna scorciatoia sintetica, nessun accesso alla memoria del gioco, nessuna lettura degli appunti locali da parte del bridge e nessuna azione automatica nel gioco.
+**Stato:** prototipo Windows x64. Il bridge supporta l’incolla diretto, la ricezione da Steam, la stima per nome, le icone e l’OCR opzionale. Da provare su Windows 11, con il client GFN, il browser di Steam e il mercato reale. Nessuna scorciatoia sintetica, nessun accesso alla memoria del gioco, nessuna lettura continua degli appunti e nessuna azione automatica nel gioco.
+
+## Prima prova senza OCR, senza Steam e senza tunnel
+
+Estrai il pacchetto e consulta [installazione e aggiornamenti](docs/INSTALLAZIONE.md). Copia il contenuto di [ESEMPIO.txt](docs/ESEMPIO.txt) e premi **Incolla oggetto**. Solo questa azione legge gli appunti locali. Controlla l'anteprima e scegli:
+
+- **Stima per nome** per una valuta in inglese. Scegli la lega e carica i prezzi: non servono le immagini. Il nome deve corrispondere esattamente a una voce di poe.ninja. La stima viene mostrata nella nostra app, non usa il motore trade di EE2.
+- **Copia per EE2** per la ricerca completa con filtri e affissi. La grafica e il motore restano quelli di EE2 installato separatamente. **Avvia EE2** permette di scegliere l'eseguibile originale. Il passaggio finale è un incolla manuale nel campo Price check.
+- **Waystone** per il testo inglese delle mappe. Mostra il tier quando disponibile e segnala le righe che contengono le parole indicate. Non assegna automaticamente una difficoltà e non sostituisce i profili di EE2.
+
+I dati in attesa scadono dopo due minuti. Ogni ricezione ha un numero. Lo stesso testo ripetuto viene segnalato; se arriva un altro oggetto prima della copia, il bridge chiede di ricontrollare l'anteprima. La sessione Steam verifica l'indirizzo con HEAD e si chiude dopo tre errori consecutivi. Il link non viene riutilizzato.
 
 ## Icone e prezzi · senza tunnel
 
@@ -12,6 +22,8 @@ Prototipo indipendente per Windows 11 x64 e Path of Exile 2 su GeForce NOW **via
 
 La cattura è singola, locale e riguarda l'intero monitor sotto il puntatore, non soltanto GFN. Non viene inviata né salvata dall'app. Solo le richieste per leghe, prezzi e immagini di riferimento vanno a [poe.ninja](https://poe.ninja/poe2/). I prezzi sono stime **per singola unità**, non per pila, non offerte di vendita. Un intervallo con **?** indica più candidati; **—** indica assenza di prezzo. L’icona non identifica affissi, livelli o varianti con la stessa grafica. Per questi usa il bridge testuale.
 
+**Leggi testo (OCR)** è separato dalla scansione iconografica. Usa Windows OCR in inglese su un file o su un ritaglio di schermo attorno al cursore dopo 3 secondi. Controlla e correggi il nome prima di cercare. La quantità è indicativa, non moltiplica la stima. Nessun testo OCR viene inviato a EE2. La ricerca diretta funziona anche senza il pacchetto OCR.
+
 ## Prima prova del bridge
 
 1. Installa [EE2 originale](https://kvan7.github.io/Exiled-Exchange-2/download) e usa l'inglese sia in EE2 sia in PoE2. La versione di riferimento è 1.0.104. Scegli la tua lega in EE2.
@@ -19,7 +31,7 @@ La cattura è singola, locale e riguarda l'intero monitor sotto il puntatore, no
 3. Per la sessione reale, chiudi la prova locale. Seleziona **Sessione Steam** e il file [cloudflared per Windows x64](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) scaricato dal produttore. Il programma non scarica o installa software. Vedi [procedura e diagnosi](docs/PROVA.md).
 4. Nell'overlay Steam apri l'indirizzo privato. Copia un oggetto con Ctrl+C in PoE2 e incollalo nella pagina con Ctrl+V. Verifica il nome, fai clic su **Copia per EE2**, torna in gioco, apri EE2 con Maiusc+Spazio e incolla nel campo **Price check**. Non premere Ctrl+D.
 
-Il collegamento pubblico temporaneo è facoltativo e usa Cloudflare. Chi conosce il link può inviare oggetti. Non condividere l'indirizzo, non incollare dati personali e chiudi la sessione a fine prova. Copiare l'indirizzo, il titolo o un oggetto sostituisce gli appunti. Il programma non li ripristina. Il percorso testuale non supporta Epic o GGG standalone. Non sono inclusi OCR, automatismi di chat o controlli delle mappe dedicati.
+Il collegamento pubblico temporaneo è facoltativo e usa Cloudflare. Chi conosce il link può inviare oggetti. Non condividere l'indirizzo, non incollare dati personali e chiudi la sessione a fine prova. Copiare l'indirizzo, il titolo o un oggetto sostituisce gli appunti. Il programma non li ripristina. Il percorso testuale non supporta Epic o GGG standalone. Non sono inclusi automatismi di chat o di gioco.
 
 ## Sorgenti e build
 
@@ -27,8 +39,10 @@ Il riferimento a EE2 è in [upstream/ee2.lock](upstream/ee2.lock). Il workflow e
 
 Con .NET SDK 8.0.428, da root:
 
-    dotnet run --project tests -c Release
-    dotnet publish src/Windows -c Release -o publish
+    dotnet restore tests --locked-mode
+    dotnet run --project tests -c Release --no-restore
+    dotnet restore src/Windows --locked-mode
+    dotnet publish src/Windows -c Release -o publish --no-restore
 
 Per verificare anche EE2, recupera il repository a quella revisione in upstream/ee2 e usa Node 24, npm e PowerShell 7:
 
@@ -39,4 +53,4 @@ Per verificare anche EE2, recupera il repository a quella revisione in upstream/
     cd ../../..
     ./tests/verify.ps1
 
-Il [workflow](.github/workflows/windows.yml) su Windows 2025 produce l'artefatto per Windows x64, non una release e non un binario firmato. [Analisi](docs/ANALISI.md) · [Roadmap](docs/ROADMAP.md) · [Licenza del bridge](LICENSE) · [Attribuzioni EE2](upstream/EE2-LICENSE).
+Il [workflow](.github/workflows/windows.yml) su Windows 2025 esegue anche tests/pack.ps1 per il controllo delle finestre e dell’installer. Produce l'artefatto per Windows x64, non una release e non un binario firmato. [Analisi](docs/ANALISI.md) · [Roadmap](docs/ROADMAP.md) · [Licenza del bridge](LICENSE) · [Attribuzioni EE2](upstream/EE2-LICENSE).

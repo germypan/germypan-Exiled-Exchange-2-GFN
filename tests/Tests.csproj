@@ -4,8 +4,9 @@
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../src/Bridge/Bridge.csproj" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../src/Icons/Icons.csproj" /></ItemGroup>
-  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))"><PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" /></ItemGroup>
+  <ItemGroup><PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" PrivateAssets="all" /></ItemGroup>
 </Project>

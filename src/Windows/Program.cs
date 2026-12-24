@@ -5,19 +5,35 @@ namespace Gfn;
 internal static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        if (args is ["--self-test"])
+        {
+            using var form = new BridgeWindow();
+            form.SelfTest();
+            return;
+        }
         Application.Run(new BridgeWindow());
     }
 }
 
 internal sealed class BridgeWindow : Form
 {
-    readonly Label state = new() { Text = "Nessuna sessione attiva." };
+    readonly Label state = new() { Text = "Nessuna sessione attiva. Puoi incollare il testo direttamente qui." };
     readonly Label received = new() { Text = "Nessun oggetto in attesa." };
-    readonly Label notice = new() { Text = "Per una prova, avvia una sessione locale." };
+    readonly Label notice = new() { Text = "Per gli oggetti con modificatori usa la ricerca originale di EE2." };
     readonly TextBox url = new() { ReadOnly = true, ShortcutsEnabled = false };
+    readonly TextBox preview = new()
+    {
+        ReadOnly = true,
+        Multiline = true,
+        WordWrap = true,
+        ScrollBars = ScrollBars.Vertical,
+        ShortcutsEnabled = false,
+        BackColor = Color.FromArgb(31, 44, 52),
+        ForeColor = Color.White
+    };
     readonly Button local = new() { Text = "Prova locale" };
     readonly Button steam = new() { Text = "Sessione Steam" };
     readonly Button stop = new() { Text = "Chiudi sessione", Enabled = false };
@@ -25,22 +41,32 @@ internal sealed class BridgeWindow : Form
     readonly Button copy = new() { Text = "Copia per EE2", Enabled = false };
     readonly Button title = new() { Text = "Titolo GFN" };
     readonly Button icons = new() { Text = "Icone e prezzi" };
-    IconWindow? iconWindow;
+    readonly Button paste = new() { Text = "Incolla oggetto" };
+    readonly Button quote = new() { Text = "Stima per nome", Enabled = false };
+    readonly Button map = new() { Text = "Waystone", Enabled = false };
+    readonly Button clear = new() { Text = "Rimuovi", Enabled = false };
+    readonly Button launch = new() { Text = "Avvia EE2" };
+    readonly CheckBox pin = new() { Text = "In primo piano" };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 300 };
     readonly CancellationTokenSource cancel = new();
+    readonly Inbox manual = new();
+    Inbox Current => relay?.Items ?? manual;
+    Receipt? displayed;
+    IconWindow? iconWindow;
     Relay? relay;
     Tunnel? tunnel;
-    bool working;
-    bool closing;
-    bool done;
-    long last;
+    bool working, closing, done, checking;
+    DateTime nextCheck;
+    int failures;
+    readonly HttpClient health = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    { Timeout = TimeSpan.FromSeconds(6) };
 
     public BridgeWindow()
     {
-        Text = "EE2 · GeForce NOW   0.0.2";
+        Text = "EE2 · GeForce NOW   0.2.0";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(620, 510);
+        ClientSize = new Size(660, 666);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -61,40 +87,51 @@ internal sealed class BridgeWindow : Form
         {
             var l = new Label { Text = text };
             if (emphasis) l.ForeColor = Color.FromArgb(255, 202, 130);
-            Place(l, 22, y, 578, h);
+            Place(l, 18, y, 624, h);
         }
-        Note("1   Scegli come ricevere l’oggetto", 18, 30, true);
-        Place(local, 22, 51, 175, 37);
-        Place(steam, 206, 51, 195, 37);
-        Place(stop, 410, 51, 187, 37);
-        Place(state, 22, 99, 575, 42);
-        Place(url, 22, 145, 399, 30);
-        Place(copyLink, 430, 140, 167, 36);
-        Note("2   Incolla nella pagina di ricezione", 195, 28, true);
-        Note("Steam: apri l’indirizzo nel browser di Shift+Tab. In PoE2 in inglese, punta l’oggetto e premi Ctrl+C. Torna nella pagina e premi Ctrl+V.", 225, 58);
-        Place(received, 22, 289, 575, 42);
-        Note("3   Incolla in EE2", 338, 27, true);
-        Note("Copia l’oggetto, torna al gioco e apri EE2 con Maiusc+Spazio. Incolla nel campo Price check. Non usare Ctrl+D.", 365, 53);
-        Place(copy, 22, 421, 200, 36);
-        Place(title, 232, 421, 160, 36);
-        Place(icons, 402, 421, 195, 36);
-        icons.Click += (_, _) => {
-            if (iconWindow == null || iconWindow.IsDisposed) { iconWindow = new IconWindow(); iconWindow.Show(this); }
-            iconWindow.WindowState = FormWindowState.Normal;
-            iconWindow.Activate();
-        };
-        Place(notice, 22, 463, 575, 44);
+        Note("Ricevi il testo dell’oggetto", 13, 26, true);
+        Place(paste, 18, 42, 152, 37);
+        Place(local, 179, 42, 135, 37);
+        Place(steam, 323, 42, 157, 37);
+        Place(stop, 489, 42, 153, 37);
+        Place(state, 18, 88, 624, 42);
+        Place(url, 18, 137, 451, 30);
+        Place(copyLink, 479, 131, 163, 37);
+        Note("Steam: apri l’indirizzo nel browser di Maiusc+Tab. Copia l’oggetto in PoE2 con Ctrl+C e incollalo nella pagina con Ctrl+V.", 175, 49);
+        Place(received, 18, 229, 624, 46);
+        Place(preview, 18, 277, 624, 137);
+        Place(copy, 18, 423, 166, 37);
+        Place(quote, 192, 423, 165, 37);
+        Place(map, 365, 423, 134, 37);
+        Place(clear, 507, 423, 135, 37);
+        Note("EE2 originale: usa la stessa lingua di PoE2. Apri l’overlay con Maiusc+Spazio e incolla nel campo Price check, senza premere Ctrl+D.", 474, 52);
+        Place(launch, 18, 530, 135, 37);
+        Place(title, 161, 530, 141, 37);
+        Place(icons, 310, 530, 153, 37);
+        Place(pin, 482, 530, 160, 37);
+        Place(notice, 18, 575, 624, 48);
+        var updates = new Button { Text = "Aggiornamenti su GitHub" };
+        Place(updates, 18, 623, 255, 34);
+        updates.Click += (_, _) => OpenUpdates();
+        received.ForeColor = Color.FromArgb(255, 202, 130);
         notice.ForeColor = Color.FromArgb(156, 224, 214);
         local.Click += async (_, _) => await Start(null);
         steam.Click += async (_, _) => await SelectTunnel();
         stop.Click += async (_, _) => await Stop();
         copyLink.Click += (_, _) => Write(url.Text, "Indirizzo copiato. Non condividerlo.");
         title.Click += (_, _) => FindTitle();
+        launch.Click += (_, _) => LaunchEE2();
+        pin.CheckedChanged += (_, _) => TopMost = pin.Checked;
+        paste.Click += (_, _) => PasteLocal();
+        clear.Click += (_, _) => { Current.Clear(); RefreshItem(); notice.Text = "Oggetto rimosso."; };
         copy.Click += (_, _) => CopyItem();
-        timer.Tick += (_, _) => RefreshItem();
+        map.Click += (_, _) => { if (displayed?.Item is { } item) { using var dialog = new MapWindow(item); dialog.ShowDialog(this); } };
+        icons.Click += (_, _) => OpenPrices(null);
+        quote.Click += (_, _) => { if (displayed?.Item is { IsCommodity: true } item) OpenPrices(item.Name); };
+        timer.Tick += async (_, _) => { RefreshItem(); await CheckTunnel(); };
+        timer.Start();
         FormClosing += OnClosing;
     }
-
     async Task SelectTunnel()
     {
         if (MessageBox.Show(this, "La pagina sarà raggiungibile da Internet tramite Cloudflare. Chi ha l’indirizzo può inviare oggetti. Non condividerlo. Il testo incollato passa per Cloudflare. Vuoi avviare il tunnel?",
@@ -107,7 +144,8 @@ internal sealed class BridgeWindow : Form
     {
         if (working || relay != null || closing) return;
         working = true;
-        local.Enabled = steam.Enabled = false;
+        local.Enabled = steam.Enabled = paste.Enabled = false;
+        manual.Clear(); RefreshItem();
         state.Text = "Avvio in corso…";
         try
         {
@@ -124,6 +162,7 @@ internal sealed class BridgeWindow : Form
                 "Sessione Steam attiva. Usa l’indirizzo solo nel browser di Steam.";
             notice.Text = "Copia l’indirizzo per aprire la pagina.";
             stop.Enabled = copyLink.Enabled = true;
+            nextCheck = DateTime.UtcNow.AddSeconds(15); failures = 0; paste.Enabled = true;
             timer.Start();
         }
         catch (Exception ex)
@@ -137,25 +176,26 @@ internal sealed class BridgeWindow : Form
 
     async Task Cleanup()
     {
-        timer.Stop();
+        timer.Stop(); manual.Clear();
         stop.Enabled = copyLink.Enabled = copy.Enabled = false;
         url.Clear();
         received.Text = "Nessun oggetto in attesa.";
-        last = 0;
+        displayed = null; preview.Clear(); map.Enabled = quote.Enabled = clear.Enabled = false;
         try { tunnel?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { notice.Text = "Verifica che cloudflared sia terminato."; }
         tunnel = null;
         try { if (relay != null) await relay.DisposeAsync(); }
         catch (OperationCanceledException) { state.Text = "Arresto del server locale scaduto."; }
         relay = null;
-        local.Enabled = steam.Enabled = !closing;
+        local.Enabled = steam.Enabled = paste.Enabled = !closing;
+        if (!closing) timer.Start();
     }
     async Task Stop()
     {
         if (working) return;
         working = true;
         state.Text = "Sessione chiusa.";
-        notice.Text = "Gli appunti di Windows non sono stati modificati.";
+        notice.Text = "Il link non è più attivo. Gli appunti non vengono cancellati.";
         try { await Cleanup(); }
         finally { working = false; }
     }
@@ -169,41 +209,142 @@ internal sealed class BridgeWindow : Form
         cancel.Cancel();
         while (working) await Task.Delay(50);
         await Stop();
-        timer.Dispose();
+        timer.Dispose(); health.Dispose();
         cancel.Dispose();
         done = true;
         Close();
     }
 
-    void RefreshItem()
+    async Task CheckTunnel()
     {
-        if (relay == null) return;
-        if (tunnel is { Active: false })
+        if (working || closing || checking || tunnel is not { } current) return;
+        if (!current.Active)
         {
-            timer.Stop();
-            _ = Stop();
-            state.Text = "Tunnel interrotto. Riapri la sessione.";
+            await Stop(); state.Text = "Tunnel terminato. Avvia un’altra sessione.";
             return;
         }
-        var item = relay.Items.Peek();
-        copy.Enabled = item != null;
-        if (item == null) received.Text = "Nessun oggetto in attesa.";
-        else if (relay.Items.Revision != last)
+        if (DateTime.UtcNow < nextCheck) return;
+        checking = true;
+        bool ok = false;
+        try
         {
-            last = relay.Items.Revision;
-            received.Text = $"Oggetto {last}: {item.Name}";
-            notice.Text = "Verifica il nome, poi premi Copia per EE2.";
+            using var request = new HttpRequestMessage(HttpMethod.Head, url.Text);
+            using var response = await health.SendAsync(request, cancel.Token);
+            ok = response.StatusCode == System.Net.HttpStatusCode.NoContent;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or ObjectDisposedException) { }
+        finally { checking = false; }
+        if (closing || current != tunnel || working) return;
+        nextCheck = DateTime.UtcNow.AddSeconds(15);
+        failures = ok ? 0 : failures + 1;
+        state.Text = ok ? "Sessione Steam attiva. Usa il link solo nel browser di Steam." :
+            $"Link non raggiungibile ({failures}/3). Nuova verifica tra 15 s.";
+        if (failures >= 3)
+        {
+            await Stop();
+            state.Text = "Connessione persa. Sessione chiusa: crea un nuovo link.";
         }
     }
 
-    void CopyItem()
+    void RefreshItem()
     {
-        if (relay?.Items.Peek() is not { } item) { RefreshItem(); return; }
-        if (!Write(item.Text.ReplaceLineEndings("\r\n"), "Copiato. Incolla nel campo Price check di EE2.")) return;
-        relay.Items.RemoveIfCurrent(item);
-        RefreshItem();
+        var next = Current.Snapshot();
+        if (ReferenceEquals(next, displayed)) return;
+        displayed = next;
+        copy.Enabled = clear.Enabled = next != null;
+        quote.Enabled = next?.Item.IsCommodity == true;
+        map.Enabled = next?.Item.IsWaystone == true;
+        if (next == null)
+        {
+            received.Text = "Nessun oggetto in attesa.";
+            preview.Clear();
+            notice.Text = "Il testo in attesa è stato rimosso o è scaduto.";
+            return;
+        }
+        var item = next.Item;
+        received.Text = $"#{next.Id} · {item.Language} · {item.Rarity} · {item.Label}";
+        preview.Text = item.Text.ReplaceLineEndings("\r\n");
+        preview.SelectionStart = 0; preview.ScrollToCaret();
+        notice.Text = next.Duplicate ? "Stesso testo del precedente. Controlla la copia prima di continuare." :
+            "Controlla nome, quantità e modificatori. Il testo scade dopo due minuti.";
     }
 
+    void PasteLocal()
+    {
+        try
+        {
+            var item = Item.Parse(Clipboard.GetText(TextDataFormat.UnicodeText));
+            if (item == null) { notice.Text = "Gli appunti non contengono un oggetto PoE2 valido."; return; }
+            Current.Add(item); RefreshItem();
+        }
+        catch (ExternalException) { notice.Text = "Appunti occupati. Riprova."; }
+    }
+    void CopyItem()
+    {
+        if (displayed is not { } current) return;
+        bool attempted = false;
+        bool copied = Current.Consume(current, item =>
+        {
+            attempted = true;
+            return Write(item.Text.ReplaceLineEndings("\r\n"), "Copiato.");
+        });
+        RefreshItem();
+        if (copied) notice.Text = "Copiato. Incolla il testo nel campo Price check di EE2.";
+        else if (!attempted) notice.Text = "Oggetto cambiato o scaduto. Verifica prima di copiare.";
+    }
+
+    void OpenPrices(string? name)
+    {
+        if (iconWindow == null || iconWindow.IsDisposed)
+        {
+            iconWindow = new IconWindow();
+            iconWindow.Show(this);
+        }
+        iconWindow.WindowState = FormWindowState.Normal;
+        iconWindow.Activate();
+        if (name != null) iconWindow.Lookup(name);
+    }
+
+    void OpenUpdates()
+    {
+        try { Process.Start(new ProcessStartInfo("https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/actions/workflows/windows.yml") { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { notice.Text = "Impossibile aprire il browser."; }
+    }
+
+    void LaunchEE2()
+    {
+        using var picker = new OpenFileDialog
+        {
+            Filter = "Exiled Exchange 2|Exiled Exchange 2.exe",
+            Title = "Scegli l’eseguibile di EE2 originale già installato"
+        };
+        if (picker.ShowDialog(this) != DialogResult.OK) return;
+        if (!string.Equals(Path.GetFileName(picker.FileName), "Exiled Exchange 2.exe", StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(picker.FileName) { UseShellExecute = true });
+            notice.Text = "Avvio richiesto. Verifica la lingua, la lega e il titolo della finestra in EE2.";
+        }
+        catch (System.ComponentModel.Win32Exception) { notice.Text = "Impossibile avviare EE2. Verifica l’installazione."; }
+    }
+    public void SelfTest()
+    {
+        timer.Stop();
+        manual.Add(Item.Parse("Item Class: Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 1/20\n")!);
+        RefreshItem();
+        if (!quote.Enabled || map.Enabled || !preview.Text.Contains("Exalted Orb") || !copy.Enabled)
+            throw new InvalidOperationException("Anteprima non valida.");
+        using var icon = new IconWindow();
+        using var ocr = new OcrWindow(icon.Lookup);
+        _ = ocr.Handle;
+        using var tile = new SkiaSharp.SKBitmap(16, 16);
+        if (tile.Width != 16) throw new InvalidOperationException("SkiaSharp non disponibile.");
+        using var maps = new MapWindow(Item.Parse("Item Class: Waystones\nRarity: Rare\nWaystone (Tier 14)\n--------\nMonster Level: 78")!);
+        _ = Handle; _ = icon.Handle; _ = maps.Handle;
+        manual.Clear(); RefreshItem();
+        if (copy.Enabled || preview.Text.Length != 0) throw new InvalidOperationException("Anteprima non azzerata.");
+        health.Dispose(); timer.Dispose(); cancel.Dispose();
+    }
     bool Write(string text, string message)
     {
         if (text.Length == 0) return false;

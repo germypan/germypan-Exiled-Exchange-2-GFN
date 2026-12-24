@@ -13,8 +13,11 @@ internal sealed class Tunnel : IDisposable
     {
         var info = new ProcessStartInfo(file)
         {
-            CreateNoWindow = true, UseShellExecute = false, RedirectStandardError = true,
-            RedirectStandardOutput = true, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
         };
         foreach (var arg in new[] { "tunnel", "--no-autoupdate", "--url", loopback })
             info.ArgumentList.Add(arg);

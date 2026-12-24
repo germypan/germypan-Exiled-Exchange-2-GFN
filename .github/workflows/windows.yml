@@ -36,20 +36,12 @@ jobs:
       - name: Verifica il passaggio relay → parser
         shell: pwsh
         run: ./tests/verify.ps1
-      - name: Compila il bridge Windows x64
+      - name: Compila, verifica l’app Windows e collauda l’installer
         shell: pwsh
-        run: |
-          dotnet publish src/Windows -c Release -o publish
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          New-Item -ItemType Directory -Path upload | Out-Null
-          Copy-Item publish/EE2-GFN.exe,README.md,LICENSE,docs/PROVA.md,docs/ESEMPIO.txt -Destination upload
-          Copy-Item upstream/EE2-LICENSE,upstream/NOKRANGER-LICENSE,docs/ANALISI.md,docs/ROADMAP.md -Destination upload
-          Copy-Item upstream/dotnet,upstream/skia -Destination upload -Recurse
-          $hash = (Get-FileHash upload/EE2-GFN.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  EE2-GFN.exe" | Set-Content upload/SHA256SUMS.txt -Encoding ascii
+        run: ./tests/pack.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: EE2-GFN-0.0.2-win-x64
+          name: EE2-GFN-0.2.0-win-x64
           path: upload/
           if-no-files-found: error
           retention-days: 14

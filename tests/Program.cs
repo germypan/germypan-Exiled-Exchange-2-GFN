@@ -3,7 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 
-if (args.Length == 3 && args[0] == "--scan") { IconTests.ScanFile(args[1],args[2]); return; }
+if (args.Length == 3 && args[0] == "--scan") { IconTests.ScanFile(args[1], args[2]); return; }
 int count = 0;
 void Check(bool valid, string name)
 {
@@ -30,6 +30,8 @@ await using var server = await Relay.Start();
 using var http = new HttpClient { BaseAddress = new Uri(server.Address), Timeout = TimeSpan.FromSeconds(6) };
 Check(http.BaseAddress.IsLoopback, "loopback");
 Check((await http.GetAsync("/")).StatusCode == HttpStatusCode.NotFound, "nessun elenco pubblico");
+using (var probe = new HttpRequestMessage(HttpMethod.Head, server.Path))
+    Check((await http.SendAsync(probe)).StatusCode == HttpStatusCode.NoContent && server.Items.Revision == 0, "verifica di connessione senza oggetti");
 var page = await http.GetAsync(server.Path);
 Check(page.IsSuccessStatusCode && page.Headers.CacheControl!.NoStore, "pagina non memorizzabile");
 Check((await http.GetStringAsync(server.Path + "/app.js")).Contains("event.clipboardData"), "script di incolla");
@@ -46,8 +48,8 @@ async Task<HttpStatusCode> Post(byte[] data, string? path = null, bool header = 
 }
 var bytes = Encoding.UTF8.GetBytes(sample);
 Check(await Post(bytes, "/wrong") == HttpStatusCode.NotFound, "token errato");
-Check(await Post(bytes, header:false) == HttpStatusCode.Forbidden, "header assente");
-Check(await Post(bytes, cross:true) == HttpStatusCode.Forbidden, "origine esterna");
+Check(await Post(bytes, header: false) == HttpStatusCode.Forbidden, "header assente");
+Check(await Post(bytes, cross: true) == HttpStatusCode.Forbidden, "origine esterna");
 Check(await Post([0xff]) == HttpStatusCode.UnprocessableEntity, "UTF-8 errato");
 Check(await Post(new byte[Relay.Limit + 1]) == HttpStatusCode.RequestEntityTooLarge, "limite");
 Check(server.Items.Revision == 0, "nessuna acquisizione indesiderata");
@@ -74,6 +76,7 @@ if (args.Length == 2)
     File.WriteAllText(args[1], JsonSerializer.Serialize(output));
 }
 IconTests.Run(Check);
+BridgeTests.Run(Check);
 Console.WriteLine($"{count} verifiche superate");
 sealed class Clock : TimeProvider
 {
