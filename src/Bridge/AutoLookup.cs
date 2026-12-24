@@ -4,7 +4,7 @@ public enum LookupKind { Market, Equipment, Unsupported }
 
 public static class AutoLookup
 {
-    // Never use a base-type quote for a rolled item. Hand the full text to EE2 instead.
+    // Never use a base-type quote for a rolled item. Use the integrated parser instead.
     public static LookupKind Route(Item item)
     {
         if (item.Language != "en") return LookupKind.Equipment;

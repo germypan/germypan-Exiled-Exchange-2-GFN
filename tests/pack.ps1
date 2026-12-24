@@ -10,10 +10,11 @@ try {
     $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru
     if (!$test.WaitForExit(30000)) { $test.Kill(); throw 'Timeout self-test Windows' }
     if ($test.ExitCode -ne 0) { throw "Self-test Windows: $($test.ExitCode)" }
-    Write-Host 'Self-test Windows: anteprima, finestre, SkiaSharp.'
+    Write-Host 'Self-test Windows: anteprima, finestre, parser EE2 integrato, filtri, SkiaSharp.'
     New-Item -ItemType Directory -Path upload | Out-Null
     Copy-Item $exe,README.md,LICENSE,docs/PROVA.md,docs/ESEMPIO.txt,docs/INSTALLAZIONE.md,installer/Installa.ps1 -Destination upload
     Copy-Item upstream/EE2-LICENSE,upstream/NOKRANGER-LICENSE,docs/ANALISI.md,docs/ROADMAP.md -Destination upload
+    Copy-Item src/Windows/Generated/NODE-LICENSE.txt,src/Windows/Generated/ENGINE-LICENSES.txt -Destination upload
     Copy-Item upstream/dotnet,upstream/skia -Destination upload -Recurse
     $hash = (Get-FileHash upload/OrbScope.exe -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  OrbScope.exe" | Set-Content upload/SHA256SUMS.txt -Encoding ascii

@@ -39,7 +39,7 @@ sealed class OcrWindow : Form
         Place(raw, 16, 143, 578, 200);
         Place(name, 16, 361, 388, 30);
         Place(search, 417, 355, 177, 38);
-        Place(new Label { Text = "Controlla il nome. Nessun testo OCR viene inviato a EE2." }, 16, 405, 572, 40);
+        Place(new Label { Text = "Controlla il nome. L’immagine rimane sul PC." }, 16, 405, 572, 40);
         state.Text = "Usa un ritaglio del tooltip in inglese o posiziona il mouse sull’oggetto durante il conto alla rovescia.";
         file.Click += async (_, _) =>
         {

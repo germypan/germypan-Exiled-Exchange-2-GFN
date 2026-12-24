@@ -11,7 +11,7 @@ public static class AutomaticTests
         check(AutoLookup.Route(ring with { Rarity = "Magic" }) == LookupKind.Equipment, "magico");
         check(AutoLookup.Route(ring with { Rarity = "Normal" }) == LookupKind.Equipment, "normale");
         check(AutoLookup.Route(ring with { Rarity = "Currency", Label = ring.Name }) == LookupKind.Market, "valuta per nome");
-        check(AutoLookup.Route(ring with { Language = "fr" }) == LookupKind.Equipment, "lingua non inglese: EE2");
+        check(AutoLookup.Route(ring with { Language = "fr" }) == LookupKind.Equipment, "lingua non inglese: parser");
         check(!AutoLookup.IsFresh(5, 5) && AutoLookup.IsFresh(5, 6) && !AutoLookup.IsFresh(5, 0), "solo copia nuova");
         var box = new Inbox();
         box.Add(ring);

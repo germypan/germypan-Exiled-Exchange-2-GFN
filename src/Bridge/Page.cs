@@ -92,7 +92,7 @@ public static class Page
               cache:"no-store", credentials:"omit", redirect:"error"});
             if (response.status === 204) last = text;
             status.textContent = response.status === 204
-              ? "Ricevuto: " + lines[lines.indexOf("--------") - 1] + ". Ricerca avviata sul PC: verifica il risultato in OrbScope o EE2."
+              ? "Ricevuto: " + lines[lines.indexOf("--------") - 1] + ". Ricerca avviata sul PC: verifica il risultato in OrbScope."
               : "Non accettato. Controlla la lingua, il testo e la sessione.";
           } catch { status.textContent = "Connessione interrotta. Verifica la sessione prima di riprovare."; }
           finally { clearTimeout(timer); busy = false; }

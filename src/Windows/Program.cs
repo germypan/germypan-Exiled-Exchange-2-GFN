@@ -22,7 +22,7 @@ internal sealed partial class BridgeWindow : Form
 {
     readonly Label state = new() { Text = "Nessuna sessione attiva. Puoi incollare il testo direttamente qui." };
     readonly Label received = new() { Text = "Nessun oggetto in attesa." };
-    readonly Label notice = new() { Text = "La ricerca parte all’incolla. Per gli affissi apri Price check in EE2." };
+    readonly Label notice = new() { Text = "Scegli la lega e incolla un oggetto in inglese." };
     readonly TextBox url = new() { ReadOnly = true, ShortcutsEnabled = false };
     readonly TextBox preview = new()
     {
@@ -38,14 +38,14 @@ internal sealed partial class BridgeWindow : Form
     readonly Button steam = new() { Text = "Sessione Steam" };
     readonly Button stop = new() { Text = "Chiudi sessione", Enabled = false };
     readonly Button copyLink = new() { Text = "Copia indirizzo", Enabled = false };
-    readonly Button copy = new() { Text = "Copia per EE2", Enabled = false };
-    readonly Button title = new() { Text = "Titolo GFN" };
+    readonly Button copy = new() { Text = "Copia testo", Enabled = false };
+    readonly Button retry = new() { Text = "Riprova", Enabled = false };
     readonly Button icons = new() { Text = "Icone e prezzi" };
     readonly Button paste = new() { Text = "Incolla oggetto" };
     readonly Button quote = new() { Text = "Stima per nome", Enabled = false };
     readonly Button map = new() { Text = "Waystone", Enabled = false };
     readonly Button clear = new() { Text = "Rimuovi", Enabled = false };
-    readonly Button launch = new() { Text = "Avvia EE2" };
+    readonly Button showResults = new() { Text = "Risultati", Enabled = false };
     readonly CheckBox pin = new() { Text = "In primo piano" };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 300 };
     readonly CancellationTokenSource cancel = new();
@@ -105,9 +105,9 @@ internal sealed partial class BridgeWindow : Form
         Place(quote, 192, 423, 165, 37);
         Place(map, 365, 423, 134, 37);
         Place(clear, 507, 423, 135, 37);
-        Note("Affissi: tieni aperto Price check di EE2 in inglese (Maiusc+Spazio). Copia per EE2 è la modalità manuale di riserva.", 474, 52);
-        Place(launch, 18, 530, 135, 37);
-        Place(title, 161, 530, 141, 37);
+        Note("Per i modificatori copia il testo completo in inglese. In Risultati puoi cambiare i filtri e confrontare gli annunci.", 474, 52);
+        Place(showResults, 18, 530, 135, 37);
+        Place(retry, 161, 530, 141, 37);
         Place(icons, 310, 530, 153, 37);
         Place(pin, 482, 530, 160, 37);
         Place(notice, 18, 575, 624, 48);
@@ -125,8 +125,8 @@ internal sealed partial class BridgeWindow : Form
         steam.Click += async (_, _) => await SelectTunnel();
         stop.Click += async (_, _) => await Stop();
         copyLink.Click += (_, _) => Write(url.Text, "Indirizzo copiato. Non condividerlo.");
-        title.Click += (_, _) => FindTitle();
-        launch.Click += (_, _) => LaunchEE2();
+        retry.Click += (_, _) => { if (displayed is { } item) Search(item); };
+        showResults.Click += (_, _) => OpenResults();
         pin.CheckedChanged += (_, _) => TopMost = pin.Checked;
         paste.Click += (_, _) => PasteLocal();
         clear.Click += (_, _) => { Current.Clear(); RefreshItem(); notice.Text = "Oggetto rimosso."; };
@@ -187,7 +187,7 @@ internal sealed partial class BridgeWindow : Form
         stop.Enabled = copyLink.Enabled = copy.Enabled = false;
         url.Clear();
         received.Text = "Nessun oggetto in attesa.";
-        displayed = null; preview.Clear(); map.Enabled = quote.Enabled = clear.Enabled = false;
+        displayed = null; preview.Clear(); map.Enabled = quote.Enabled = clear.Enabled = retry.Enabled = false;
         try { tunnel?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { notice.Text = "Verifica che cloudflared sia terminato."; }
         tunnel = null;
@@ -259,7 +259,7 @@ internal sealed partial class BridgeWindow : Form
         var next = Current.Snapshot();
         if (ReferenceEquals(next, displayed)) return;
         displayed = next;
-        copy.Enabled = clear.Enabled = next != null;
+        copy.Enabled = clear.Enabled = retry.Enabled = next != null;
         quote.Enabled = next?.Item.IsCommodity == true;
         map.Enabled = next?.Item.IsWaystone == true;
         if (next == null)
@@ -289,16 +289,8 @@ internal sealed partial class BridgeWindow : Form
     }
     void CopyItem()
     {
-        if (displayed is not { } current) return;
-        bool attempted = false;
-        bool copied = Current.Consume(current, item =>
-        {
-            attempted = true;
-            return Write(item.Text.ReplaceLineEndings("\r\n"), "Copiato.");
-        });
-        RefreshItem();
-        if (copied) notice.Text = "Copiato. Incolla il testo nel campo Price check di EE2.";
-        else if (!attempted) notice.Text = "Oggetto cambiato o scaduto. Verifica prima di copiare.";
+        if (displayed is { } current && ReferenceEquals(Current.Snapshot(), current))
+            Write(current.Item.Text.ReplaceLineEndings("\r\n"), "Testo copiato negli appunti.");
     }
 
     void OpenPrices(string? name)
@@ -319,22 +311,6 @@ internal sealed partial class BridgeWindow : Form
         catch (System.ComponentModel.Win32Exception) { notice.Text = "Impossibile aprire il browser."; }
     }
 
-    void LaunchEE2()
-    {
-        using var picker = new OpenFileDialog
-        {
-            Filter = "Exiled Exchange 2|Exiled Exchange 2.exe",
-            Title = "Scegli l’eseguibile di EE2 originale già installato"
-        };
-        if (picker.ShowDialog(this) != DialogResult.OK) return;
-        if (!string.Equals(Path.GetFileName(picker.FileName), "Exiled Exchange 2.exe", StringComparison.OrdinalIgnoreCase)) return;
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo(picker.FileName) { UseShellExecute = false, Arguments = "--force-renderer-accessibility" });
-            notice.Text = "Avvio richiesto. Verifica la lingua, la lega e il titolo della finestra in EE2.";
-        }
-        catch (System.ComponentModel.Win32Exception) { notice.Text = "Impossibile avviare EE2. Verifica l’installazione."; }
-    }
     bool selfTest;
     public void SelfTest()
     {
@@ -346,6 +322,12 @@ internal sealed partial class BridgeWindow : Form
         RefreshItem();
         if (!quote.Enabled || map.Enabled || !preview.Text.Contains("Exalted Orb") || !copy.Enabled)
             throw new InvalidOperationException("Anteprima non valida.");
+        var ring = Item.Parse("Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n+98 to maximum Life\n+37% to Cold Resistance\n")!;
+        var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
+        if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
+            throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
+        using var resultsTest = new TradeWindow(ring.Label,query,_=>{});
+        _ = resultsTest.Handle;
         using var icon = new IconWindow();
         using var ocr = new OcrWindow(icon.Lookup);
         _ = ocr.Handle;
@@ -364,18 +346,4 @@ internal sealed partial class BridgeWindow : Form
         catch (ExternalException) { notice.Text = "Appunti occupati. Riprova."; return false; }
     }
 
-    void FindTitle()
-    {
-        var titles = new HashSet<string>();
-        foreach (var proc in Process.GetProcessesByName("GeForceNOW"))
-        {
-            using (proc)
-            {
-                try { if (!string.IsNullOrWhiteSpace(proc.MainWindowTitle)) titles.Add(proc.MainWindowTitle); }
-                catch (InvalidOperationException) { }
-            }
-        }
-        if (titles.Count == 1) Write(titles.Single(), "Titolo copiato. Incollalo in EE2 → Settings → General → Window title.");
-        else notice.Text = "Nessun titolo univoco. Controlla che il client GFN sia aperto.";
-    }
 }

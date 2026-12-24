@@ -3,7 +3,7 @@ namespace Gfn;
 public sealed record Item(string Text, string Name, string Class, string Rarity, string Language, string Label)
 {
     public const int Limit = 32768;
-    // Only the two header labels are interpreted. The remaining text is passed intact to EE2.
+    // Only the two header labels are interpreted. The remaining text is passed intact to the parser.
     private static readonly (string Code, string Class, string Rarity)[] Headers =
     [
         ("en", "Item Class: ", "Rarity: "), ("fr", "Classe d'objet: ", "Rareté: "),

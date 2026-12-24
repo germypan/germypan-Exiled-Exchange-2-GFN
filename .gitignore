@@ -6,3 +6,4 @@ upload/
 *.user
 upstream/ee2/
 *.log
+src/Windows/Generated/

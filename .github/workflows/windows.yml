@@ -39,13 +39,23 @@ jobs:
           dotnet-version: 8.0.428
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: 24.24.0
       - name: Compila il renderer intatto e verifica il parser
         working-directory: upstream/ee2/renderer
         run: |
           npm ci --no-fund --no-audit
           npm run build
           npx --no-install vitest run specs/Parser
+      - name: Integra il parser e i filtri di EE2 e verifica il motore autonomo
+        shell: pwsh
+        run: |
+          node scripts/build-engine.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Build motore fallita" }
+          node tests/engine.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Test motore fallito" }
+          $license = "src/Windows/Generated/NODE-LICENSE.txt"
+          Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/v24.24.0/LICENSE" -OutFile $license
+          if ((Get-FileHash $license).Hash -ne "0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b") { throw "Licenza Node non valida" }
       - name: Verifica incolla e consenso Steam
         run: node tests/steam.test.mjs
       - name: Verifica il passaggio relay → parser

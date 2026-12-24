@@ -8,9 +8,9 @@
     <AssemblyName>OrbScope</AssemblyName>
     <Product>OrbScope</Product>
     <Title>OrbScope · Prezzi PoE2</Title>
-    <Description>Prezzi per Path of Exile 2 su GeForce NOW con integrazione Exiled Exchange 2.</Description>
-    <Version>0.2.2</Version>
-    <FileVersion>0.2.2.0</FileVersion>
+    <Description>Prezzi per Path of Exile 2 su GeForce NOW con motore di ricerca integrato.</Description>
+    <Version>0.3.0</Version>
+    <FileVersion>0.3.0.0</FileVersion>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -22,7 +22,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup><FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" /></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Generated/node.exe" LogicalName="OrbScope.node.exe" />
+    <EmbeddedResource Include="Generated/engine.js" LogicalName="OrbScope.engine.js" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="../Bridge/Bridge.csproj" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../Icons/Icons.csproj" /></ItemGroup>
 </Project>

@@ -42,7 +42,7 @@ internal sealed partial class BridgeWindow
         gameTimer.Tick += (_, _) => MonitorGame();
         marketLeague.SelectedIndexChanged += (_, _) =>
         {
-            if (displayed is { } receipt && AutoLookup.Route(receipt.Item) == LookupKind.Market)
+            if (displayed is { } receipt)
                 Search(receipt);
             else if (displayed == null) CancelSearch();
         };
@@ -92,7 +92,7 @@ internal sealed partial class BridgeWindow
             registered = GameInput.Register(Handle);
             shortcutStatus.Text = registered
                 ? (mode == GameClient.Local ? "PoE2: Ctrl+D o Ctrl+C cerca l’oggetto." : "GFN: Ctrl+D cerca dal tooltip o dall’icona.")
-                : "Ctrl+D occupato. Usa Ctrl+C in locale o libera il tasto in EE2.";
+                : "Ctrl+D occupato. Usa Ctrl+C in locale o libera la scorciatoia.";
         }
         if (!AutoLookup.IsFresh(sequence, latest)) return;
         if (mode == GameClient.Local && (GameInput.Owner(GameInput.GetClipboardOwner()) == GameInput.Owner(active)
@@ -166,16 +166,33 @@ internal sealed partial class BridgeWindow
         finally { if (stamp == copyTime) copying = false; }
     }
 
-    void CancelSearch()
+    readonly Trade trade = new();
+    readonly Engine engine = new();
+    TradeWindow? results;
+    void OpenResults()
+    {
+        if (results == null || results.IsDisposed) return;
+        if (!results.Visible) results.Show(this);
+        results.WindowState = FormWindowState.Normal;
+        results.Activate();
+    }
+
+    void CancelSearch(bool keepWindow = false)
     {
         activeSearch?.Cancel();
         activeSearch?.Dispose();
         activeSearch = null;
         toast?.Close(); toast = null;
+        if (!keepWindow)
+        {
+            results?.Dispose();
+            results = null;
+            showResults.Enabled = false;
+        }
     }
-    CancellationToken BeginSearch()
+    CancellationToken BeginSearch(bool keepWindow = false)
     {
-        CancelSearch();
+        CancelSearch(keepWindow);
         activeSearch = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
         return activeSearch.Token;
     }
@@ -190,37 +207,60 @@ internal sealed partial class BridgeWindow
         }
     }
 
-    async void Search(Receipt receipt)
+    async void Search(Receipt receipt, int[]? enabled = null, bool refine = false)
     {
-        var token = BeginSearch();
+        var token = BeginSearch(refine);
         var inbox = Current;
         var cursor = Cursor.Position;
         var item = receipt.Item;
-        var route = AutoLookup.Route(item);
+        var league = marketLeague.Text;
+        bool Fresh() => !closing && AutoLookup.Current(receipt, inbox, token);
+        if (!Fresh()) return;
+        if (marketLeague.SelectedIndex < 0)
+        {
+            Present("Scegli una lega in OrbScope per avviare la ricerca.", cursor);
+            return;
+        }
         notice.Text = $"Ricerca: {item.Label}…";
+        Query? query = null;
         try
         {
-            string? message = null;
-            if (route == LookupKind.Market && marketLeague.SelectedIndex >= 0)
+            if (!refine && AutoLookup.Route(item) == LookupKind.Market)
             {
-                try { message = await prices.Exact(item.Name, marketLeague.Text, token); }
-                catch (Exception) when (!token.IsCancellationRequested)
-                { notice.Text = "Catalogo non disponibile. Provo con EE2…"; }
+                string? price = null;
+                try { price = await prices.Exact(item.Name, league, token); }
+                catch (Exception) when (!token.IsCancellationRequested) { }
+                if (!Fresh()) return;
+                if (price != null) { Present(price,cursor); return; }
             }
-            if (!AutoLookup.Current(receipt, inbox, token)) return;
-            if (message == null)
-                message = route == LookupKind.Unsupported ? "Formato non riconosciuto. Controlla il testo dell’oggetto." :
-                    await Ee2Field.Search(receipt, inbox, token, message =>
-                    {
-                        if (AutoLookup.Current(receipt, inbox, token)) Present(message, cursor);
-                    });
-            if (AutoLookup.Current(receipt, inbox, token)) Present(message, cursor);
+            query = await engine.Parse(item,league,enabled,token);
+            if (!Fresh()) return;
+            if (query.Error != null) throw new TradeError(query.Error);
+            if (results == null || results.IsDisposed)
+                results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true));
+            showResults.Enabled = true;
+            results.UpdateResults(query,null,"Cerco gli annunci in " + league + "…");
+            if (ContainsFocus || relay != null && mode == GameClient.None) OpenResults();
+            var found = await trade.Search(league,query,token);
+            if (!Fresh()) return;
+            var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} modificatori non riconosciuti";
+            var description = found.Offers.Length == 0
+                ? (found.Total == 0 ? "Nessun annuncio. Prova a ridurre i filtri." : "Nessun prezzo disponibile nei primi annunci.")
+                : $"{found.Offers.Length} annunci con prezzo su {found.Total} risultati in {league}.";
+            if (!results.IsDisposed) results.UpdateResults(query,found,description + warning);
+            string message = found.Offers.FirstOrDefault() is { } first
+                ? $"Primo annuncio: {first.Amount:0.########} {first.Currency} · {found.Total} risultati\n{item.Name} · {league}"
+                : description;
+            Present(message + warning, cursor);
         }
-        catch (Exception) when (!token.IsCancellationRequested && !closing)
+        catch (Exception ex)
         {
-            if (AutoLookup.Current(receipt, inbox, token)) Present("Prezzi non disponibili. Controlla rete e lega, poi riprova.", cursor);
+            if (!Fresh()) return;
+            var message = ex is TradeError error ? error.Message :
+                "Ricerca non disponibile. Controlla rete e lega, poi riprova.";
+            if (query != null && results is { IsDisposed:false }) results.UpdateResults(query,null,message);
+            Present(message,cursor);
         }
-        catch (Exception) when (token.IsCancellationRequested || closing) { }
     }
 
     void StopAutomatic()
@@ -230,5 +270,7 @@ internal sealed partial class BridgeWindow
         CancelSearch();
         gameTimer.Dispose();
         prices.Dispose();
+        trade.Dispose();
+        engine.Dispose();
     }
 }

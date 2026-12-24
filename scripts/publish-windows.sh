@@ -28,6 +28,8 @@ echo "$DIGEST  $zip" > "$zip.sha256"
 cat > notes.md <<END
 **OrbScope $tag per Windows 11 x64** · Scarica **$zip** da Assets, estrai tutti i file e avvia OrbScope.exe. Per l'installazione facoltativa consulta INSTALLAZIONE.md.
 
+Il parser e i filtri di EE2 sono integrati: non installare EE2 o Node.js. Scegli la lega e incolla un oggetto in inglese. Per il testo remoto su GFN serve ancora cloudflared con Steam.
+
 Build e test automatici superati. Il pacchetto non è firmato; questi test non certificano la compatibilità con una partita reale su GFN o Steam.
 
 [Build Windows](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID) · SHA-256: $DIGEST
