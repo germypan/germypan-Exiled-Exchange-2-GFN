@@ -344,7 +344,7 @@ internal sealed partial class BridgeWindow : Form
         RefreshItem();
         if (!quote.Enabled || map.Enabled || !preview.Text.Contains("Exalted Orb") || !copy.Enabled)
             throw new InvalidOperationException("Anteprima non valida.");
-        var ring = Item.Parse("Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n+98 to maximum Life\n+37% to Cold Resistance\n")!;
+        var ring = Item.Parse("Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n{ Prefix Modifier \"Vigorous\" (Tier: 2) — Life }\n+98(90-100) to maximum Life\n{ Suffix Modifier \"of the Penguin\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(35-40)% to Cold Resistance\n")!;
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
@@ -354,8 +354,23 @@ internal sealed partial class BridgeWindow : Form
             throw new InvalidOperationException("Settings mismatch.");
         using var resultsTest = new TradeWindow(ring.Label,query,_=>{});
         _ = resultsTest.Handle;
+        var grid = resultsTest.Controls[0].Controls.OfType<FilterGrid>().Single();
+        var life = query.Mods.Single(m=>m.Affix=="prefix");
+        var cells = grid.Rows[life.Index].Cells;
+        cells[2].Value = "85"; cells[3].Value = "100";
+        var edits = grid.Read(out _) ?? throw new InvalidOperationException("Invalid grid.");
+        var edited = engine.Parse(ring,"Standard",edits,default).GetAwaiter().GetResult();
+        var filter = edited.Body.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")
+            .EnumerateArray().Single(f=>f.GetProperty("id").GetString()!.EndsWith("total_life"));
+        if (filter.GetProperty("value").GetProperty("min").GetInt32()!=85 ||
+            filter.GetProperty("value").GetProperty("max").GetInt32()!=100)
+            throw new InvalidOperationException("Edited range not applied.");
+        cells[2].Value = "110";
+        if (grid.Read(out _) != null) throw new InvalidOperationException("Invalid range accepted.");
+        resultsTest.UpdateResults(edited,null,"Searching…");
+        grid.CurrentCell = null; grid.ClearSelection();
         using var defaultSettings = new SettingsWindow(new Preferences(),_=>true);
-        TestScreens(defaultSettings, resultsTest, query, ring);
+        TestScreens(defaultSettings, resultsTest, edited, ring);
         using var icon = new IconWindow();
         using var ocr = new OcrWindow(icon.Lookup);
         _ = ocr.Handle;

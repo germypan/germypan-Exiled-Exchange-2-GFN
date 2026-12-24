@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.5.1
+# OrbScope · Prezzi PoE2 — 0.6.0
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -11,6 +11,12 @@
 Apri **Settings** in alto a destra. Scegli la scorciatoia Ctrl+Alt+lettera (esclusa C), la valuta per le stime di poe.ninja, il tema e la modalità di visualizzazione. Gli annunci mantengono la valuta del venditore. **Price notification only** mostra il primo prezzo senza aprire il pannello in gioco; **Results** permette comunque di consultare gli annunci. Regola l’opacità (65–100%) e la durata delle notifiche (2–20 s). Puoi disattivare il riconoscimento per icona su GFN e mantenere la finestra principale in primo piano.
 
 **Save** applica subito i cambiamenti. **Restore defaults** ripristina le opzioni della finestra dopo il salvataggio, senza cambiare la lega. La lega e le preferenze sono salvate in `%LOCALAPPDATA%\OrbScope\settings.json`. Se la lega non è più disponibile l’app ne sceglie una disponibile. Nessun testo degli oggetti o link di sessione viene salvato. **Relay tools** mostra i controlli facoltativi per il relay. In `Previews` trovi le schermate generate con dati di prova su Windows.
+
+## Intervalli dei modificatori
+
+In **Results** attiva **Use** sulla riga che vuoi cercare. Modifica **Min** e **Max**, poi premi **Apply filters**. Entrambi i limiti sono inclusivi. Lascia un campo vuoto per non imporre quel limite, oppure entrambi vuoti per cercare la presenza del modificatore. Sono accettati punto e virgola decimale. **Reset** ripristina i filtri iniziali e ripete la ricerca. Un trattino indica un filtro senza intervallo modificabile.
+
+Le etichette **Prefix** e **Suffix** compaiono solo se le fonti del modificatore concordano. Un totale aggregato di EE2 filtra il totale, non il singolo affisso. Su GFN le informazioni sul tipo di affisso possono mancare: puoi comunque impostare i limiti numerici.
 
 ## Ricerca automatica
 

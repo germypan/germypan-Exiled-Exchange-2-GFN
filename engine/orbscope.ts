@@ -6,8 +6,22 @@ import { parseClipboard } from '@/parser'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
+
+type Edit = { index:number, enabled:boolean, min:number|null, max:number|null }
+function editable(s:StatFilter) {
+  return !!s.roll && s.statRef !== 'Only affects Passives in # Ring' &&
+    s.tradeId[0] !== 'item.has_empty_modifier'
+}
+function affix(s:StatFilter) {
+  if (s.tradeId[0].startsWith('item.')) return undefined
+  const sources = s.sources?.map(x=>x.modifier.info.generation) ?? []
+  const kind = sources[0]
+  return (kind==='prefix'||kind==='suffix') && sources.every(x=>x===kind) ? kind : undefined
+}
+
 let ready: Promise<void>
-export async function run({text, league, enabled, crops, lines}: {text:string, league:string, enabled?:number[], crops?:Crop[], lines?:string[][]}) {
+export async function run({text, league, enabled, edits, crops, lines}: {text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
   await (ready ??= init('en'))
   let screen
   if (lines || crops) {
@@ -26,8 +40,22 @@ export async function run({text, league, enabled, crops, lines}: {text:string, l
   })
   const {filters, stats} = presets.find(p=>p.id === active)!
   if (enabled) stats.forEach((s,i)=>s.disabled = !enabled.includes(i))
+  if (edits) {
+    if (!Array.isArray(edits) || edits.length !== stats.length) return {error:'Filters changed. Reset and try again.'}
+    for (const [i,s] of stats.entries()) {
+      const edit = edits[i]
+      if (!edit || edit.index!==i || typeof edit.enabled!=='boolean') return {error:'Invalid filter selection.'}
+      s.disabled = !edit.enabled
+      if (!editable(s)) continue
+      const {min,max} = edit
+      if ([min,max].some(v=>v!==null && !Number.isFinite(v)) || (min!==null && max!==null && min>max))
+        return {error:'Invalid range. Check Min and Max.'}
+      s.roll!.min = min ?? undefined
+      s.roll!.max = max ?? undefined
+    }
+  }
   const body = createTradeRequest(filters,stats,item)
   if(screen?.affixes && !stats.some(s=>!s.disabled) && !item.info.map && !item.info.unique)
     return {error:'No reliable modifiers. Try a larger tooltip.'}
-  return {body, screenText:screen?.text, unknown:item.unknownModifiers.length+(screen?.missed??0), mods:stats.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,min:s.roll?.min?.toString(),max:s.roll?.max?.toString()}))}
+  return {body, screenText:screen?.text, unknown:item.unknownModifiers.length+(screen?.missed??0), mods:stats.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,editable:editable(s),affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()}))}
 }

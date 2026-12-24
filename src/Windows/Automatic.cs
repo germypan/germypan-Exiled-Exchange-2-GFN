@@ -240,7 +240,7 @@ internal sealed partial class BridgeWindow
         }
     }
 
-    async void Search(Receipt receipt, int[]? enabled = null, bool refine = false, Query? prepared = null)
+    async void Search(Receipt receipt, FilterEdit[]? edits = null, bool refine = false, Query? prepared = null)
     {
         var token = BeginSearch(refine);
         var inbox = Current;
@@ -266,7 +266,7 @@ internal sealed partial class BridgeWindow
                 if (!Fresh()) return;
                 if (price != null) { Present(price,cursor); return; }
             }
-            query = prepared ?? await engine.Parse(item,league,enabled,token);
+            query = prepared ?? await engine.Parse(item,league,edits,token);
             if (!Fresh()) return;
             if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",preferences.Hotkey));
             if (results == null || results.IsDisposed)

@@ -20,6 +20,25 @@ try {
   const refined=filters(await check(ring,[cold.index]))
   assert.ok(refined.some(f=>f.id.endsWith('total_cold_resistance') && f.value.min===37))
   assert.ok(!refined.some(f=>f.id.endsWith('total_life')))
+  const edits = result.mods.map(m=>({index:m.index,enabled:m.enabled,min:null,max:null}))
+  const life = result.mods.find(m=>m.name.includes("maximum Life"))
+  assert.ok(life.editable)
+  Object.assign(edits[life.index],{min:80,max:112})
+  Object.assign(edits[cold.index],{enabled:true,max:42})
+  const apply=()=>globalThis.orbQuery({text:ring,league:'Standard',edits})
+  const changed=await apply()
+  assert.deepEqual(filters(changed).find(f=>f.id.endsWith("total_life")).value,{min:80,max:112})
+  assert.equal(changed.mods[life.index].max,'112')
+  assert.deepEqual(JSON.parse(JSON.stringify(filters(changed).find(f=>f.id.endsWith("total_cold_resistance")).value)),{max:42})
+  edits[life.index].min=115
+  assert.ok((await apply()).error)
+  edits[life.index].min=null
+  edits[life.index].max=null
+  assert.deepEqual(JSON.parse(JSON.stringify(filters(await apply()).find(f=>f.id.endsWith("total_life")).value)),{})
+  edits[life.index].enabled=false
+  assert.ok(!filters(await apply()).some(f=>f.id.endsWith("total_life")))
+  edits[life.index].index=99
+  assert.ok((await apply()).error)
   assert.ok((await check('invalid')).error)
   for(const name of ['NormalItem','RareItem','UniqueItem','UncutSkillGem','RareMap','RareWithImplicit','WandRareItem','HighDamageRareItem','ArmourHighValueRareItem']){
     const text=files.split('export const '+name+' = new TestItem(`')[1].split('`')[0]
@@ -27,6 +46,18 @@ try {
     assert.ok(q.body?.query,name)
     assert.equal(q.body.sort.price,'asc')
     if(name==='RareItem'||name==='WandRareItem'||name==='UniqueItem') assert.ok(filters(q).length>0,name)
+    if(name==='WandRareItem') {
+      const prefix=q.mods.find(m=>m.name.includes('Chaos Damage'))
+      const suffix=q.mods.find(m=>m.name.includes('Mana Regeneration'))
+      assert.equal(prefix.affix,'prefix')
+      assert.equal(suffix.affix,'suffix')
+      const edits=q.mods.map(m=>({index:m.index,enabled:m.enabled,min:null,max:null}))
+      Object.assign(edits[prefix.index],{min:60,max:75})
+      Object.assign(edits[suffix.index],{min:15,max:25})
+      const modified=filters(await globalThis.orbQuery({text,league:'Standard',edits}))
+      assert.ok(modified.some(f=>f.value.min===60 && f.value.max===75))
+      assert.ok(modified.some(f=>f.value.min===15 && f.value.max===25))
+    }
     if(name==='RareItem') assert.equal(q.body.query.name,undefined)
     if(name==='UniqueItem') assert.equal(q.body.query.name,'The Eternal Spark')
   }

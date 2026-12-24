@@ -4,17 +4,18 @@ namespace Gfn;
 
 sealed class TradeWindow : Form
 {
-    readonly CheckedListBox filters = new() { Dock = DockStyle.Fill, CheckOnClick = true, HorizontalScrollbar = true };
+    readonly FilterGrid filters;
     readonly ListView offers = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
     readonly Label summary = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
     readonly Button apply = new() { Text = "Apply filters", AutoSize = true };
     readonly Button site = new() { Text = "Open trade", AutoSize = true };
     readonly Button reset = new() { Text = "Reset", AutoSize = true };
     string? link;
-    bool updating;
+    bool updating, dirty;
 
-    internal TradeWindow(string label, Query query, Action<int[]?> search)
+    internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search)
     {
+        filters = new FilterGrid(query.Mods);
         Text = "OrbScope · " + label;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10);
@@ -24,9 +25,9 @@ sealed class TradeWindow : Form
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, Padding = new Padding(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 55));
         layout.RowStyles.Add(new(SizeType.Absolute, 40));
-        layout.RowStyles.Add(new(SizeType.Percent, 42));
+        layout.RowStyles.Add(new(SizeType.Percent, 48));
         layout.RowStyles.Add(new(SizeType.Absolute, 48));
-        layout.RowStyles.Add(new(SizeType.Percent, 58));
+        layout.RowStyles.Add(new(SizeType.Percent, 52));
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         buttons.Controls.AddRange([apply, reset, site]);
         apply.Tag = true;
@@ -66,16 +67,15 @@ sealed class TradeWindow : Form
             filters.Visible = false;
         }
         Skin.Apply(this);
-        foreach (var m in query.Mods)
-        {
-            var bounds = (string.IsNullOrEmpty(m.Min) ? "" : "    ≥ " + m.Min) +
-                         (string.IsNullOrEmpty(m.Max) ? "" : "    ≤ " + m.Max);
-            filters.Items.Add(m.Name.Trim() + bounds, m.Enabled);
-        }
-        apply.Enabled = reset.Enabled = filters.Items.Count != 0;
+        apply.Enabled = reset.Enabled = query.Mods.Length != 0;
         KeyPreview = true;
-        KeyDown += (_,e)=> { if (e.KeyCode == Keys.Escape) Hide(); };
-        apply.Click += (_,_) => search(filters.CheckedIndices.Cast<int>().ToArray());
+        KeyDown += (_,e)=> { if (e.KeyCode == Keys.Escape && !filters.IsCurrentCellInEditMode) Hide(); };
+        apply.Click += (_,_) =>
+        {
+            var changes = filters.Read(out var error);
+            if (changes == null) { summary.Text = error; return; }
+            search(changes);
+        };
         reset.Click += (_,_) => search(null);
         site.Click += (_,_) =>
         {
@@ -83,12 +83,21 @@ sealed class TradeWindow : Form
             try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); }
             catch (System.ComponentModel.Win32Exception) { summary.Text = "Could not open the browser."; }
         };
-        filters.ItemCheck += (_,_) => { if (!updating) summary.Text = "Filters changed. Click Apply filters to refresh."; };
+        filters.CellValueChanged += (_,_) =>
+        {
+            if (updating) return;
+            dirty = true;
+            summary.Text = "Filters changed. Click Apply filters to refresh.";
+            site.Enabled = false;
+        };
+        filters.CellBeginEdit += (_,_) => summary.Text = "Min and Max are optional. Leave a field blank for no limit.";
+        filters.Restyle();
     }
 
     internal void Restyle(Preferences p)
     {
         Skin.Apply(this);
+        filters.Restyle();
         Opacity = p.Opacity / 100d;
     }
 
@@ -108,10 +117,14 @@ sealed class TradeWindow : Form
     internal void UpdateResults(Query query, Listings? results, string message)
     {
         updating = true;
-        foreach (var m in query.Mods) filters.SetItemChecked(m.Index,m.Enabled);
+        if (results == null)
+        {
+            filters.Fill(query.Mods);
+            dirty = false;
+        }
         updating = false;
-        summary.Text = message;
-        link = results?.Link;
+        summary.Text = dirty ? "Filters changed. Click Apply filters to refresh." : message;
+        link = dirty ? null : results?.Link;
         site.Enabled = link != null;
         offers.Items.Clear();
         if (results == null) return;
