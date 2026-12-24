@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 
+if (args.Length == 3 && args[0] == "--scan") { IconTests.ScanFile(args[1],args[2]); return; }
 int count = 0;
 void Check(bool valid, string name)
 {
@@ -72,6 +73,7 @@ if (args.Length == 2)
     }
     File.WriteAllText(args[1], JsonSerializer.Serialize(output));
 }
+IconTests.Run(Check);
 Console.WriteLine($"{count} verifiche superate");
 sealed class Clock : TimeProvider
 {

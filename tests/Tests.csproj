@@ -6,4 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../src/Bridge/Bridge.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../src/Icons/Icons.csproj" /></ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))"><PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" /></ItemGroup>
 </Project>

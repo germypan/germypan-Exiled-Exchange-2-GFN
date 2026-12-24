@@ -3,3 +3,5 @@
 *.ps1 text eol=lf
 *.yml text eol=lf
 upstream/dotnet/* -text
+upstream/skia/* -text
+docs/ESEMPIO.txt text eol=lf

@@ -1,0 +1,68 @@
+using System.Text.Json;
+using System.Globalization;
+
+
+namespace Gfn.Icons;
+public record Quote(string Name, Uri Icon, Dictionary<string,decimal> Prices);
+public static class Market
+{
+    public static readonly string[] Units = ["divine", "exalted", "chaos"];
+    public static readonly string[] Categories = ["Currency","Essences","Runes","Ritual","Fragments","SoulCores","UncutGems"];
+    public const string Root = "https://poe.ninja/poe2/api/";
+    public static string[] Leagues(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.GetProperty("economyLeagues").EnumerateArray()
+            .Where(s => !s.TryGetProperty("isPrivate", out var p) || p.ValueKind != JsonValueKind.True)
+            .Select(s => s.GetProperty("name").GetString()!)
+            .Where(n => !string.IsNullOrWhiteSpace(n) && n.Length <= 80).Distinct().ToArray();
+    }
+    public static bool Allowed(Uri uri) => uri.IsAbsoluteUri && uri.Scheme == "https" &&
+        uri.Host == "assets.poe.ninja" && uri.IsDefaultPort && uri.UserInfo == "" &&
+        uri.AbsolutePath.StartsWith("/poe2/items/", StringComparison.Ordinal) &&
+        uri.AbsolutePath.EndsWith(".webp", StringComparison.OrdinalIgnoreCase);
+
+    public static List<Quote> Parse(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var core = root.GetProperty("core");
+        var primary = core.GetProperty("primary").GetString();
+        if (!Units.Contains(primary)) throw new InvalidDataException("Valuta base sconosciuta");
+        var rates = new Dictionary<string, decimal> { [primary!] = 1 };
+        foreach (var u in Units)
+            if (u != primary && core.GetProperty("rates").TryGetProperty(u, out var r)
+                && r.ValueKind == JsonValueKind.Number && r.TryGetDecimal(out var rate) && rate > 0 && rate < 1e9m)
+                rates[u] = rate;
+        var values = new Dictionary<string, decimal>();
+        foreach (var line in root.GetProperty("lines").EnumerateArray())
+            if (line.TryGetProperty("primaryValue", out var p) && p.ValueKind == JsonValueKind.Number
+                && p.TryGetDecimal(out var price) && price > 0 && price < 1e12m)
+                values[line.GetProperty("id").GetString()!] = price;
+        var result = new List<Quote>();
+        foreach (var item in root.GetProperty("items").EnumerateArray())
+        {
+            var name = item.GetProperty("name").GetString();
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 120 || !item.TryGetProperty("image", out var image)
+                || !Uri.TryCreate(image.GetString(), UriKind.Absolute, out var uri) || !Allowed(uri)) continue;
+            var prices = new Dictionary<string,decimal>();
+            if (values.TryGetValue(item.GetProperty("id").GetString()!, out var v))
+                foreach (var (u, r) in rates) prices[u] = v * r;
+            result.Add(new(name,uri,prices));
+        }
+        return result;
+    }
+
+    public static string Display(IEnumerable<Quote> candidates, string unit)
+    {
+        var items = candidates.ToArray();
+        if (items.Length == 0 || items.Any(q => !q.Prices.ContainsKey(unit))) return "—";
+        var prices = items.Select(x => x.Prices[unit]).ToArray();
+        var culture = CultureInfo.GetCultureInfo("it-IT");
+        string Format(decimal v) => v < .001m ? "<0,001" : v.ToString(v < 1 ? "0.###" : v < 100 ? "0.##" : "0.#", culture);
+        var lo = Format(prices.Min());
+        var hi = Format(prices.Max());
+        var value = lo == hi ? lo : lo + "–" + hi;
+        return value + (unit switch { "divine" => " D", "exalted" => " Ex", _ => " C" }) + (items.Length > 1 ? " ?" : "");
+    }
+}

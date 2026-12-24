@@ -5,7 +5,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>EE2-GFN</AssemblyName>
-    <Version>0.0.1</Version>
+    <Version>0.0.2</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -16,4 +16,5 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../Bridge/Bridge.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../Icons/Icons.csproj" /></ItemGroup>
 </Project>

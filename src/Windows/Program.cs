@@ -24,6 +24,8 @@ internal sealed class BridgeWindow : Form
     readonly Button copyLink = new() { Text = "Copia indirizzo", Enabled = false };
     readonly Button copy = new() { Text = "Copia per EE2", Enabled = false };
     readonly Button title = new() { Text = "Titolo GFN" };
+    readonly Button icons = new() { Text = "Icone e prezzi" };
+    IconWindow? iconWindow;
     readonly System.Windows.Forms.Timer timer = new() { Interval = 300 };
     readonly CancellationTokenSource cancel = new();
     Relay? relay;
@@ -35,7 +37,7 @@ internal sealed class BridgeWindow : Form
 
     public BridgeWindow()
     {
-        Text = "EE2 · GeForce NOW   0.0.1";
+        Text = "EE2 · GeForce NOW   0.0.2";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(620, 510);
@@ -75,6 +77,12 @@ internal sealed class BridgeWindow : Form
         Note("Copia l’oggetto, torna al gioco e apri EE2 con Maiusc+Spazio. Incolla nel campo Price check. Non usare Ctrl+D.", 365, 53);
         Place(copy, 22, 421, 200, 36);
         Place(title, 232, 421, 160, 36);
+        Place(icons, 402, 421, 195, 36);
+        icons.Click += (_, _) => {
+            if (iconWindow == null || iconWindow.IsDisposed) { iconWindow = new IconWindow(); iconWindow.Show(this); }
+            iconWindow.WindowState = FormWindowState.Normal;
+            iconWindow.Activate();
+        };
         Place(notice, 22, 463, 575, 44);
         notice.ForeColor = Color.FromArgb(156, 224, 214);
         local.Click += async (_, _) => await Start(null);

@@ -32,3 +32,13 @@
 - **Nome giusto, pannello assente**: controlla il titolo, i privilegi equivalenti delle app, la scorciatoia configurata e la modalità finestra. Non serve amministratore.
 - **Prezzo mancante o inatteso**: controlla la lega, l'unità, i filtri e la disponibilità del mercato. Il bridge non calcola un prezzo.
 - **Prova fallita**: annota versione di EE2, client GFN o browser, modalità video, scala, tipo di oggetto, ultimo passaggio riuscito e messaggio visibile. Non inviare il link.
+
+## C. Icone e prezzi su Windows 11
+
+1. Avvia il programma senza tunnel. Apri **Icone e prezzi**, scegli la lega e carica il catalogo. Confronta la conversione di Divine Orb con poe.ninja, tenendo conto dell’ora di caricamento. Prova la stessa schermata dopo un cambio lega: non devono restare prezzi precedenti.
+2. Avvia PoE2 in GFN. Apri l’inventario, lascia qualche cella vuota e togli il puntatore dagli oggetti. Prova prima in finestra senza bordi. Salva uno screenshot locale del monitor e usa **Apri immagine**: aspettati risultati nell’elenco, non sullo schermo. Prova anche una schermata senza inventario.
+3. Attiva le scorciatoie, minimizza il bridge e premi F7 sul monitor di gioco. Verifica che il prezzo sia sulla cella corretta, che il focus resti sul gioco e che un clic raggiunga il gioco. F6 deve cambiare valuta, F7 nascondere le etichette; in alternativa attendi 30 secondi. Nessun comando viene inviato al gioco.
+4. Su più monitor ripeti con il gioco su un display secondario, anche a sinistra del principale. Prova 1080p e 1440p, scala Windows 100% e 125%, GFN a schermo intero e in finestra. Annota risoluzione dello stream, del monitor, scala e numero di celle rilevate, errate e mancanti. Se l’overlay non appare, confronta l’elenco e prova senza bordi. Una cattura nera o una griglia non trovata non implica prezzo zero.
+5. Confronta manualmente una pila, una valuta, due varianti con la stessa grafica, una runa, un’essenza e un raro. Non moltiplicare il valore per la quantità senza prima verificare l’oggetto. Chiudi la finestra e verifica che le scorciatoie vengano rilasciate. Se sono già occupate usa il pulsante con conto alla rovescia.
+
+Non condividere screenshot con chat, nominativi, link privati o altre informazioni personali. Il modulo non richiede la sessione Steam; il bridge testuale resta separato.

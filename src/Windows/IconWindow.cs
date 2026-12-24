@@ -1,0 +1,316 @@
+using Gfn.Icons;
+using SkiaSharp;
+using System.Runtime.InteropServices;
+using System.Drawing.Imaging;
+
+namespace Gfn;
+sealed class IconWindow : Form
+{
+    readonly Source source = new();
+    readonly CancellationTokenSource life = new();
+    readonly ComboBox league = new() { DropDownStyle=ComboBoxStyle.DropDownList };
+    readonly ComboBox unit = new() { DropDownStyle=ComboBoxStyle.DropDownList };
+    readonly Button load = new() { Text="Carica prezzi" };
+    readonly Button scan = new() { Text="Scansiona tra 3 s" };
+    readonly Button file = new() { Text="Apri immagine" };
+    readonly CheckBox hot = new() { Text="F7: scansione / chiudi    F6: cambia valuta" };
+    readonly Label state = new();
+    readonly Label market = new();
+    readonly ListView list = new() { View=View.Details,FullRowSelect=true,GridLines=true,MultiSelect=false };
+    Catalog? catalog;
+    Hit[] hits = [];
+    PriceLayer? layer;
+    bool busy;
+    bool registered;
+
+    public IconWindow()
+    {
+        Text="EE2 · Icone e prezzi — poe.ninja";
+        Font=new Font("Segoe UI",10);
+        AutoScaleMode=AutoScaleMode.Dpi;
+        ClientSize=new Size(650,440);
+        FormBorderStyle=FormBorderStyle.FixedDialog;
+        MaximizeBox=false;
+        StartPosition=FormStartPosition.CenterParent;
+        BackColor=Color.FromArgb(22,32,39);
+        ForeColor=Color.FromArgb(232,241,238);
+        void Place(Control c,int x,int y,int w,int h)
+        {
+            c.SetBounds(x,y,w,h);
+            if (c is Button b) { b.FlatStyle=FlatStyle.Flat; b.BackColor=Color.FromArgb(42,63,73); }
+            Controls.Add(c);
+        }
+        Place(league,16,19,285,32);
+        Place(load,310,15,155,36);
+        Place(unit,475,19,159,32);
+        Place(market,16,62,620,53);
+        Place(scan,16,118,175,36);
+        Place(file,202,118,154,36);
+        Place(hot,16,164,612,30);
+        Place(state,16,200,620,52);
+        Place(list,16,257,618,164);
+        state.ForeColor=Color.FromArgb(156,224,214);
+        market.ForeColor=Color.FromArgb(255,202,130);
+        list.BackColor=Color.FromArgb(31,44,52);
+        list.ForeColor=ForeColor;
+        list.Columns.Add("Oggetto / possibili corrispondenze",345);
+        list.Columns.Add("Per unità",145);
+        list.Columns.Add("Posizione",95);
+        unit.Items.AddRange(new[]{"Divine Orb","Exalted Orb","Chaos Orb"});
+        unit.SelectedIndex=1;
+        unit.SelectedIndexChanged+=(_,_)=>RefreshPrices();
+        league.SelectedIndexChanged+=(_,_)=>Clear();
+        load.Click+=async (_,_)=>await LoadPrices();
+        scan.Click+=async (_,_)=>await ScanScreen(true);
+        file.Click+=async (_,_)=>await OpenFile();
+        hot.CheckedChanged+=(_,_)=>Toggle();
+        Shown+=async (_,_)=>await LoadPrices();
+        SetBusy(false);
+    }
+
+    string Unit => Market.Units[unit.SelectedIndex];
+    void SetBusy(bool value)
+    {
+        busy=value;
+        league.Enabled=load.Enabled=!busy;
+        scan.Enabled=file.Enabled=hot.Enabled=!busy && catalog!=null;
+    }
+    void Clear()
+    {
+        CloseLayer();
+        catalog=null; hits=[]; list.Items.Clear();
+        market.Text="Scegli la lega e carica il catalogo.";
+        state.Text="Le immagini sono analizzate solo sul PC.";
+        if (hot.Checked) hot.Checked=false;
+        if (!busy) SetBusy(false);
+    }
+    async Task LoadPrices()
+    {
+        if (busy) return;
+        Clear(); SetBusy(true);
+        var token=life.Token;
+        try
+        {
+            if (league.Items.Count==0)
+            {
+                state.Text="Richiesta dell’elenco delle leghe…";
+                var leagues=await source.GetLeagues(token);
+                if (token.IsCancellationRequested) return;
+                if (leagues.Length==0) throw new InvalidDataException();
+                league.Items.AddRange(leagues);
+                league.SelectedIndex=0;
+                return;
+            }
+            var progress=new Progress<string>(s=>{ if (!token.IsCancellationRequested && busy && catalog==null) state.Text=s; });
+            catalog=await source.Fetch(league.Text,progress,token);
+            if (token.IsCancellationRequested) return;
+            market.Text=$"{catalog.League} · {catalog.Icons.Length} icone · aggiornato {catalog.Updated:HH:mm} · {catalog.Missing} mancanti" +
+                (catalog.Failed.Length==0 ? "" : "\nCategorie non caricate: "+string.Join(", ",catalog.Failed));
+            state.Text="Apri l’inventario e sposta il cursore fuori dalla griglia. Viene acquisito il monitor sotto il puntatore.";
+        }
+        catch (Exception) when (!token.IsCancellationRequested) { state.Text="Dati non disponibili. Verifica rete e lega, poi riprova."; }
+        catch (OperationCanceledException) { }
+        finally { if (!token.IsCancellationRequested) SetBusy(false); }
+    }
+
+    async Task OpenFile()
+    {
+        if (busy || catalog==null) return;
+        using var picker=new OpenFileDialog { Filter="Screenshot|*.png;*.jpg;*.jpeg;*.webp" };
+        if (picker.ShowDialog(this)!=DialogResult.OK) return;
+        await Analyze(picker.FileName,false);
+    }
+
+    async Task ScanScreen(bool delayed)
+    {
+        if (layer is { IsDisposed:false }) { CloseLayer(); if (!delayed) return; }
+        if (busy || catalog==null) return;
+        await Analyze(null,delayed);
+    }
+    async Task Analyze(string? path,bool delayed)
+    {
+        if (catalog is not { } data || busy) return;
+        var token=life.Token;
+        SetBusy(true);
+        CloseLayer();
+        hits=[]; list.Items.Clear();
+        bool restore=delayed && WindowState!=FormWindowState.Minimized;
+        try
+        {
+            if (delayed)
+            {
+                WindowState=FormWindowState.Minimized;
+                await Task.Delay(3000,token);
+            }
+            state.Text="Analisi in corso…";
+            var bounds=Screen.FromPoint(Cursor.Position).Bounds;
+            var result=await Task.Run(() =>
+            {
+                using var frame=path==null ? Screenshot(bounds) : ReadFile(path);
+                return Scanner.Scan(frame,data.Icons,token);
+            },token);
+            if (token.IsCancellationRequested) return;
+            hits=result.Hits;
+            state.Text=result.Grids==0 ? "Griglia non trovata. Verifica monitor, risoluzione e inventario aperto." :
+                hits.Length==0 ? "Griglia trovata, nessuna icona sufficientemente simile." :
+                $"{hits.Length} celle · prezzi per unità · ? = più candidati · — = dato assente";
+            if (path==null && hits.Length>0)
+            {
+                layer=new PriceLayer(bounds,hits,Unit);
+                layer.Show();
+            }
+            RefreshPrices();
+        }
+        catch (Exception) when (!token.IsCancellationRequested) { state.Text="Impossibile acquisire o analizzare l’immagine."; }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                SetBusy(false);
+                if (restore && layer==null) WindowState=FormWindowState.Normal;
+            }
+        }
+    }
+
+    static SKBitmap ReadFile(string path)
+    {
+        using var input=File.OpenRead(path);
+        if (input.Length>40_000_000) throw new InvalidDataException();
+        using var decoder=SKCodec.Create(input) ?? throw new InvalidDataException();
+        if (decoder.Info.Width>10000 || decoder.Info.Height>6000) throw new InvalidDataException();
+        return SKBitmap.Decode(decoder) ?? throw new InvalidDataException();
+    }
+
+    static SKBitmap Screenshot(Rectangle r)
+    {
+        using var image=new Bitmap(r.Width,r.Height,PixelFormat.Format32bppArgb);
+        using (var graphics=Graphics.FromImage(image))
+            graphics.CopyFromScreen(r.Location,Point.Empty,r.Size,CopyPixelOperation.SourceCopy);
+        using var memory=new MemoryStream();
+        image.Save(memory,ImageFormat.Png);
+        memory.Position=0;
+        return SKBitmap.Decode(memory) ?? throw new InvalidDataException();
+    }
+
+    void RefreshPrices()
+    {
+        list.BeginUpdate(); list.Items.Clear();
+        foreach (var hit in hits)
+            list.Items.Add(new ListViewItem(new[]{string.Join(" / ",hit.Quotes.Select(q=>q.Name)),Market.Display(hit.Quotes,Unit),$"{hit.X}, {hit.Y}"}));
+        list.EndUpdate();
+        if (layer is { IsDisposed:false }) layer.UpdateUnit(Unit);
+    }
+    void CloseLayer()
+    {
+        layer?.Close(); layer=null;
+    }
+
+    const int ScanId=723, UnitId=724;
+    [DllImport("user32.dll",SetLastError=true)]
+    static extern bool RegisterHotKey(IntPtr hwnd,int id,uint modifiers,uint vk);
+    [DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr hwnd,int id);
+
+    void Toggle()
+    {
+        if (registered)
+        {
+            UnregisterHotKey(Handle,ScanId);
+            UnregisterHotKey(Handle,UnitId);
+            registered=false;
+        }
+        if (!hot.Checked) return;
+        if (RegisterHotKey(Handle,ScanId,0x4000,(uint)Keys.F7))
+        {
+            if (RegisterHotKey(Handle,UnitId,0x4000,(uint)Keys.F6))
+            {
+                registered=true;
+                state.Text="F7 legge il monitor sotto il puntatore. F6 cambia la valuta.";
+                return;
+            }
+            UnregisterHotKey(Handle,ScanId);
+        }
+        hot.Checked=false;
+        state.Text="F7 o F6 già in uso. Puoi usare i pulsanti.";
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg==0x0312 && registered && !busy)
+        {
+            if (m.WParam.ToInt32()==ScanId) _=ScanScreen(false);
+            if (m.WParam.ToInt32()==UnitId) unit.SelectedIndex=(unit.SelectedIndex+1)%unit.Items.Count;
+        }
+        base.WndProc(ref m);
+    }
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        life.Cancel();
+        hot.Checked=false;
+        CloseLayer();
+        source.Dispose();
+        life.Dispose();
+        base.OnFormClosed(e);
+    }
+}
+
+sealed class PriceLayer : Form
+{
+    readonly Hit[] hits;
+    string unit;
+    readonly System.Windows.Forms.Timer expiry=new() { Interval=30000 };
+    public PriceLayer(Rectangle bounds,Hit[] hits,string unit)
+    {
+        this.hits=hits;
+        this.unit=unit;
+        AutoScaleMode=AutoScaleMode.None;
+        FormBorderStyle=FormBorderStyle.None;
+        StartPosition=FormStartPosition.Manual;
+        ShowInTaskbar=false;
+        TopMost=true;
+        BackColor=TransparencyKey=Color.Magenta;
+        Bounds=bounds;
+        DoubleBuffered=true;
+        expiry.Tick+=(_,_)=>Close();
+        expiry.Start();
+    }
+    protected override bool ShowWithoutActivation => true;
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var p=base.CreateParams;
+            p.ExStyle|=0x08000000|0x20|0x80|0x80000;
+            return p;
+        }
+    }
+    public void UpdateUnit(string value) { unit=value; Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using var bg=new SolidBrush(Color.FromArgb(15,24,29));
+        using var text=new SolidBrush(Color.FromArgb(255,217,148));
+        using var font=new Font("Segoe UI",Math.Clamp(hits[0].Size*.22f,9,24),FontStyle.Bold,GraphicsUnit.Pixel);
+        using var align=new StringFormat { Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center };
+        foreach(var hit in hits)
+        {
+            var price=Market.Display(hit.Quotes,unit);
+            var h=Math.Max(14,hit.Size/3);
+            var r=new Rectangle(hit.X,hit.Y+hit.Size-h,hit.Size,h);
+            e.Graphics.FillRectangle(bg,r);
+            var width=e.Graphics.MeasureString(price,font).Width;
+            if(width>r.Width)
+            {
+                using var smaller=new Font(font.FontFamily,font.Size*r.Width/width,FontStyle.Bold,GraphicsUnit.Pixel);
+                e.Graphics.DrawString(price,smaller,text,r,align);
+            }
+            else e.Graphics.DrawString(price,font,text,r,align);
+        }
+    }
+    protected override void Dispose(bool disposing)
+    {
+        if(disposing) expiry.Dispose();
+        base.Dispose(disposing);
+    }
+}
