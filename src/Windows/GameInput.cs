@@ -1,0 +1,82 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace Gfn;
+internal enum GameClient { None, Local, Cloud }
+
+internal static class GameInput
+{
+    internal const int Shortcut = 855;
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
+    [DllImport("user32.dll")] internal static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] internal static extern IntPtr GetClipboardOwner();
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hwnd, int id, uint mods, uint vk);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+    [DllImport("user32.dll")] static extern uint SendInput(uint count, Input[] input, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Input
+    {
+        public uint Type;
+        public Keyboard Key;
+        // The native INPUT union is the size of MOUSEINPUT, not KEYBDINPUT, on x64.
+    }
+    [StructLayout(LayoutKind.Explicit, Size = 32)]
+    struct Keyboard
+    {
+        [FieldOffset(0)] public ushort Vk;
+        [FieldOffset(4)] public uint Flags;
+        [FieldOffset(16)] public IntPtr Extra;
+    }
+
+    internal static IntPtr Active => GetForegroundWindow();
+    internal static uint Owner(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return 0;
+        GetWindowThreadProcessId(hwnd, out var process);
+        return process;
+    }
+    internal static GameClient Identify(IntPtr hwnd)
+    {
+        try
+        {
+            var id = Owner(hwnd);
+            if (id == 0) return GameClient.None;
+            using var proc = Process.GetProcessById((int)id);
+            return proc.ProcessName.ToLowerInvariant() switch
+            {
+                "pathofexile" or "pathofexile_x64" or "pathofexilesteam" or "pathofexile_x64steam"
+                or "pathofexile2" or "pathofexile2steam" or "pathofexile2_x64" or "pathofexile2_x64steam" => GameClient.Local,
+                "geforcenow" or "geforcenowstreamer" or "nvstreamingclient" => GameClient.Cloud,
+                _ => GameClient.None
+            };
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        { return GameClient.None; }
+    }
+
+    internal static bool Register(IntPtr hwnd) => RegisterHotKey(hwnd, Shortcut, 0x4002, (uint)Keys.D);
+    internal static void Release(IntPtr hwnd) => UnregisterHotKey(hwnd, Shortcut);
+    static bool Down(Keys key) => GetAsyncKeyState((int)key) < 0;
+    internal static bool Ready => !Down(Keys.D) && !Down(Keys.ControlKey) && !Down(Keys.ShiftKey) && !Down(Keys.Menu)
+        && !Down(Keys.LWin) && !Down(Keys.RWin) && !Down(Keys.C);
+    static Input Key(Keys key, bool up) => new() { Type = 1, Key = new Keyboard { Vk = (ushort)key, Flags = up ? 2u : 0u } };
+
+    // One manually requested copy, never on a timer, a remote session or a clipboard event.
+    internal static bool CopyOnce(IntPtr window)
+    {
+        if (!Ready || Identify(window) != GameClient.Local || Active != window) return false;
+        Input[] keys = [Key(Keys.ControlKey, false), Key(Keys.C, false), Key(Keys.C, true), Key(Keys.ControlKey, true)];
+        int size = Marshal.SizeOf<Input>();
+        if (size != 40) return false;
+        var sent = SendInput(4, keys, size);
+        if (sent is > 0 and < 4)
+        {
+            Input[] release = [Key(Keys.C, true), Key(Keys.ControlKey, true)];
+            SendInput(2, release, size);
+        }
+        return sent == 4;
+    }
+}

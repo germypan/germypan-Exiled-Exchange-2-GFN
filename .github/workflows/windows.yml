@@ -33,6 +33,8 @@ jobs:
           npm ci --no-fund --no-audit
           npm run build
           npx --no-install vitest run specs/Parser
+      - name: Verifica incolla e consenso Steam
+        run: node tests/steam.test.mjs
       - name: Verifica il passaggio relay → parser
         shell: pwsh
         run: ./tests/verify.ps1
@@ -41,7 +43,7 @@ jobs:
         run: ./tests/pack.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: OrbScope-0.2.1-win-x64
+          name: OrbScope-0.2.2-win-x64
           path: upload/
           if-no-files-found: error
           retention-days: 14

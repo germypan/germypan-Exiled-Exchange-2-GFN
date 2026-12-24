@@ -12,5 +12,6 @@
 | 0.1.5 | OCR locale opzionale | OCR locale con conferma del nome, senza tunnel. Test su Windows con pacchetto lingua da eseguire. |
 | 0.2.0 | Distribuzione | Pacchetto portatile, installer per utente, verifica SHA256 e aggiornamento manuale. Nessuna firma disponibile. |
 | 0.2.1 | OrbScope | Nuovo nome per la versione Windows, la pagina Steam e il pacchetto. Il repository e l’integrazione con EE2 restano invariati. |
+| 0.2.2 | Ricerca all’incolla, copia locale, scorciatoia GFN, invio a EE2 e lettura remota facoltativa | Da verificare in gioco, su Steam e con il campo EE2 reale. |
 
-Nessun automatismo di gioco, chat, acquisto o invito. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.
+Nessun automatismo di chat, acquisto o invito. Ctrl+D locale richiede una sola copia esplicita. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.

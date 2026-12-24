@@ -18,11 +18,11 @@ internal static class Program
     }
 }
 
-internal sealed class BridgeWindow : Form
+internal sealed partial class BridgeWindow : Form
 {
     readonly Label state = new() { Text = "Nessuna sessione attiva. Puoi incollare il testo direttamente qui." };
     readonly Label received = new() { Text = "Nessun oggetto in attesa." };
-    readonly Label notice = new() { Text = "Per gli oggetti con modificatori usa la ricerca originale di EE2." };
+    readonly Label notice = new() { Text = "La ricerca parte all’incolla. Per gli affissi apri Price check in EE2." };
     readonly TextBox url = new() { ReadOnly = true, ShortcutsEnabled = false };
     readonly TextBox preview = new()
     {
@@ -67,7 +67,7 @@ internal sealed class BridgeWindow : Form
         Text = $"OrbScope · Prezzi PoE2   {version}";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(660, 666);
+        ClientSize = new Size(660, 765);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -105,14 +105,19 @@ internal sealed class BridgeWindow : Form
         Place(quote, 192, 423, 165, 37);
         Place(map, 365, 423, 134, 37);
         Place(clear, 507, 423, 135, 37);
-        Note("EE2 originale: usa la stessa lingua di PoE2. Apri l’overlay con Maiusc+Spazio e incolla nel campo Price check, senza premere Ctrl+D.", 474, 52);
+        Note("Affissi: tieni aperto Price check di EE2 in inglese (Maiusc+Spazio). Copia per EE2 è la modalità manuale di riserva.", 474, 52);
         Place(launch, 18, 530, 135, 37);
         Place(title, 161, 530, 141, 37);
         Place(icons, 310, 530, 153, 37);
         Place(pin, 482, 530, 160, 37);
         Place(notice, 18, 575, 624, 48);
         var updates = new Button { Text = "Aggiornamenti su GitHub" };
-        Place(updates, 18, 623, 255, 34);
+        Place(updates, 18, 623, 235, 34);
+        Place(automatic, 18, 667, 248, 36);
+        Place(marketLeague, 285, 669, 357, 32);
+        Place(shortcutStatus, 18, 709, 624, 48);
+        shortcutStatus.Text = "Scegli la lega. Attiva la casella per cercare dalla copia in gioco.";
+        InitAutomatic();
         updates.Click += (_, _) => OpenUpdates();
         received.ForeColor = Color.FromArgb(255, 202, 130);
         notice.ForeColor = Color.FromArgb(156, 224, 214);
@@ -144,6 +149,7 @@ internal sealed class BridgeWindow : Form
     async Task Start(string? binary)
     {
         if (working || relay != null || closing) return;
+        CancelSearch();
         working = true;
         local.Enabled = steam.Enabled = paste.Enabled = false;
         manual.Clear(); RefreshItem();
@@ -177,7 +183,7 @@ internal sealed class BridgeWindow : Form
 
     async Task Cleanup()
     {
-        timer.Stop(); manual.Clear();
+        timer.Stop(); CancelSearch(); manual.Clear();
         stop.Enabled = copyLink.Enabled = copy.Enabled = false;
         url.Clear();
         received.Text = "Nessun oggetto in attesa.";
@@ -208,6 +214,7 @@ internal sealed class BridgeWindow : Form
         if (closing) return;
         closing = true;
         cancel.Cancel();
+        StopAutomatic();
         while (working) await Task.Delay(50);
         await Stop();
         timer.Dispose(); health.Dispose();
@@ -257,6 +264,7 @@ internal sealed class BridgeWindow : Form
         map.Enabled = next?.Item.IsWaystone == true;
         if (next == null)
         {
+            CancelSearch();
             received.Text = "Nessun oggetto in attesa.";
             preview.Clear();
             notice.Text = "Il testo in attesa è stato rimosso o è scaduto.";
@@ -266,8 +274,7 @@ internal sealed class BridgeWindow : Form
         received.Text = $"#{next.Id} · {item.Language} · {item.Rarity} · {item.Label}";
         preview.Text = item.Text.ReplaceLineEndings("\r\n");
         preview.SelectionStart = 0; preview.ScrollToCaret();
-        notice.Text = next.Duplicate ? "Stesso testo del precedente. Controlla la copia prima di continuare." :
-            "Controlla nome, quantità e modificatori. Il testo scade dopo due minuti.";
+        if (!selfTest) Search(next);
     }
 
     void PasteLocal()
@@ -308,7 +315,7 @@ internal sealed class BridgeWindow : Form
 
     void OpenUpdates()
     {
-        try { Process.Start(new ProcessStartInfo("https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/actions/workflows/windows.yml") { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo("https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest") { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception) { notice.Text = "Impossibile aprire il browser."; }
     }
 
@@ -323,13 +330,15 @@ internal sealed class BridgeWindow : Form
         if (!string.Equals(Path.GetFileName(picker.FileName), "Exiled Exchange 2.exe", StringComparison.OrdinalIgnoreCase)) return;
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(picker.FileName) { UseShellExecute = true });
+            using var process = Process.Start(new ProcessStartInfo(picker.FileName) { UseShellExecute = false, Arguments = "--force-renderer-accessibility" });
             notice.Text = "Avvio richiesto. Verifica la lingua, la lega e il titolo della finestra in EE2.";
         }
         catch (System.ComponentModel.Win32Exception) { notice.Text = "Impossibile avviare EE2. Verifica l’installazione."; }
     }
+    bool selfTest;
     public void SelfTest()
     {
+        selfTest = true;
         timer.Stop();
         if (!Text.StartsWith("OrbScope · Prezzi PoE2", StringComparison.Ordinal) || Application.ProductName != "OrbScope")
             throw new InvalidOperationException("Identità del prodotto non valida.");
@@ -346,12 +355,12 @@ internal sealed class BridgeWindow : Form
         _ = Handle; _ = icon.Handle; _ = maps.Handle;
         manual.Clear(); RefreshItem();
         if (copy.Enabled || preview.Text.Length != 0) throw new InvalidOperationException("Anteprima non azzerata.");
-        health.Dispose(); timer.Dispose(); cancel.Dispose();
+        StopAutomatic(); health.Dispose(); timer.Dispose(); cancel.Dispose();
     }
     bool Write(string text, string message)
     {
         if (text.Length == 0) return false;
-        try { Clipboard.SetText(text, TextDataFormat.UnicodeText); notice.Text = message; return true; }
+        try { Clipboard.SetText(text, TextDataFormat.UnicodeText); sequence = GameInput.GetClipboardSequenceNumber(); notice.Text = message; return true; }
         catch (ExternalException) { notice.Text = "Appunti occupati. Riprova."; return false; }
     }
 

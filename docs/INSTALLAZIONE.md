@@ -2,8 +2,8 @@
 
 Il pacchetto contiene un programma autonomo (non richiede .NET preinstallato) e un installer PowerShell facoltativo. Non è firmato. Non è un installer di Exiled Exchange 2, Steam o Cloudflare.
 
-1. Accedi a GitHub e apri [Actions](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/actions/workflows/windows.yml). Scegli una build riuscita su main, verifica il commit e scarica l'artefatto per Windows x64. Le build scadono dopo 14 giorni. Non usare pacchetti da fonti sconosciute.
-2. Confronta il SHA256 dello ZIP con il digest dell'artefatto sul run di GitHub, quando disponibile. Estrai l'intera cartella, apri PowerShell in quella cartella e controlla che l'hash dell'eseguibile corrisponda a SHA256SUMS.txt:
+1. Per una versione pubblicata apri [Releases](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases). Per una build di prova accedi a GitHub e apri [Actions](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/actions/workflows/windows.yml). Scegli una build riuscita su main, verifica il commit e scarica l'artefatto per Windows x64. Le build scadono dopo 14 giorni. Non usare pacchetti da fonti sconosciute.
+2. Confronta il SHA256 dello ZIP con il file .sha256 della release o il digest dell’artefatto sul run di GitHub, quando disponibile. Estrai l'intera cartella, apri PowerShell in quella cartella e controlla che l'hash dell'eseguibile corrisponda a SHA256SUMS.txt:
 
        Get-FileHash .\OrbScope.exe -Algorithm SHA256
        Get-Content .\SHA256SUMS.txt

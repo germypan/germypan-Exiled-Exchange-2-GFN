@@ -1,0 +1,30 @@
+namespace Gfn;
+
+public enum LookupKind { Market, Equipment, Unsupported }
+
+public static class AutoLookup
+{
+    // Never use a base-type quote for a rolled item. Hand the full text to EE2 instead.
+    public static LookupKind Route(Item item)
+    {
+        if (item.Language != "en") return LookupKind.Equipment;
+        return item.Rarity switch
+        {
+            "Currency" or "Gem" or "Divination Card" when item.Label == item.Name => LookupKind.Market,
+            "Rare" or "Unique" or "Magic" or "Normal" or "Gem" or "Currency" => LookupKind.Equipment,
+            _ => LookupKind.Unsupported
+        };
+    }
+
+    public static bool IsFresh(uint before, uint after) => before != after && after != 0;
+    public static bool Current(Receipt receipt, Inbox inbox, CancellationToken token) =>
+        !token.IsCancellationRequested && ReferenceEquals(inbox.Snapshot(), receipt);
+
+    public static string? MatchTooltip(IEnumerable<string> lines, IEnumerable<string> names)
+    {
+        var index = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var matches = lines.Take(120).Select(s => s.Trim()).Where(index.Contains)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
+}

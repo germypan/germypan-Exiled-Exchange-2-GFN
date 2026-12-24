@@ -1,17 +1,27 @@
-# OrbScope · Prezzi PoE2 — 0.2.1
+# OrbScope · Prezzi PoE2 — 0.2.2
 
-OrbScope è un’app indipendente per Windows 11 x64, compatibile con GeForce NOW e integrata con Exiled Exchange 2 (EE2). Per la ricerca completa con filtri e affissi usa l’interfaccia e il motore originali di EE2, installato separatamente. Il bridge trasferisce testo su richiesta. Il modulo Icone e prezzi è separato e non richiede Steam, EE2 o un tunnel. Non è un fork che sostituisce EE2 né un prodotto ufficiale di GGG, NVIDIA o Kvan7.
+OrbScope è un’app indipendente per Windows 11 x64. La ricerca parte quando riceve un oggetto valido. Usa poe.ninja per le quotazioni per nome ed Exiled Exchange 2 (EE2), installato separatamente, per gli affissi. Il modulo Icone e prezzi non richiede Steam, EE2 o un tunnel.
 
-**Stato:** prototipo Windows x64. Il bridge supporta l’incolla diretto, la ricezione da Steam, la stima per nome, le icone e l’OCR opzionale. Da provare su Windows 11, con il client GFN, il browser di Steam e il mercato reale. Nessuna scorciatoia sintetica, nessun accesso alla memoria del gioco, nessuna lettura continua degli appunti e nessuna azione automatica nel gioco.
+**Stato:** prototipo. Le prove automatiche verificano la logica, non il gioco, il browser di Steam, il mercato o il pannello EE2 reale. Non è un prodotto ufficiale di GGG, NVIDIA o Kvan7.
+
+## Ricerca automatica
+
+1. Apri OrbScope.exe. Scegli la lega nella finestra principale e attiva **Ctrl+D / Ctrl+C in gioco**. La casella è disattivata all’avvio. L’incolla manuale e la ricezione da Steam avviano la ricerca anche con la casella disattivata.
+2. **PoE2 locale:** punta l’oggetto e premi Ctrl+C. OrbScope controlla il numero di sequenza degli appunti solo mentre il gioco è in primo piano e accetta solo un nuovo oggetto. In alternativa Ctrl+D, se libero, richiede una sola copia con Ctrl+C. Non viene ripristinato il contenuto precedente. Se EE2 usa già Ctrl+D, lascialo a EE2 o cambia la sua scorciatoia. Non avviare le app come amministratore.
+3. **GFN:** in finestra senza bordi, punta l’oggetto e premi Ctrl+D. Viene catturato una sola volta il monitor sotto il mouse. Prima cerca un nome univoco nel tooltip con Windows OCR inglese, poi un’icona nella cella sotto il puntatore. Una stima per nome o icona non valuta gli affissi. La cattura non viene salvata o trasmessa. La prima ricerca può richiedere più tempo per caricare il catalogo. Il client può avere nomi di processo diversi da quelli riconosciuti.
+4. **Rari, unici e altri oggetti con modificatori:** con testo completo, OrbScope prova a compilare il campo visibile e vuoto **Price check (Ctrl + V)** di EE2 in inglese tramite l’accessibilità di Windows. Avvia EE2 con il pulsante di OrbScope, imposta la stessa lega e lingua in EE2 e PoE2, apri il pannello con Maiusc+Spazio se necessario. La ricerca attende brevemente il campo. Non viene letto il prezzo di EE2: controlla il suo pannello. Se il campo non è esposto, usa **Copia per EE2** e incolla manualmente. L’integrazione non modifica EE2.
+5. **GFN con Steam, testo completo:** segui la procedura del bridge qui sotto. Il browser Steam deve avere accesso agli appunti della sessione remota. Non condividere l’indirizzo.
+
+Il catalogo automatico resta in memoria fino a dieci minuti, separato da quello del modulo Icone e prezzi. Se cambi lega, verifica anche la selezione in EE2. I prezzi per nome sono per unità. Con una nuova ricerca si annulla quella precedente. Il risultato in sovrimpressione scompare dopo pochi secondi.
 
 **Da EE2-GFN a OrbScope:** per aggiornare un’installazione della 0.2.0 usa [la modalità Migrate](docs/INSTALLAZIONE.md). Per una prova portatile apri OrbScope.exe.
 
 ## Prima prova senza OCR, senza Steam e senza tunnel
 
-Estrai il pacchetto e consulta [installazione e aggiornamenti](docs/INSTALLAZIONE.md). Copia il contenuto di [ESEMPIO.txt](docs/ESEMPIO.txt) e premi **Incolla oggetto**. Solo questa azione legge gli appunti locali. Controlla l'anteprima e scegli:
+Estrai il pacchetto e consulta [installazione e aggiornamenti](docs/INSTALLAZIONE.md). Copia il contenuto di [ESEMPIO.txt](docs/ESEMPIO.txt) e premi **Incolla oggetto**. Solo questa azione legge gli appunti locali. La ricerca parte subito. Puoi anche scegliere:
 
 - **Stima per nome** per una valuta in inglese. Scegli la lega e carica i prezzi: non servono le immagini. Il nome deve corrispondere esattamente a una voce di poe.ninja. La stima viene mostrata nella nostra app, non usa il motore trade di EE2.
-- **Copia per EE2** per la ricerca completa con filtri e affissi. La grafica e il motore restano quelli di EE2 installato separatamente. **Avvia EE2** permette di scegliere l'eseguibile originale. Il passaggio finale è un incolla manuale nel campo Price check.
+- **Copia per EE2** per la ricerca completa con filtri e affissi. La grafica e il motore restano quelli di EE2 installato separatamente. **Avvia EE2** permette di scegliere l'eseguibile originale. Usa questa modalità manuale se il campo Price check non è accessibile.
 - **Waystone** per il testo inglese delle mappe. Mostra il tier quando disponibile e segnala le righe che contengono le parole indicate. Non assegna automaticamente una difficoltà e non sostituisce i profili di EE2.
 
 I dati in attesa scadono dopo due minuti. Ogni ricezione ha un numero. Lo stesso testo ripetuto viene segnalato; se arriva un altro oggetto prima della copia, il bridge chiede di ricontrollare l'anteprima. La sessione Steam verifica l'indirizzo con HEAD e si chiude dopo tre errori consecutivi. Il link non viene riutilizzato.
@@ -31,9 +41,9 @@ La cattura è singola, locale e riguarda l'intero monitor sotto il puntatore, no
 1. Installa [EE2 originale](https://kvan7.github.io/Exiled-Exchange-2/download) e usa l'inglese sia in EE2 sia in PoE2. La versione di riferimento è 1.0.104. Scegli la tua lega in EE2.
 2. Avvia OrbScope.exe, **Prova locale**. Apri l'indirizzo di loopback nel browser sullo stesso PC. Incolla il contenuto di [ESEMPIO.txt](docs/ESEMPIO.txt). Verifica che il bridge mostri Exalted Orb.
 3. Per la sessione reale, chiudi la prova locale. Seleziona **Sessione Steam** e il file [cloudflared per Windows x64](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) scaricato dal produttore. Il programma non scarica o installa software. Vedi [procedura e diagnosi](docs/PROVA.md).
-4. Nell'overlay Steam apri l'indirizzo privato. Copia un oggetto con Ctrl+C in PoE2 e incollalo nella pagina con Ctrl+V. Verifica il nome, fai clic su **Copia per EE2**, torna in gioco, apri EE2 con Maiusc+Spazio e incolla nel campo **Price check**. Non premere Ctrl+D.
+4. Nell’overlay Steam apri l’indirizzo privato. Copia un oggetto con Ctrl+C in PoE2. Torna alla pagina con Maiusc+Tab e incolla con Ctrl+V. L’invio avvia la ricerca sul PC. Per evitare Ctrl+V puoi attivare **Attiva lettura al ritorno in Steam** e concedere il permesso nel browser. La pagina legge gli appunti quando la abiliti e quando torna in primo piano, non in background. Solo un nuovo testo compatibile viene inviato. Se il browser non consente la lettura, usa Ctrl+V. Disattiva l’opzione o chiudi la pagina a fine sessione.
 
-Il collegamento pubblico temporaneo è facoltativo e usa Cloudflare. Chi conosce il link può inviare oggetti. Non condividere l'indirizzo, non incollare dati personali e chiudi la sessione a fine prova. Copiare l'indirizzo, il titolo o un oggetto sostituisce gli appunti. Il programma non li ripristina. Il percorso testuale non supporta Epic o GGG standalone. Non sono inclusi automatismi di chat o di gioco.
+Il collegamento pubblico temporaneo è facoltativo e usa Cloudflare. Chi conosce il link può inviare oggetti. Non condividere l'indirizzo, non incollare dati personali e chiudi la sessione a fine prova. Copiare l'indirizzo, il titolo o un oggetto sostituisce gli appunti. Il programma non li ripristina. Il percorso testuale non supporta Epic o GGG standalone. Non sono inclusi automatismi di chat, acquisto o vendita. Ctrl+D in locale richiede una sola copia su richiesta esplicita, mai per effetto di una scansione.
 
 ## Sorgenti e build
 
@@ -41,6 +51,7 @@ Il riferimento a EE2 è in [upstream/ee2.lock](upstream/ee2.lock). Il workflow e
 
 Con .NET SDK 8.0.428, da root:
 
+    node tests/steam.test.mjs
     dotnet restore tests --locked-mode
     dotnet run --project tests -c Release --no-restore
     dotnet restore src/Windows --locked-mode

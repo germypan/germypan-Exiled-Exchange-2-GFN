@@ -1,0 +1,30 @@
+using Gfn;
+
+public static class AutomaticTests
+{
+    public static void Run(Action<bool, string> check)
+    {
+        const string text = "Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n+98 to maximum Life\n+37% to Cold Resistance\n";
+        var ring = Item.Parse(text)!;
+        check(AutoLookup.Route(ring) == LookupKind.Equipment, "raro: mai quotare la sola base");
+        check(AutoLookup.Route(ring with { Rarity = "Unique" }) == LookupKind.Equipment, "unico: preserva gli affissi");
+        check(AutoLookup.Route(ring with { Rarity = "Magic" }) == LookupKind.Equipment, "magico");
+        check(AutoLookup.Route(ring with { Rarity = "Normal" }) == LookupKind.Equipment, "normale");
+        check(AutoLookup.Route(ring with { Rarity = "Currency", Label = ring.Name }) == LookupKind.Market, "valuta per nome");
+        check(AutoLookup.Route(ring with { Language = "fr" }) == LookupKind.Equipment, "lingua non inglese: EE2");
+        check(!AutoLookup.IsFresh(5, 5) && AutoLookup.IsFresh(5, 6) && !AutoLookup.IsFresh(5, 0), "solo copia nuova");
+        var box = new Inbox();
+        box.Add(ring);
+        var first = box.Snapshot()!;
+        check(first.Item.Text == text && AutoLookup.Current(first, box, default), "testo completo con due affissi");
+        box.Add(ring);
+        check(!AutoLookup.Current(first, box, default), "risposta superata anche con testo identico");
+        check(!AutoLookup.Current(box.Snapshot()!, box, new CancellationToken(true)), "annullamento ricerca");
+        var names = new[]{"Exalted Orb", "Perfect Exalted Orb"};
+        check(AutoLookup.MatchTooltip(["  exalted orb  ", "Stack Size: 1/20"], names) == "exalted orb", "nome esatto");
+        check(AutoLookup.MatchTooltip(["Exalted"], names) == null, "niente nome parziale");
+        check(AutoLookup.MatchTooltip(names, names) == null, "due tooltip: niente scelta arbitraria");
+        check(AutoLookup.MatchTooltip(["Perfect Exalted Orb"], names) == "Perfect Exalted Orb", "variante");
+        check(AutoLookup.MatchTooltip(["Ruby Ring"], names) == null, "niente prezzo inventato");
+    }
+}

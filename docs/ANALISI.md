@@ -44,3 +44,10 @@ La verifica di integrazione usa la revisione EE2 indicata in upstream/ee2.lock. 
 Il filtro Waystone confronta stringhe letterali inserite dall'utente, non valuta il rischio di una mappa. Nel renderer EE2 il campo di incolla punta a price-check; la verifica delle mappe rimane una funzione distinta. Le regole non vengono salvate. Windows.Media.Ocr legge un'immagine o un ritaglio a richiesta con en-US. Il testo richiede conferma, non viene interpretato come affisso e non è copiato automaticamente. Il test di avvio della build crea le finestre principali e un bitmap SkiaSharp, senza aprire un gioco o effettuare ricerche.
 
 L'installer facoltativo per utente verifica SHA256 dell'eseguibile, rifiuta modifiche inattese e prevede la rimozione manuale. Le dipendenze NuGet e npm sono bloccate; la build non è una garanzia di identità binaria tra runner. Nessuna firma di distribuzione. Prima di considerare il prototipo adatto all'uso quotidiano occorre provare la cattura Windows, il supporto OCR installato, gli appunti remoti, il browser Steam, il tunnel e l'integrazione con EE2 aperto sul titolo esatto di GFN.
+
+
+## 0.2.2 — ricerca su richiesta
+
+La finestra principale avvia una ricerca per ogni nuova ricevuta, anche da Steam. Il controllo della ricevuta e l’annullamento impediscono di presentare risultati scaduti. La modalità in gioco è facoltativa. Ctrl+D è registrato solo con un client riconosciuto in primo piano; il percorso locale invia un singolo Ctrl+C dopo il rilascio dei tasti. Nessuna sequenza viene inviata in GFN. Il percorso remoto non usa la memoria del gioco.
+
+In EE2 1.0.104 il campo del menu ha il segnaposto inglese Price check (Ctrl + V). OrbScope prova a impostare il valore del solo campo vuoto e visibile con Windows UI Automation. La conferma è lo svuotamento del campo, non l’esito di mercato. Se la finestra non espone il controllo resta la procedura manuale. Non sono usati IPC privati. Il browser Steam può negare la lettura degli appunti o non notificare il ritorno in primo piano. Vedi PROVA.md. Le indicazioni precedenti descrivono le versioni storiche.
