@@ -10,11 +10,24 @@ permissions:
 jobs:
   verify-and-build:
     runs-on: windows-2025
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      artifact_id: ${{ steps.package.outputs.artifact-id }}
+      digest: ${{ steps.package.outputs.artifact-digest }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Leggi la versione del progetto
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content src/Windows/Windows.csproj -Raw
+          $version = [string]$project.Project.PropertyGroup.Version
+          if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Versione non valida: usare X.Y.Z' }
+          if ($project.Project.PropertyGroup.FileVersion -ne "$version.0") { throw 'FileVersion non allineata' }
+          "value=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/checkout@v6
         with:
           repository: Kvan7/Exiled-Exchange-2
@@ -42,8 +55,38 @@ jobs:
         shell: pwsh
         run: ./tests/pack.ps1
       - uses: actions/upload-artifact@v7
+        id: package
         with:
-          name: OrbScope-0.2.2-win-x64
+          name: OrbScope-${{ steps.version.outputs.value }}-win-x64
           path: upload/
           if-no-files-found: error
           retention-days: 14
+
+  publish:
+    name: Pubblica su GitHub Releases
+    needs: verify-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'germypan/germypan-Exiled-Exchange-2-GFN'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: orbscope-windows-releases
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verifica le regole di pubblicazione senza pubblicare
+        shell: bash
+        run: bash tests/release.sh
+      - name: Verifica lo ZIP e pubblica solo una nuova versione
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.verify-and-build.outputs.version }}
+          ARTIFACT_ID: ${{ needs.verify-and-build.outputs.artifact_id }}
+          DIGEST: ${{ needs.verify-and-build.outputs.digest }}
+        run: bash scripts/publish-windows.sh

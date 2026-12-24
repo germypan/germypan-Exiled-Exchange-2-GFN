@@ -4,6 +4,8 @@ OrbScope è un’app indipendente per Windows 11 x64. La ricerca parte quando ri
 
 **Stato:** prototipo. Le prove automatiche verificano la logica, non il gioco, il browser di Steam, il mercato o il pannello EE2 reale. Non è un prodotto ufficiale di GGG, NVIDIA o Kvan7.
 
+[Scarica l’ultima release per Windows](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest) · In **Assets** scegli il file `OrbScope-…-win-x64.zip`, non l’archivio dei sorgenti.
+
 ## Ricerca automatica
 
 1. Apri OrbScope.exe. Scegli la lega nella finestra principale e attiva **Ctrl+D / Ctrl+C in gioco**. La casella è disattivata all’avvio. L’incolla manuale e la ricezione da Steam avviano la ricerca anche con la casella disattivata.
@@ -67,3 +69,7 @@ Per verificare anche EE2, recupera il repository a quella revisione in upstream/
     ./tests/verify.ps1
 
 Il [workflow](.github/workflows/windows.yml) su Windows 2025 esegue anche tests/pack.ps1 per il controllo delle finestre e dell’installer. Produce l'artefatto per Windows x64, non una release e non un binario firmato. [Analisi](docs/ANALISI.md) · [Roadmap](docs/ROADMAP.md) · [Licenza del bridge](LICENSE) · [Attribuzioni EE2](upstream/EE2-LICENSE).
+
+## Pubblicazione su GitHub
+
+Per distribuire una nuova versione, aggiorna `Version` (X.Y.Z) e `FileVersion` (X.Y.Z.0) in `src/Windows/Windows.csproj` e invia le modifiche a `main`. Dopo la build e i test di Windows, GitHub Actions verifica lo ZIP e l’eseguibile, pubblica la release `vX.Y.Z` con il checksum e la imposta come ultima versione. Le pull request, gli avvii manuali e i rami separati non pubblicano. Una versione già presente non viene sovrascritta; per una correzione incrementa il numero di versione.
