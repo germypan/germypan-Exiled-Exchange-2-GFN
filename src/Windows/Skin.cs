@@ -79,16 +79,8 @@ internal static class Skin
         if (rect.Width < 1 || rect.Height < 1) return;
         using var fill = new LinearGradientBrush(rect, Button, Ink, LinearGradientMode.Horizontal);
         g.FillRectangle(fill,rect);
-        using var border = new Pen(Edge);
-        using var gold = new Pen(Gold,1.4f);
-        using var metal = new SolidBrush(Gold);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        int h = rect.Height, x = rect.Left + h/2, y = rect.Top + h/2;
-        float r = h * 0.32f;
-        g.DrawEllipse(border,x-r,y-r,2*r,2*r);
-        g.DrawEllipse(gold,x-r*.79f,y-r*.79f,1.58f*r,1.58f*r);
-        g.DrawPolygon(gold,new PointF[] {new(x,y-r),new(x+r*.49f,y),new(x,y+r),new(x-r*.49f,y)});
-        g.FillEllipse(metal,x-r*.14f,y-r*.14f,r*.28f,r*.28f);
+        int h = rect.Height;
+        Emblem(g,rect.Left+h/2,rect.Top+h/2,h);
         using var font = new Font("Georgia",h * .33f,FontStyle.Regular,GraphicsUnit.Pixel);
         var text = new Rectangle(rect.Left+h,rect.Top,rect.Width-h,caption == null ? h : h*2/3);
         TextRenderer.DrawText(g,title,font,text,Gold,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
@@ -98,5 +90,18 @@ internal static class Skin
             TextRenderer.DrawText(g,caption,sub,new Rectangle(text.X,text.Bottom-2,text.Width,h/3),Muted,TextFormatFlags.NoPrefix);
         }
         Rule(g,rect.Left,rect.Bottom-1,rect.Width);
+    }
+
+    internal static void Emblem(Graphics g, int x, int y, int h)
+    {
+        using var border = new Pen(Edge);
+        using var gold = new Pen(Gold,1.4f);
+        using var metal = new SolidBrush(Gold);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float r = h * 0.32f;
+        g.DrawEllipse(border,x-r,y-r,2*r,2*r);
+        g.DrawEllipse(gold,x-r*.79f,y-r*.79f,1.58f*r,1.58f*r);
+        g.DrawPolygon(gold,new PointF[] {new(x,y-r),new(x+r*.49f,y),new(x,y+r),new(x-r*.49f,y)});
+        g.FillEllipse(metal,x-r*.14f,y-r*.14f,r*.28f,r*.28f);
     }
 }

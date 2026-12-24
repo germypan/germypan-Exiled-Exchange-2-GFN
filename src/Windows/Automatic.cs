@@ -190,6 +190,7 @@ internal sealed partial class BridgeWindow
             WindowState = FormWindowState.Minimized;
         }
         notice.Text = "Reading tooltip on the primary monitor…";
+        SetOcrState(manualScan ? "OCR in 3 s" : "Reading OCR",Skin.Accent,true);
         try
         {
             await Task.Delay(manualScan ? 3000 : 90,token);
@@ -197,12 +198,14 @@ internal sealed partial class BridgeWindow
             var bounds = IconWindow.PrimaryBounds;
             if (manualScan) cursor = Cursor.Position;
             onPrimary = bounds.Contains(cursor);
-            using var frame = await Task.Run(() => IconWindow.Screenshot(bounds),token);
+            SetOcrState("Reading OCR",Skin.Accent,true);
+            using var frame = await CaptureScreen(bounds,token);
             var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token);
             if (!Active()) return;
             if (query.ScreenText != null && Item.Parse(query.ScreenText) is { } item)
             {
                 read = true;
+                SetOcrState(query.Ocr ?? "OCR matched", Color.FromArgb(128,197,143));
                 Current.Add(item with { FromScreen=true });
                 RefreshItem(query);
                 return;
@@ -211,16 +214,22 @@ internal sealed partial class BridgeWindow
                 ? await prices.IconPrice(frame,bounds,cursor,league,token) : null;
             if (!Active()) return;
             read = fallback != null;
+            SetOcrState(read ? "Icon only" : "No OCR match", Skin.Accent);
             Present(fallback ?? (onPrimary ? "No tooltip detected. Hover over an item in English and retry." :
                 "OCR only reads the primary monitor. Move PoE2 there and retry."),onPrimary ? cursor : bounds.Location);
         }
         catch (Exception) when (token.IsCancellationRequested || closing) { }
         catch (Exception)
         {
-            if (Active()) Present("OCR failed. Check the primary monitor and try borderless mode.",cursor);
+            if (Active())
+            {
+                SetOcrState("OCR failed", Color.OrangeRed);
+                Present("OCR failed. Check the primary monitor and try borderless mode.",cursor);
+            }
         }
         finally
         {
+            if (!closing && !token.IsCancellationRequested && stateUntil==long.MaxValue) SetOcrState(null,Color.Empty);
             if (manualScan && !closing)
             {
                 ocrButton.Enabled = true;
@@ -242,6 +251,7 @@ internal sealed partial class BridgeWindow
 
     void CancelSearch(bool keepWindow = false)
     {
+        if (stateUntil==long.MaxValue) SetOcrState(null,Color.Empty);
         activeSearch?.Cancel();
         activeSearch?.Dispose();
         activeSearch = null;
@@ -265,7 +275,7 @@ internal sealed partial class BridgeWindow
         toast?.Close();
         if (show && (WindowState == FormWindowState.Minimized || !ContainsFocus))
         {
-            toast = new PriceToast(message, cursor, preferences);
+            toast = new PriceToast(message, cursor, preferences, BarBounds);
             toast.Show();
         }
     }
@@ -307,7 +317,7 @@ internal sealed partial class BridgeWindow
             showResults.Enabled = true;
             results.UpdateResults(query,null,"Looking up listings in " + league + "…");
             if (ContainsFocus || relay != null && mode == GameClient.None) OpenResults();
-            else if (preferences.FullResults && !results.Visible) results.ShowOverlay(cursor);
+            else if (preferences.FullResults && !results.Visible) results.ShowOverlay(cursor,BarBounds);
             var found = await trade.Search(league,query,token);
             if (!Fresh()) return;
             var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} unrecognized lines";
@@ -333,6 +343,7 @@ internal sealed partial class BridgeWindow
 
     void StopAutomatic()
     {
+        bar?.Dispose();
         gameTimer.Stop();
         UnregisterShortcut();
         CancelSearch();

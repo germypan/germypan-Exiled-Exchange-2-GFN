@@ -12,9 +12,11 @@ sealed class OcrWindow : Form
     readonly CancellationTokenSource life = new();
     readonly Action<string> lookup;
     readonly Engine engine = new();
-    public OcrWindow(Action<string> lookup)
+    readonly Func<Rectangle,CancellationToken,Task<SkiaSharp.SKBitmap>> captureScreen;
+    internal OcrWindow(Action<string> lookup, Func<Rectangle,CancellationToken,Task<SkiaSharp.SKBitmap>> captureScreen)
     {
         this.lookup = lookup;
+        this.captureScreen = captureScreen;
         Text = "OrbScope · OCR locale · nome e quantità";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -63,7 +65,7 @@ sealed class OcrWindow : Form
             }
             var bounds = IconWindow.PrimaryBounds;
             var cursor = Cursor.Position;
-            using var frame = await Task.Run(() => path == null ? IconWindow.Screenshot(bounds) : IconWindow.ReadFile(path),token);
+            using var frame = path == null ? await captureScreen(bounds,token) : await Task.Run(()=>IconWindow.ReadFile(path),token);
             string[] lines = [];
             string? recognizedName = null;
             if (delayed)

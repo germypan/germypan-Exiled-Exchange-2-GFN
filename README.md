@@ -1,10 +1,16 @@
-# OrbScope · Prezzi PoE2 — 0.6.1
+# OrbScope · Prezzi PoE2 — 0.6.2
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
 **Stato:** prototipo. I test automatici non certificano la compatibilità con il gioco, il browser di Steam o il mercato reale. Non è un prodotto ufficiale di GGG, NVIDIA o Kvan7.
 
 [Scarica l’ultima release per Windows](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest) · In **Assets** scegli il file `OrbScope-…-win-x64.zip`, non l’archivio dei sorgenti.
+
+## Barra flottante
+
+La barra è attiva per impostazione predefinita. Appare in alto sul monitor principale, anche con la finestra principale ridotta a icona o i risultati chiusi. Mostra la lega, lo stato della lettura e la scorciatoia. Durante la cattura si nasconde brevemente per non finire nell’immagine. Dopo la lettura mostra il motore utilizzato o l’esito per la durata delle notifiche. **OCR ready** significa che la lettura è disponibile, non che sia in corso una scansione continua.
+
+Trascina la barra per spostarla: la posizione viene salvata. Un clic riapre OrbScope. Per nasconderla, disattiva **Settings → Show floating status bar** e premi **Save**. **Restore defaults** ripristina la posizione iniziale. La barra usa il tema e l’opacità dell’overlay. Per vederla sopra il gioco, usa la modalità finestra senza bordi.
 
 ## Settings
 

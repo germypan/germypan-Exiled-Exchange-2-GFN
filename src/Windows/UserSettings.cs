@@ -36,6 +36,7 @@ internal sealed partial class BridgeWindow
             shortcutStatus.Text = automatic.Checked
                 ? $"Hover over an item and press {preferences.Hotkey}."
                 : "In-game shortcut disabled.";
+            UpdateBar();
             prices.Unit = Icons.Market.Units[preferences.Unit];
             if (results is { IsDisposed:false }) results.Restyle(preferences);
             if (iconWindow is { IsDisposed:false })

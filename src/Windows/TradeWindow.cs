@@ -101,7 +101,7 @@ sealed class TradeWindow : Form
         Opacity = p.Opacity / 100d;
     }
 
-    internal void ShowOverlay(Point cursor)
+    internal void ShowOverlay(Point cursor, Rectangle bar)
     {
         var area = Screen.FromPoint(cursor).WorkingArea;
         StartPosition = FormStartPosition.Manual;
@@ -109,7 +109,7 @@ sealed class TradeWindow : Form
         TopMost = true;
         ShowInTaskbar = false;
         int left = cursor.X < area.Left + area.Width / 2 ? area.Right - Width - 12 : area.Left + 12;
-        Location = new Point(Math.Max(area.Left,left),area.Top + 20);
+        Bounds = BarPosition.Avoid(new Rectangle(Math.Max(area.Left,left), area.Top+20, Width, Height),area,bar);
         Show();
     }
 

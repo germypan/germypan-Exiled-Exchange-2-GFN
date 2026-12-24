@@ -16,6 +16,7 @@ try {
     }
     Get-Content "$env:ORB_PREVIEWS/ocr-test.txt"
     Remove-Item "$env:ORB_PREVIEWS/ocr-test.txt"
+    if (!(Test-Path "$env:ORB_PREVIEWS/FloatingBar.png")) { throw 'Anteprima barra mancante' }
     Write-Host 'Self-test Windows: anteprima, finestre, parser EE2 integrato, OCR locale, filtri, SkiaSharp.'
     New-Item -ItemType Directory -Path upload | Out-Null
     Copy-Item -Path $env:ORB_PREVIEWS -Destination upload/Previews -Recurse

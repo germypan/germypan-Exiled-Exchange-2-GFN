@@ -4,12 +4,19 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.6.1
+## Ricerca automatica 0.6.2
 
 1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In altri programmi Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
 3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+Alt+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta, un unico, una Waystone e una gemma. Lascia il tooltip sul monitor principale e sposta il cursore su un altro schermo: la cattura deve restare sul principale. Prova anche **OCR · 3 s** con un tooltip solo sul secondario: non deve leggerlo.
 4. Prova il tooltip piccolo o sfocato: non deve apparire una valutazione dell’equipaggiamento basata solo sul tipo. Se necessario riprova con una scala maggiore. Il test di integrazione usa un’immagine sintetica, non una partita dal vivo.
+
+## Barra flottante
+
+1. Riduci OrbScope a icona e chiudi i risultati. La barra deve restare in alto sul monitor principale, con lega, stato e scorciatoia. Verifica che il gioco mantenga il focus. Cambia lega e controlla che il testo si aggiorni.
+2. Trascina la barra verso un bordo e riavvia OrbScope. Verifica la posizione, poi cambia risoluzione e monitor principale. La barra deve rimanere visibile. Un clic deve riaprire l’app.
+3. Prova **Ctrl+Alt+D** su GFN e **OCR · 3 s**. La barra deve scomparire brevemente durante la cattura, poi indicare il motore o l’esito della lettura. Controlla che i risultati non coprano la barra.
+4. Disattiva **Show floating status bar**, salva e riavvia. La scorciatoia deve funzionare anche senza barra. Riattivala e verifica che **Restore defaults** seguito da **Save** la riporti in alto. Alla chiusura dell’app la barra deve sparire.
 
 ## Impostazioni
 

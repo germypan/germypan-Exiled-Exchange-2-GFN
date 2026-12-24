@@ -28,9 +28,11 @@ sealed class IconWindow : Form
     bool registered;
 
     readonly string preferredLeague;
-    public IconWindow(int defaultUnit=1, string preferredLeague="")
+    readonly Func<Rectangle,CancellationToken,Task<SKBitmap>> captureScreen;
+    internal IconWindow(int defaultUnit=1, string preferredLeague="", Func<Rectangle,CancellationToken,Task<SKBitmap>>? captureScreen=null)
     {
         this.preferredLeague=preferredLeague;
+        this.captureScreen = captureScreen ?? ((r,t)=>Task.Run(()=>Screenshot(r),t));
         Text = "OrbScope · Icone e prezzi — poe.ninja";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -59,7 +61,7 @@ sealed class IconWindow : Form
         price.Tag="gold";
         name.TextChanged += (_, _) => ShowQuote();
         images.CheckedChanged += (_, _) => Clear();
-        ocr.Click += (_, _) => { using var window = new OcrWindow(Lookup); window.ShowDialog(this); };
+        ocr.Click += (_, _) => { using var window = new OcrWindow(Lookup,this.captureScreen); window.ShowDialog(this); };
         state.Tag="muted";
         market.Tag="gold";
         load.Tag=true;
@@ -166,11 +168,8 @@ sealed class IconWindow : Form
             }
             state.Text = "Analisi in corso…";
             var bounds = Screen.FromPoint(Cursor.Position).Bounds;
-            var result = await Task.Run(() =>
-            {
-                using var frame = path == null ? Screenshot(bounds) : ReadFile(path);
-                return Scanner.Scan(frame, data.Icons, token);
-            }, token);
+            using var frame = path == null ? await captureScreen(bounds,token) : await Task.Run(()=>ReadFile(path),token);
+            var result = await Task.Run(()=>Scanner.Scan(frame, data.Icons, token),token);
             if (token.IsCancellationRequested) return;
             hits = result.Hits;
             state.Text = result.Grids == 0 ? "Griglia non trovata. Verifica monitor, risoluzione e inventario aperto." :

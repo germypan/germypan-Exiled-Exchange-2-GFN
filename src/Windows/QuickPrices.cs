@@ -54,7 +54,7 @@ sealed class QuickPrices : IDisposable
 sealed class PriceToast : Form
 {
     readonly System.Windows.Forms.Timer expiry = new() { Interval = 5500 };
-    internal PriceToast(string text, Point cursor, Preferences prefs)
+    internal PriceToast(string text, Point cursor, Preferences prefs, Rectangle barBounds)
     {
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -79,7 +79,8 @@ sealed class PriceToast : Form
         int width=Math.Min(470*DeviceDpi/96, area.Width-24);
         var height=TextRenderer.MeasureText(text,Font,new Size(width-28,0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
         Size = new Size(width,Math.Clamp(height+28,78,Math.Max(110,area.Height/3)));
-        Location = new Point(cursor.X > area.Left + area.Width / 2 ? area.Left + 12 : area.Right - Width - 12, area.Top + 35);
+        var left = cursor.X > area.Left + area.Width / 2 ? area.Left + 12 : area.Right - Width - 12;
+        Bounds = BarPosition.Avoid(new Rectangle(left,area.Top+35,Width,Height),area,barBounds);
         expiry.Tick += (_, _) => Close();
         expiry.Start();
     }

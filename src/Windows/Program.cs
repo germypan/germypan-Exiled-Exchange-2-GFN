@@ -165,7 +165,8 @@ internal sealed partial class BridgeWindow : Form
         map.Click += (_, _) => { if (displayed?.Item is { } item) { using var dialog = new MapWindow(item); dialog.ShowDialog(this); } };
         icons.Click += (_, _) => OpenPrices(null);
         quote.Click += (_, _) => { if (displayed?.Item is { IsCommodity: true } item) OpenPrices(item.Name); };
-        timer.Tick += async (_, _) => { RefreshItem(); await CheckTunnel(); };
+        Shown += (_,_)=>UpdateBar();
+        timer.Tick += async (_, _) => { RefreshItem(); UpdateBar(); await CheckTunnel(); };
         timer.Start();
         FormClosing += OnClosing;
     }
@@ -331,7 +332,7 @@ internal sealed partial class BridgeWindow : Form
     {
         if (iconWindow == null || iconWindow.IsDisposed)
         {
-            iconWindow = new IconWindow(preferences.Unit,marketLeague.Text);
+            iconWindow = new IconWindow(preferences.Unit,marketLeague.Text,CaptureScreen);
             iconWindow.Show(this);
         }
         iconWindow.WindowState = FormWindowState.Normal;
@@ -380,9 +381,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,FloatingBar=false,BarLocation=new(350,150)},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,FloatingBar=false,BarLocation=new(350,150)})
             throw new InvalidOperationException("Settings mismatch.");
         using var resultsTest = new TradeWindow(ring.Label,query,_=>{});
         _ = resultsTest.Handle;
@@ -405,7 +406,7 @@ internal sealed partial class BridgeWindow : Form
         using var defaultSettings = new SettingsWindow(new Preferences(),_=>true);
         TestScreens(defaultSettings, resultsTest, edited, ring);
         using var icon = new IconWindow();
-        using var ocr = new OcrWindow(icon.Lookup);
+        using var ocr = new OcrWindow(icon.Lookup,CaptureScreen);
         _ = ocr.Handle;
         using var tile = new SkiaSharp.SKBitmap(16, 16);
         if (tile.Width != 16) throw new InvalidOperationException("SkiaSharp non disponibile.");
@@ -433,7 +434,12 @@ internal sealed partial class BridgeWindow : Form
             new Offer(5,"exalted","Sample B","Gloom Band"),
             new Offer(6,"exalted","Sample C","Stone Coil")
         ]),"3 priced listings in Standard.");
-        foreach (var form in new Form[] {this,settings,tradeWindow})
+        using var sampleBar = new FloatingBar(()=>{},_=>{});
+        sampleBar.UpdateBar(new Preferences(),"Standard","OCR ready",Color.FromArgb(128,197,143),Screen.PrimaryScreen!.WorkingArea);
+        if (!sampleBar.TopMost || sampleBar.ShowInTaskbar || !Screen.PrimaryScreen!.WorkingArea.Contains(sampleBar.Bounds) ||
+            !sampleBar.AccessibleName!.Contains("Standard · OCR ready · Ctrl+Alt+D"))
+            throw new InvalidOperationException("Invalid floating status bar.");
+        foreach (var form in new Form[] {this,settings,tradeWindow,sampleBar})
         {
             var client = form.ClientSize;
             form.FormBorderStyle = FormBorderStyle.None;

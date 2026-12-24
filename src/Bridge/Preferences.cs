@@ -8,6 +8,8 @@ public sealed record Preferences
     public string Key { get; init; } = "D";
     public bool Shortcut { get; init; } = true;
     public bool Pin { get; init; }
+    public bool FloatingBar { get; init; } = true;
+    public BarPosition? BarLocation { get; init; }
     public bool FullResults { get; init; } = true;
     public bool IconFallback { get; init; } = true;
     public string League { get; init; } = "";
@@ -21,7 +23,7 @@ public sealed record Preferences
     public bool Valid() => Key is { Length: 1 } && Keys.Contains(Key[0]) &&
         Theme is "Obsidian" or "Ember" or "Slate" && Opacity is >= 65 and <= 100 &&
         Seconds is >= 2 and <= 20 && Unit is >= 0 and <= 2 &&
-        League is { Length: <= 100 } && !League.Any(char.IsControl);
+        BarLocation is not { Valid: false } && League is { Length: <= 100 } && !League.Any(char.IsControl);
 
     public static Preferences Load(string path)
     {
