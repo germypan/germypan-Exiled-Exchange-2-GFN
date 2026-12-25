@@ -20,3 +20,9 @@ Il pacchetto contiene un programma autonomo (non richiede .NET preinstallato) e 
 6. Per rimuovere l'installazione: chiudi il programma e usa lo script del pacchetto con `-Mode Remove`. Non rimuove EE2 originale, cloudflared o altri file. Se usi la versione portatile, elimina la cartella estratta.
 
 Il parser e il runtime sono inclusi. Non installare EE2 o Node.js per usare OrbScope. Ctrl+Alt+D su GFN usa l’OCR integrato senza Steam o cloudflared. Il relay Steam è opzionale e richiede cloudflared. La lettura a schermo prova Windows OCR in inglese se disponibile, altrimenti usa Tesseract integrato. Non installare MaxOverlay o Python. La cattura OCR è limitata al monitor principale di Windows; non serve un pacchetto lingua di Windows. Le librerie Windows SDK sono soggette ai [termini Microsoft](https://aka.ms/WinSDKLicenseURL).
+
+## Sincronizzazione locale dei sorgenti e della versione portatile
+
+Scarica [Sync-OrbScope.ps1](../scripts/Sync-OrbScope.ps1) e apri PowerShell nella cartella in cui hai salvato lo script. Esegui `.\Sync-OrbScope.ps1 -Root "$env:USERPROFILE\Desktop\OrbScope"` come utente normale. Per i sorgenti serve Git per Windows. Il comando clona nella cartella vuota o in `sorgenti` se la cartella contiene già altri file. Se il clone è già presente, aggiorna solo un ramo main pulito con il remoto corretto e senza creare merge. Non invia modifiche a GitHub.
+
+Lo script scarica l'ultima release pubblicata, controlla il digest SHA256 e scompatta in `releases\vX.Y.Z` senza sovrascrivere una versione esistente. Non avvia l'eseguibile. Se non hai Git, scarica solo il programma.

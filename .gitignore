@@ -7,3 +7,6 @@ upload/
 upstream/ee2/
 *.log
 src/Windows/Generated/
+
+# Local packages created by scripts/Sync-OrbScope.ps1
+/releases/v[0-9]*/
