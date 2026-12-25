@@ -6,6 +6,22 @@ namespace Gfn.Icons;
 public record Crop(int Width, int Height, byte[] Pixels);
 public static class ScreenReader
 {
+    // A black capture (e.g. exclusive fullscreen) is not an OCR mismatch.
+    public static bool IsBlank(SKBitmap frame)
+    {
+        int min=255,max=0;
+        for(int y=0;y<frame.Height;y+=12)
+            for(int x=0;x<frame.Width;x+=12)
+            {
+                var pixel=frame.GetPixel(x,y);
+                int v = Math.Max(pixel.Red,Math.Max(pixel.Green,pixel.Blue));
+                min=Math.Min(min,v);
+                max=Math.Max(max,v);
+                if(max-min>25) return false;
+            }
+        return max-min<=25;
+    }
+
     // Match the horizontal frame, not the names of other items or chat on the monitor.
     // A pointer on a different display must never select that display for capture.
     public static Crop[] Primary(SKBitmap frame, int x, int y, CancellationToken token) =>
@@ -90,12 +106,71 @@ public static class ScreenReader
         }
         if (pointed && bands.Count==0)
         {
+            // In a compressed stream a gold header can be too faint to detect.
+            // Look for a dark tooltip panel abutting the pointer before trying a whole side.
+            foreach (int side in new[]{-1,1})
+            {
+                var panel=DarkPanel(frame,x,y,side,reach);
+                if(panel.Width>=min && panel.Height>=min/2) bands.Add(panel);
+            }
+        }
+        if (pointed && bands.Count==0)
+        {
             // Borderless tooltips and low-contrast streams: try the two sides independently.
             int top=Math.Max(0,y-reach), bottom=Math.Min(frame.Height,y+reach);
             foreach (var b in new[]{new SKRectI(left,top,x-6,bottom),new SKRectI(x+6,top,right,bottom)})
                 if (b.Width>min) bands.Add(b);
         }
         return bands.Select(b=>Prepare(frame,b,token)).ToArray();
+    }
+
+    static SKRectI DarkPanel(SKBitmap frame,int x,int y,int side,int reach)
+    {
+        bool Dark(int px,int py)
+        {
+            var c=frame.GetPixel(px,py);
+            return Math.Max(c.Red,Math.Max(c.Green,c.Blue))<78;
+        }
+        int start=x;
+        int offset=0;
+        for(;offset<Math.Min(120,reach/4);offset+=4)
+        {
+            start=x+side*offset;
+            if(start<0 || start>=frame.Width) return default;
+            int dark=0;
+            for(int n=-32;n<=32;n+=4)
+                if(y+n>=0 && y+n<frame.Height && Dark(start,y+n)) dark++;
+            if(dark>=12) break;
+        }
+        if(offset>=Math.Min(120,reach/4)) return default;
+        int end=start;
+        for(int j=start; j>=0 && j<frame.Width && Math.Abs(j-x)<reach; j+=side*4)
+        {
+            int dark=0;
+            for(int n=-32;n<=32;n+=4)
+                if(y+n>=0 && y+n<frame.Height && Dark(j,y+n)) dark++;
+            if(dark<8) break;
+            end=j;
+        }
+        int left=Math.Min(start,end), right=Math.Max(start,end);
+        if(right-left<120 || right-left>reach-16) return default;
+        bool Row(int py)
+        {
+            int dark=0;
+            for(int j=left;j<right;j+=8) if(Dark(j,py)) dark+=8;
+            return dark>=(right-left)*0.45;
+        }
+        int Limit(int dir)
+        {
+            int edge=y,gap=0;
+            for(int i=y;i>=0 && i<frame.Height && Math.Abs(i-y)<reach;i+=dir)
+            {
+                if(Row(i)) { edge=i; gap=0; }
+                else if(++gap>16) break;
+            }
+            return edge;
+        }
+        return new(left,Math.Max(0,Limit(-1)-4),Math.Min(frame.Width,right+4),Math.Min(frame.Height,Limit(1)+4));
     }
 
     static Crop Prepare(SKBitmap frame, SKRectI region, CancellationToken token)

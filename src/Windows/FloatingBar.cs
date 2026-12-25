@@ -5,6 +5,7 @@ namespace Gfn;
 internal sealed class FloatingBar : Form
 {
     readonly Action open;
+    readonly Action scan;
     readonly Action<BarPosition> moved;
     Rectangle area;
     Point? press;
@@ -13,9 +14,10 @@ internal sealed class FloatingBar : Form
     string league = "", status = "", shortcut = "";
     Color dot;
     string theme = "";
-    internal FloatingBar(Action open, Action<BarPosition> moved)
+    internal FloatingBar(Action open, Action<BarPosition> moved, Action? scan=null)
     {
         this.open = open;
+        this.scan = scan ?? (()=>{});
         this.moved = moved;
         Text = "OrbScope";
         FormBorderStyle = FormBorderStyle.None;
@@ -120,6 +122,11 @@ internal sealed class FloatingBar : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if (e.Button==MouseButtons.Right && ClientRectangle.Contains(e.Location))
+        {
+            scan();
+            return;
+        }
         if (e.Button!=MouseButtons.Left || press==null) return;
         press=null;
         Capture=false;

@@ -7,6 +7,7 @@ public sealed record Preferences
     public const string Keys = "ABDEFGHIJKLMNOPQRSTUVWXYZ"; // C is reserved for the local copy.
     public string Key { get; init; } = "D";
     public bool Shortcut { get; init; } = true;
+    public bool ExtraOcrWindows { get; init; }
     public bool Pin { get; init; }
     public bool FloatingBar { get; init; } = true;
     public BarPosition? BarLocation { get; init; }

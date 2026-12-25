@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.2
+# OrbScope · Prezzi PoE2 — 0.6.3
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -10,7 +10,9 @@
 
 La barra è attiva per impostazione predefinita. Appare in alto sul monitor principale, anche con la finestra principale ridotta a icona o i risultati chiusi. Mostra la lega, lo stato della lettura e la scorciatoia. Durante la cattura si nasconde brevemente per non finire nell’immagine. Dopo la lettura mostra il motore utilizzato o l’esito per la durata delle notifiche. **OCR ready** significa che la lettura è disponibile, non che sia in corso una scansione continua.
 
-Trascina la barra per spostarla: la posizione viene salvata. Un clic riapre OrbScope. Per nasconderla, disattiva **Settings → Show floating status bar** e premi **Save**. **Restore defaults** ripristina la posizione iniziale. La barra usa il tema e l’opacità dell’overlay. Per vederla sopra il gioco, usa la modalità finestra senza bordi.
+Trascina la barra per spostarla: la posizione viene salvata. Un clic sinistro riapre OrbScope. Un clic destro avvia la scansione: hai tre secondi per tornare con il mouse sull’oggetto. Per nasconderla, disattiva **Settings → Show floating status bar** e premi **Save**. **Restore defaults** ripristina la posizione iniziale. La barra usa il tema e l’opacità dell’overlay. Per vederla sopra il gioco, usa la modalità finestra senza bordi.
+
+**GeForce NOW:** se **OCR ready** non cambia con Ctrl+Alt+D, usa il clic destro per provare la cattura senza tastiera. **Blank capture** indica che Windows ha restituito un’immagine vuota; **No OCR match** indica che non è stato riconosciuto un oggetto. Con **Hotkey busy**, cambia lettera in Settings o chiudi l’altro programma che usa la combinazione. Se vedi **Awaiting game** mentre lo stream è in primo piano, puoi attivare **Settings → Allow OCR shortcut in other windows (no clipboard)**. È disattivata per impostazione predefinita: se la attivi, la scorciatoia può avviare l’OCR anche in altri programmi. Non usare la scorciatoia su contenuti privati.
 
 ## Settings
 

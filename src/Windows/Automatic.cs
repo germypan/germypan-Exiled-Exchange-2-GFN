@@ -7,16 +7,17 @@ internal sealed partial class BridgeWindow
     readonly CheckBox automatic = new();
     readonly ComboBox marketLeague = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     readonly QuickPrices prices = new();
-    readonly System.Windows.Forms.Timer gameTimer = new() { Interval = 180 };
+    readonly System.Windows.Forms.Timer gameTimer = new() { Interval = 45 };
     readonly Label shortcutStatus = new() {TextAlign=ContentAlignment.MiddleLeft};
     CancellationTokenSource? activeSearch;
     PriceToast? toast;
     IntPtr game;
     GameClient mode;
     uint sequence;
-    bool registered, copying;
+    bool registered, copying, cloudChordDown, scanning;
+    long lastCloudTrigger;
     long copyTime;
-    long lastAttempt;
+    long lastAttempt, lastDetection;
     bool loadingLeagues;
 
     void InitAutomatic()
@@ -87,6 +88,7 @@ internal sealed partial class BridgeWindow
     {
         if (registered && IsHandleCreated) GameInput.Release(Handle);
         registered = false;
+        cloudChordDown = false;
     }
 
     void MonitorGame()
@@ -94,23 +96,42 @@ internal sealed partial class BridgeWindow
         if (closing || !automatic.Checked) return;
         var active = GameInput.Active;
         var latest = copying ? GameInput.GetClipboardSequenceNumber() : 0;
-        if (active != game)
+        if (active != game || (mode == GameClient.None && Environment.TickCount64-lastDetection >= 1500))
         {
+            lastDetection = Environment.TickCount64;
             if (results is {Visible:true} && active != results.Handle && active != Handle)
                 results.Hide();
             UnregisterShortcut();
             game = active;
             mode = GameInput.Identify(active);
+            if (mode == GameClient.None && preferences.ExtraOcrWindows && active!=IntPtr.Zero &&
+                GameInput.Owner(active)!=(uint)Environment.ProcessId)
+                mode = GameClient.Cloud;
             lastAttempt = 0;
+            gameTimer.Interval = mode == GameClient.Cloud && !preferences.ExtraOcrWindows ? 45 : 180;
+            UpdateBar();
         }
-        if (mode == GameClient.None) return;
+        if (mode == GameClient.None)
+        {
+            if (active!=Handle && !loadingLeagues && !scanning)
+                shortcutStatus.Text = "No game detected. Use OCR · 3 s or enable OCR in other windows in Settings.";
+            return;
+        }
         if (!registered && Environment.TickCount64 - lastAttempt >= 1500)
         {
             lastAttempt = Environment.TickCount64;
             registered = GameInput.Register(Handle,preferences.Key[0]);
+            UpdateBar();
             shortcutStatus.Text = registered
                 ? (mode == GameClient.Local ? $"PoE2: hover over an item and press {preferences.Hotkey}." : $"GeForce NOW: hover over an item and press {preferences.Hotkey}.")
                 : $"{preferences.Hotkey} is in use. Close the other price checker or change its shortcut.";
+        }
+        if (mode==GameClient.Cloud && registered && !preferences.ExtraOcrWindows && active==GameInput.Active)
+        {
+            // Some stream windows accept RegisterHotKey but do not deliver WM_HOTKEY.
+            bool pressed = GameInput.CloudChord(preferences.Key[0]);
+            if (pressed && !cloudChordDown) Shortcut();
+            cloudChordDown = pressed;
         }
         if (!copying || !AutoLookup.IsFresh(sequence, latest)) return;
         if (mode == GameClient.Local && GameInput.Active == active &&
@@ -143,11 +164,15 @@ internal sealed partial class BridgeWindow
 
     async void Shortcut()
     {
-        if (!ocrButton.Enabled || copying || game != GameInput.Active || mode == GameClient.None) return;
+        if (!ocrButton.Enabled || copying || scanning) return;
+        if (game != GameInput.Active) MonitorGame();
+        if (!registered || game != GameInput.Active || mode == GameClient.None) return;
         var window = game;
         var cursor = Cursor.Position;
         if (mode == GameClient.Cloud)
         {
+            if (lastCloudTrigger != 0 && Environment.TickCount64-lastCloudTrigger < 350) return;
+            lastCloudTrigger=Environment.TickCount64;
             await ScanTooltip(window);
             return;
         }
@@ -172,9 +197,10 @@ internal sealed partial class BridgeWindow
         finally { if (stamp == copyTime) copying = false; }
     }
 
-    async Task ScanTooltip(IntPtr? gameWindow)
+    async Task ScanTooltip(IntPtr? gameWindow, bool fromBar = false)
     {
-        if (closing || copying || !ocrButton.Enabled) return;
+        if (closing || copying || !ocrButton.Enabled || scanning) return;
+        scanning=true;
         bool manualScan = gameWindow == null;
         var cursor = Cursor.Position;
         Current.Clear(); RefreshItem();
@@ -184,9 +210,9 @@ internal sealed partial class BridgeWindow
             (manualScan || GameInput.Active == gameWindow);
         bool read = false;
         bool onPrimary = true;
-        if (manualScan)
+        ocrButton.Enabled = false;
+        if (manualScan && WindowState != FormWindowState.Minimized)
         {
-            ocrButton.Enabled = false;
             WindowState = FormWindowState.Minimized;
         }
         notice.Text = "Reading tooltip on the primary monitor…";
@@ -200,6 +226,14 @@ internal sealed partial class BridgeWindow
             onPrimary = bounds.Contains(cursor);
             SetOcrState("Reading OCR",Skin.Accent,true);
             using var frame = await CaptureScreen(bounds,token);
+            if (!Active()) return;
+            if (await Task.Run(()=>Icons.ScreenReader.IsBlank(frame),token))
+            {
+                if (!Active()) return;
+                SetOcrState("Blank capture",Color.OrangeRed);
+                Present("Blank screen capture. Use borderless mode on the primary monitor.",bounds.Location);
+                return;
+            }
             var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token);
             if (!Active()) return;
             if (query.ScreenText != null && Item.Parse(query.ScreenText) is { } item)
@@ -210,8 +244,16 @@ internal sealed partial class BridgeWindow
                 RefreshItem(query);
                 return;
             }
-            var fallback = preferences.IconFallback && onPrimary && league.Length>0
-                ? await prices.IconPrice(frame,bounds,cursor,league,token) : null;
+            SetOcrState("No OCR match",Skin.Accent);
+            string? fallback=null;
+            if (preferences.IconFallback && onPrimary && league.Length>0)
+            {
+                try { fallback=await prices.IconPrice(frame,bounds,cursor,league,token); }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    if (Active()) notice.Text = "No text match. Icon prices unavailable.";
+                }
+            }
             if (!Active()) return;
             read = fallback != null;
             SetOcrState(read ? "Icon only" : "No OCR match", Skin.Accent);
@@ -229,10 +271,12 @@ internal sealed partial class BridgeWindow
         }
         finally
         {
-            if (!closing && !token.IsCancellationRequested && stateUntil==long.MaxValue) SetOcrState(null,Color.Empty);
-            if (manualScan && !closing)
+            scanning=false;
+            if (!closing) ocrButton.Enabled = true;
+            if (!closing && !token.IsCancellationRequested && stateUntil==long.MaxValue)
+                SetOcrState("Scan interrupted",Skin.Accent);
+            if (manualScan && !closing && !fromBar)
             {
-                ocrButton.Enabled = true;
                 if (!read || league.Length==0) WindowState = FormWindowState.Normal;
             }
         }

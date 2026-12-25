@@ -39,6 +39,16 @@ public static class ScreenTests
             check(primary.Length==1 && primary[0].Pixels.SequenceEqual(crops[0].Pixels), "tooltip: primary only, pointer outside");
         }
         check(ScreenReader.Primary(bitmap,802,340,default)[0].Pixels.SequenceEqual(crops[0].Pixels), "tooltip: primary pointer");
+        check(!ScreenReader.IsBlank(bitmap), "OCR: visible screen");
+        using var blank = new SKBitmap(1280,720);
+        blank.Erase(SKColors.Black);
+        check(ScreenReader.IsBlank(blank), "OCR: black capture");
+        using var muted = new SKCanvas(bitmap);
+        using var shade = new SKPaint { Color = new SKColor(50,45,38) };
+        muted.DrawRect(190,160,560,5,shade);
+        muted.DrawRect(190,255,560,4,shade);
+        var panel = ScreenReader.Primary(bitmap,802,340,default);
+        check(panel.Length==1 && panel[0].Width is >520 and <590 && panel[0].Height is >300 and <380, "OCR: faint frame");
         if (output != null) File.WriteAllText(output,JsonSerializer.Serialize(crops,new JsonSerializerOptions(JsonSerializerDefaults.Web)));
     }
 }

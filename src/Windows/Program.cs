@@ -381,9 +381,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,FloatingBar=false,BarLocation=new(350,150)},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,FloatingBar=false,BarLocation=new(350,150)})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
             throw new InvalidOperationException("Settings mismatch.");
         using var resultsTest = new TradeWindow(ring.Label,query,_=>{});
         _ = resultsTest.Handle;

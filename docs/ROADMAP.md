@@ -22,5 +22,6 @@
 | 0.6.0 | Intervalli e OCR | Doppio cursore Min e Max, prefissi e suffissi quando identificabili, OCR integrato sul solo monitor principale. |
 | 0.6.1 | OCR posizionale | Metodo di MaxOverlay adattato a Windows OCR e EE2; ripiego su Tesseract, solo monitor principale. |
 | 0.6.2 | Barra flottante | Lega, stato OCR, scorciatoia, posizione salvata e nascondimento durante la cattura. |
+| 0.6.3 | OCR su GFN | Scorciatoia, scansione con clic destro, cattura nera e righe unite. |
 
 Nessun automatismo di chat, acquisto o invito. Ctrl+Alt+D locale richiede una sola copia esplicita. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.

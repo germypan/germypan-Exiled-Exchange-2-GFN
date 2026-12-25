@@ -27,7 +27,7 @@ internal sealed partial class BridgeWindow
             bar?.Hide();
             return;
         }
-        if (bar == null || bar.IsDisposed) bar = new FloatingBar(OpenFromBar, SaveBarPosition);
+        if (bar == null || bar.IsDisposed) bar = new FloatingBar(OpenFromBar, SaveBarPosition, async ()=>{ if (Enabled && !closing) await ScanTooltip(null, fromBar: true); });
         var league = marketLeague.SelectedIndex >= 0 ? marketLeague.Text :
             loadingLeagues ? "Loading league" : "Select league";
         var text = "OCR ready";
@@ -40,6 +40,11 @@ internal sealed partial class BridgeWindow
         else if (!automatic.Checked)
         {
             text = "Manual OCR";
+            color = Skin.Muted;
+        }
+        else if (mode == GameClient.None)
+        {
+            text = "Awaiting game";
             color = Skin.Muted;
         }
         else if (mode == GameClient.Local && registered)

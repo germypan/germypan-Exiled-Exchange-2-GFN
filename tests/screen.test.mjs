@@ -15,6 +15,12 @@ function verify(result) {
 }
 try {
   verify(await from(ring))
+  verify(await from(['Doom Loop Ruby Ring','Item Level: 78','+98 to maximum Life +37% to Cold Resistance']))
+  verify(await from(['Doom Loop','Ruby Rlng','Item Level: 78','+98 to maximum Life','+37% to Cold Resistance']))
+  assert.equal((await from(['Exalted Orb Stack Size: 1/20'])).body.query.type,'Exalted Orb')
+  assert.equal((await from(['THE ETERNAL SPARK CRYSTAL FOCUS','+25% TO LIGHTNING RESISTANCE'])).body.query.name,'The Eternal Spark')
+  assert.ok((await from(['CHAT','RANDOM TEXT','+44% to Lightning Resistance'])).error)
+  assert.ok((await from(['Doom Loop','Ruby RIng','+98 to maximum Life','+37% to Cold Resistance'],['Exalted Orb'])).error)
   const pos=(text,x,y,w=230,h=28)=>({text,x,y,w,h})
   const column=ring.map((text,i)=>pos(text,355,180+i*45))
   const scan=(...positioned)=>globalThis.orbQuery({league,positioned})

@@ -8,6 +8,7 @@ internal static class GameInput
 {
     internal const int Shortcut = 855;
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,System.Text.StringBuilder text,int max);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
     [DllImport("user32.dll")] internal static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] internal static extern IntPtr GetClipboardOwner();
@@ -45,13 +46,19 @@ internal static class GameInput
             var id = Owner(hwnd);
             if (id == 0) return GameClient.None;
             using var proc = Process.GetProcessById((int)id);
-            return proc.ProcessName.ToLowerInvariant() switch
+            var client = proc.ProcessName.ToLowerInvariant() switch
             {
                 "pathofexile" or "pathofexile_x64" or "pathofexilesteam" or "pathofexile_x64steam"
                 or "pathofexile2" or "pathofexile2steam" or "pathofexile2_x64" or "pathofexile2_x64steam" => GameClient.Local,
-                "geforcenow" or "geforcenowstreamer" or "nvstreamingclient" => GameClient.Cloud,
+                "geforcenow" or "geforcenowstreamer" or "nvstreamingclient" or "geforcenowclient" => GameClient.Cloud,
                 _ => GameClient.None
             };
+            if (client!=GameClient.None) return client;
+            // A stream may be hosted by a different executable or a browser.
+            // A window title can only enable OCR, never the clipboard route.
+            var title = new System.Text.StringBuilder(512);
+            GetWindowText(hwnd,title,title.Capacity);
+            return title.ToString().Contains("GeForce NOW",StringComparison.OrdinalIgnoreCase) ? GameClient.Cloud : GameClient.None;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         { return GameClient.None; }
@@ -62,6 +69,9 @@ internal static class GameInput
         RegisterHotKey(hwnd, Shortcut, ModControl | ModAlt | ModNoRepeat, (uint)key);
     internal static void Release(IntPtr hwnd) => UnregisterHotKey(hwnd, Shortcut);
     static bool Down(Keys key) => GetAsyncKeyState((int)key) < 0;
+    // Check only the configured chord while the recognised cloud client is active.
+    internal static bool CloudChord(char key) => Down(Keys.ControlKey) && Down(Keys.Menu) &&
+        Down((Keys)key) && !Down(Keys.ShiftKey) && !Down(Keys.LWin) && !Down(Keys.RWin);
     internal static bool Ready(char key) => !Down((Keys)key) && !Down(Keys.ControlKey) && !Down(Keys.ShiftKey) && !Down(Keys.Menu)
         && !Down(Keys.LWin) && !Down(Keys.RWin) && !Down(Keys.C);
     static Input Key(Keys key, bool up) => new() { Type = 1, Key = new Keyboard { Vk = (ushort)key, Flags = up ? 2u : 0u } };

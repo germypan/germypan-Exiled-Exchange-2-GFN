@@ -9,9 +9,9 @@ static class PreferencesTests
         try
         {
             var defaults = Preferences.Load(path);
-            check(defaults.Hotkey == "Ctrl+Alt+D" && defaults.Shortcut && defaults.FullResults && defaults.FloatingBar, "settings: defaults");
+            check(defaults.Hotkey == "Ctrl+Alt+D" && defaults.Shortcut && !defaults.ExtraOcrWindows && defaults.FullResults && defaults.FloatingBar, "settings: defaults");
             var value = new Preferences { Theme = "Ember", League = "Standard", Opacity = 76, Key = "K",
-                Pin = true, FloatingBar = false, BarLocation = new(450,90), IconFallback = false, FullResults = false, Shortcut = false, Seconds = 10, Unit = 2 };
+                Pin = true, ExtraOcrWindows = true, FloatingBar = false, BarLocation = new(450,90), IconFallback = false, FullResults = false, Shortcut = false, Seconds = 10, Unit = 2 };
             value.Save(path);
             check(Preferences.Load(path) == value, "settings: round trip");
             defaults.Save(path);

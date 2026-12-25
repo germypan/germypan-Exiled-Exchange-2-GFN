@@ -30,11 +30,11 @@ cat > notes.md <<END
 
 In **Results** trascina le maniglie di **Range** o modifica **Min** e **Max** dei filtri numerici e premi **Apply filters**. Un campo vuoto rimuove il limite, **Reset** ripristina i valori iniziali. Le etichette Prefix e Suffix compaiono quando il tipo è noto.
 
-La barra flottante mostra lega, stato OCR e scorciatoia sul monitor principale, anche a risultati chiusi. Trascinala per spostarla o cliccala per riaprire l’app. Per disattivarla, togli la spunta a **Settings → Show floating status bar** e salva.
+La barra flottante mostra lega, stato OCR e scorciatoia sul monitor principale, anche a risultati chiusi. Trascinala per spostarla. Clic sinistro per riaprire l’app, clic destro per avviare l’OCR: punta l’oggetto entro tre secondi. Per disattivarla, togli la spunta a **Settings → Show floating status bar** e salva.
 
 Apri **Settings** per scegliere tema, scorciatoia, valuta delle stime e modalità dell’overlay. Le preferenze sono locali. In Previews trovi le schermate con dati dimostrativi.
 
-Punta un oggetto in PoE2 in inglese e premi Ctrl+Alt+D (predefinito). La ricerca locale usa gli appunti automaticamente. Su GFN OrbScope legge il tooltip con il metodo di MaxOverlay (Windows OCR in inglese) e riprova con Tesseract se necessario. Il motore utilizzato è indicato accanto al nome dell’oggetto. Non serve installare MaxOverlay, Steam o cloudflared. Se la scorciatoia non parte, premi **OCR · 3 s** e torna al gioco. L’OCR legge solo il monitor principale di Windows, anche se il mouse è altrove. Controlla la lega e i filtri: il riconoscimento su GFN può essere parziale. Non occorre installare EE2, Node.js o un modulo OCR.
+Punta un oggetto in PoE2 in inglese e premi Ctrl+Alt+D (predefinito). La ricerca locale usa gli appunti automaticamente. Su GFN OrbScope legge il tooltip con il metodo di MaxOverlay (Windows OCR in inglese) e riprova con Tesseract se necessario. Il motore utilizzato è indicato accanto al nome dell’oggetto. Non serve installare MaxOverlay, Steam o cloudflared. Se la scorciatoia non parte, usa il clic destro sulla barra oppure **OCR · 3 s**. Se lo stream mostra **Awaiting game**, puoi abilitare l’OCR in altre finestre nelle impostazioni (disattivato di default). **Hotkey busy** indica che la scorciatoia non è disponibile. L’OCR legge solo il monitor principale di Windows, anche se il mouse è altrove. Controlla la lega e i filtri: il riconoscimento su GFN può essere parziale. Non occorre installare EE2, Node.js o un modulo OCR.
 
 Build e test automatici superati. Il pacchetto non è firmato; questi test non certificano la compatibilità con una partita reale su GFN o Steam.
 

@@ -49,6 +49,44 @@ function names(line:string) {
   }
   return found.length===1 ? found : []
 }
+// Streams can join lines or render an uppercase I as a lowercase l. Only
+// use the corrected spelling if it resolves to one unambiguous dictionary key.
+const normalizedName=(s:string)=>key(s).replace(/[1l]/g,'i').replace(/0/g,'o')
+let alternate:Map<string,Set<string>>
+function dictionary(line:string) {
+  const match=names(line)
+  if(match.length || key(line).length<7 || /\d/.test(line)) return match
+  if(!alternate) {
+    alternate=new Map()
+    for(const id of items.keys()) {
+      if(/[0-9]/.test(id)) continue
+      const spelling=normalizedName(id)
+      if(!alternate.has(spelling)) alternate.set(spelling,new Set())
+      alternate.get(spelling)!.add(id)
+    }
+  }
+  const ids=alternate.get(normalizedName(line))
+  return ids?.size===1 ? items.get([...ids][0])! : []
+}
+function splitTitle(line:string) {
+  const s=clean(line)
+  if(dictionary(s).length || s.length>110) return [s]
+  const currency=s.match(/^(.+?)\s+(Stack Size\s*:\s*\d+\s*\/\s*\d+)$/i)
+  if(currency && dictionary(currency[1]).some(x=>x.craftable?.category==='Currency'||x.tradeTag))
+    return [currency[1],currency[2]]
+  if(!/^[a-z '’-]+$/i.test(s)) return [s]
+  const parts=s.split(' ')
+  for(let n=1;n<parts.length;n++) {
+    const title=parts.slice(0,n).join(' '), base=parts.slice(n).join(' ')
+    const entry=items.get(key(base))
+    if(entry?.length!==1 || entry[0].namespace!=='ITEM' || entry[0].tradeTag || !entry[0].craftable) continue
+    const unique=items.get(key(title))?.find(x=>x.namespace==='UNIQUE')
+    if(unique && key(unique.unique?.base||'')===key(base)) return [title,base]
+    if(n>=2 && n<=4 && !dictionary(title).length && !/^(?:the|buy|sell|price|trade|chat|looking|for|to|you|your)\b/i.test(title))
+      return [title,base]
+  }
+  return [s]
+}
 function mod(line:string) {
   const candidates=modifiers.get(norm(line))
   if(!candidates || candidates.size!==1) return
@@ -62,12 +100,13 @@ function mod(line:string) {
 export function fromScreen(input:string[]) {
   index()
   const lines=input.slice(0,100).map(clean).filter(x=>x.length>0&&x.length<180)
-  const candidates=lines.slice(0,6).map((line,i)=>({i,entries:names(line)})).filter(x=>x.entries.length)
+    .flatMap((line,i)=>i<6 ? splitTitle(line) : [line])
+  const candidates=lines.slice(0,6).map((line,i)=>({i,entries:dictionary(line)})).filter(x=>x.entries.length)
   if(!candidates.length) return
   let {i,entries}=candidates[0]
   const unique=entries.find(x=>x.namespace==='UNIQUE')
   if(unique) {
-    const next=lines[i+1] && names(lines[i+1]).find(x=>x.namespace==='ITEM')
+    const next=lines[i+1] && dictionary(lines[i+1]).find(x=>x.namespace==='ITEM')
     if(!next||key(next.name)!==key(unique.unique?.base||'')) return
     i++
     entries=[next]
@@ -96,7 +135,16 @@ export function fromScreen(input:string[]) {
       raw.push(field+': '+value)
       continue
     }
-    const stat=mod(line.replace(/^ADOS (\d+) TO /i,'Adds $1 to '))
+    const text=line.replace(/^ADOS (\d+) TO /i,'Adds $1 to ')
+    const stat=mod(text)
+    if(!stat) {
+      // Split a pair of joined modifiers only when both full translations match.
+      const pieces=text.split(/\s+(?=[+-]?\d+(?:\.\d+)?%?\s+)/)
+      if(pieces.length===2) {
+        const first=mod(pieces[0]), second=mod(pieces[1])
+        if(first && second) { affixes.push(first,second); continue }
+      }
+    }
     if(stat) affixes.push(stat)
     else if (!currency&&!gem && /\d/.test(line) && /[a-z]{3}/i.test(line) && !/^requires|^level|^quality/i.test(line)) missed++
   }
@@ -125,7 +173,7 @@ export function tooltipColumns(input:PositionedLine[]):string[][] {
   index()
   const rows=input.slice(0,2000).filter(l=>l.h>0 && l.w>0 && l.text.length<180)
     .map(l=>({...l,cx:l.x+l.w/2,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
-  const anchors=rows.filter(l=>names(l.text).length)
+  const anchors=rows.filter(l=>splitTitle(l.text).some(s=>dictionary(s).length))
   if(anchors.length>32) return []
   const result:string[][]=[]
   const visited = new Set<typeof rows[number]>()
@@ -140,7 +188,7 @@ export function tooltipColumns(input:PositionedLine[]):string[][] {
     for(const l of near) {
       if (bottom!=null && l.y-bottom>Math.max(130,name.h*6)) break
       if (l!==name && l!==previous && Math.abs(l.cx-name.cx)>Math.max(74,l.w/2+24,name.w/2)) continue
-      if (l!==name && l!==previous && names(l.text).length && l.y>name.y+name.h*2.8) break
+      if (l!==name && l!==previous && dictionary(l.text).length && l.y>name.y+name.h*2.8) break
       tip.push(l.text)
       visited.add(l)
       bottom=Math.max(l.y+l.h,bottom??0)

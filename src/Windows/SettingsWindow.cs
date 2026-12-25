@@ -6,6 +6,7 @@ sealed class SettingsWindow : Form
     readonly ComboBox palette = Choose(["Obsidian · Gold", "Ember · Copper", "Slate · Silver"]);
     readonly ComboBox unit = Choose(["Divine Orb","Exalted Orb","Chaos Orb"]);
     readonly ComboBox results = Choose(["Filters and listings","Price notification only"]);
+    readonly CheckBox extra = new() { Text = "Allow OCR shortcut in other windows (no clipboard)" };
     readonly CheckBox hot = new() { Text = "Enable in-game shortcut" };
     readonly CheckBox bar = new() { Text = "Show floating status bar" };
     readonly CheckBox top = new() { Text = "Keep main window on top" };
@@ -18,7 +19,7 @@ sealed class SettingsWindow : Form
     internal Preferences Value => new()
     {
         Key = Preferences.Keys[key.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked,
-        FloatingBar = bar.Checked, BarLocation = barLocation,
+        ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation,
         Theme = palette.SelectedIndex switch { 1 => "Ember", 2 => "Slate", _ => "Obsidian" },
         FullResults = results.SelectedIndex == 0, IconFallback = icons.Checked,
         Opacity = (int)opacity.Value, Seconds = (int)seconds.Value, Unit = unit.SelectedIndex, League = league
@@ -37,6 +38,7 @@ sealed class SettingsWindow : Form
         palette.SelectedIndex = p.Theme switch { "Ember"=>1, "Slate"=>2, _=>0 };
         unit.SelectedIndex = p.Unit;
         results.SelectedIndex = p.FullResults ? 0 : 1;
+        extra.Checked = p.ExtraOcrWindows;
         bar.Checked = p.FloatingBar; barLocation = p.BarLocation;
         top.Checked = p.Pin; hot.Checked = p.Shortcut; icons.Checked = p.IconFallback;
         opacity.Value = p.Opacity; seconds.Value = p.Seconds;
@@ -48,7 +50,7 @@ sealed class SettingsWindow : Form
         Text = "OrbScope · Settings";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(520,575);
+        ClientSize = new Size(520,611);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = MaximizeBox = ShowInTaskbar = false;
@@ -72,13 +74,14 @@ sealed class SettingsWindow : Form
         Row("Theme",palette,369);
         At(top,22,407,476);
         At(bar,22,440,476);
-        At(error,22,475,476,34);
+        At(extra,22,473,476);
+        At(error,22,510,476,34);
         var reset = new Button {Text="Restore defaults"};
         var cancel = new Button {Text="Cancel", DialogResult=DialogResult.Cancel};
         var apply = new Button {Text="Save", Tag=true};
-        At(reset,22,518,174,38); At(cancel,252,518,112,38); At(apply,376,518,122,38);
+        At(reset,22,554,174,38); At(cancel,252,554,112,38); At(apply,376,554,122,38);
         AcceptButton = apply; CancelButton = cancel;
-        hot.CheckedChanged += (_,_) => key.Enabled = hot.Checked;
+        hot.CheckedChanged += (_,_) => extra.Enabled = key.Enabled = hot.Checked;
         reset.Click += (_,_)=>Fill(new());
         apply.Click += (_,_) =>
         {
