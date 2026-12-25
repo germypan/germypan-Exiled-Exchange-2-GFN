@@ -22,6 +22,13 @@ internal sealed partial class BridgeWindow
     long lastAttempt, lastDetection;
     bool loadingLeagues;
 
+    async void RefreshCurrencyArt()
+    {
+        if (closing || selfTest || !IsHandleCreated) return;
+        await CurrencyArt.Configure(preferences.CurrencyIcons,marketLeague.Text,cancel.Token);
+        if (!closing) foreach(Form f in Application.OpenForms) f.Invalidate(true);
+    }
+
     void InitAutomatic()
     {
         automatic.CheckedChanged += (_, _) =>
@@ -58,6 +65,7 @@ internal sealed partial class BridgeWindow
             if (marketLeague.SelectedIndex >= 0 && marketLeague.Text != preferences.League &&
                 !SavePreferences(preferences with {League=marketLeague.Text}))
                 notice.Text = "Could not save the selected league.";
+            RefreshCurrencyArt();
             if (displayed is { } receipt)
                 Search(receipt);
             else if (displayed == null) CancelSearch();

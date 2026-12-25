@@ -90,7 +90,7 @@ internal sealed class FloatingBar : Form
             TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
         void Write(string text, Font font, Color color, int left, int right)
         {
-            if (right>left) TextRenderer.DrawText(g,text,font,new Rectangle(left,0,right-left,h),color,flags);
+            if (right>left && !(text.StartsWith("F6 · ") && CurrencyArt.Draw(g,text,font,color,new Rectangle(left,0,right-left,h),true))) TextRenderer.DrawText(g,text,font,new Rectangle(left,0,right-left,h),color,flags);
         }
         int a=S(115), b=w-S(270), c=w-S(116);
         Write("OrbScope",brand,Skin.Gold,h,a-S(5));

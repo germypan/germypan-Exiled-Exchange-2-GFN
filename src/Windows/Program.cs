@@ -463,9 +463,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default,new SearchOptions(All:true)).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812)},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812)})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true})
             throw new InvalidOperationException("Settings mismatch.");
         using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
         estimateTest.UpdateEstimate("Looking up Standard…");

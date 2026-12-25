@@ -5,6 +5,7 @@ import '../src/Windows/Generated/engine.js'
 
 const league='Standard'
 const ring=['DOOM LOOP','RUBY RING','RING','ITEM LEVEL: 78','+98 TO MAXIMUM LIFE','+37% TO COLD RESISTANCE']
+const raiment=['INCANDESCENT FLOWING RAIMENT','BODY ARMOUR','ENERGY SHIELD: 239','REQUIRES: LEVEL 70, 121 INT','43% INCREASED MANA REGENERATION RATE','+86 TO MAXIMUM ENERGY SHIELD']
 const from=(...lines)=>globalThis.orbQuery({league,lines})
 function verify(result) {
   assert.ok(result.screenText?.includes('Ruby Ring'),result.error)
@@ -14,6 +15,11 @@ function verify(result) {
   assert.ok(filters.some(f=>f.id.endsWith('total_elemental_resistance')&&f.value.min===37))
 }
 try {
+  const magic=await globalThis.orbQuery({league,target:'Items',pointer:{x:1410,y:627},positioned:raiment.map((text,i)=>({text,x:1418-text.length*5,y:[408,446,468,499,531,562][i],w:text.length*10,h:16}))})
+  assert.ok(magic.screenText.includes('Rarity: Magic\nIncandescent Flowing Raiment'))
+  assert.ok(magic.screenText.includes('Energy Shield: 239') && magic.screenText.includes('+86 to maximum Energy Shield'))
+  assert.ok(magic.mods.some(m=>m.name.includes('Mana Regeneration') && m.min==='43'))
+  assert.equal(magic.body.query.filters.type_filters.filters.category.option,'armour.chest')
   verify(await from(ring))
   verify(await from(['Doom Loop Ruby Ring','Item Level: 78','+98 to maximum Life +37% to Cold Resistance']))
   verify(await from(['Doom Loop','Ruby Rlng','Item Level: 78','+98 to maximum Life','+37% to Cold Resistance']))

@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.26
+# OrbScope · Prezzi PoE2 — 0.6.27
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -33,6 +33,8 @@ Nel browser, **Ctrl+Alt+S** converte anche i prezzi degli annunci in inglese (As
 Apri una griglia di inventario sul monitor principale e premi **Ctrl+Alt+S** (o il tasto Currency configurato). Lascia ferma la griglia durante il primo caricamento. Il riconoscimento delle icone e la lettura OCR delle quantità sono attivi anche sul client nativo. Il subtotale include solo gli stack con quantità e prezzo riconosciuti. /u indica il prezzo unitario. Il simbolo ? indica candidati multipli, — un prezzo assente. **F6** cambia e salva la valuta di riferimento (Exalted → Chaos → Divine → Exalted) senza una nuova scansione. Ripeti la scorciatoia Currency per chiudere. Le etichette scadono dopo 30 secondi e non seguono gli spostamenti delle icone. Senza icone riconosciute resta disponibile la lettura del tooltip.
 
 La finestra degli oggetti adatta lo spazio ai modificatori e salva le dimensioni manuali. La colonna **Source** distingue le rune (Augment), le varianti (Variant) e la corruzione (Corrupted).
+
+In **Settings → Prices · F6** scegli **Currency icons** per visualizzare le icone di Divine, Exalted e Chaos oppure **Abbreviations** per le sigle. Premi **Save**. Le sigle restano visibili finché le icone di poe.ninja non sono disponibili.
 
 ## Barra flottante
 

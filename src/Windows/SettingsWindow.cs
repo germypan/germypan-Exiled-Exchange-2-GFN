@@ -7,6 +7,7 @@ sealed class SettingsWindow : Form
     readonly ComboBox key = Choose(Preferences.Keys.Select(c=>"Ctrl+Alt+"+c).ToArray());
     readonly ComboBox currencyKey = Choose(Preferences.Keys.Select(c=>"Ctrl+Alt+"+c).ToArray());
     readonly ComboBox palette = Choose(["Obsidian · Gold", "Ember · Copper", "Slate · Silver"]);
+    readonly ComboBox pricesAs = Choose(["Abbreviations","Currency icons"]);
     readonly ComboBox unit = Choose(["Divine Orb","Exalted Orb","Chaos Orb"]);
     readonly ComboBox results = Choose(["Filters and listings","Price notification only"]);
     readonly ComboBox local = Choose(["Native · Ctrl+C", "Screen OCR"]);
@@ -33,7 +34,7 @@ sealed class SettingsWindow : Form
         BrowserOcr = browser.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation, ItemPanel = itemPanel,
         Theme = palette.SelectedIndex switch { 1 => "Ember", 2 => "Slate", _ => "Obsidian" },
         FullResults = results.SelectedIndex == 0, IconFallback = icons.Checked,
-        ItemOpacity = (int)itemOpacity.Value, Opacity = (int)opacity.Value, Seconds = (int)seconds.Value, Unit = unit.SelectedIndex, League = league
+        ItemOpacity = (int)itemOpacity.Value, Opacity = (int)opacity.Value, Seconds = (int)seconds.Value, Unit = unit.SelectedIndex, CurrencyIcons = pricesAs.SelectedIndex==1, League = league
     };
 
     static ComboBox Choose(string[] options)
@@ -49,6 +50,7 @@ sealed class SettingsWindow : Form
         currencyKey.SelectedIndex = Preferences.Keys.IndexOf(p.CurrencyKey, StringComparison.Ordinal);
         palette.SelectedIndex = p.Theme switch { "Ember"=>1, "Slate"=>2, _=>0 };
         unit.SelectedIndex = p.Unit;
+        pricesAs.SelectedIndex=p.CurrencyIcons?1:0;
         results.SelectedIndex = p.FullResults ? 0 : 1;
         localItems.SelectedIndex = Array.IndexOf(Preferences.LocalKeys,p.LocalItemKey);
         localCurrency.SelectedIndex = Array.IndexOf(Preferences.LocalKeys,p.LocalCurrencyKey);
@@ -112,7 +114,9 @@ sealed class SettingsWindow : Form
         At(new Label { Text="Other opacity (%)", TextAlign=ContentAlignment.MiddleLeft, Tag="muted" },258,280,155);
         At(opacity,423,280,75);
         Row("Notification duration (s)",seconds,319);
-        Row("Prices · F6",unit,358);
+        At(new Label {Text="Prices · F6",TextAlign=ContentAlignment.MiddleLeft,Tag="muted"},22,358,112);
+        At(unit,139,358,148);
+        At(pricesAs,297,358,201);
         Row("Theme",palette,407);
         At(top,22,445,239);
         At(bar,266,445,232);

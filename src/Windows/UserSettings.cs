@@ -50,6 +50,7 @@ internal sealed partial class BridgeWindow
                 ? ShortcutHint()
                 : "In-game shortcut disabled.";
             UpdateBar();
+            RefreshCurrencyArt();
             prices.Unit = Icons.Market.Units[preferences.Unit];
             if (results is { IsDisposed:false }) results.Restyle(preferences);
             if (iconWindow is { IsDisposed:false })

@@ -355,7 +355,7 @@ sealed class PriceLayer : Form
             if (hits.Any(h=>panel.IntersectsWith(new Rectangle(h.X,h.Y,h.Size,h.Size)))) panel.Y=48;
             e.Graphics.FillRectangle(bg,panel);
             e.Graphics.DrawRectangle(Pens.DarkGoldenrod,panel);
-            e.Graphics.DrawString(title,heading,text,panel,align);
+            if (!CurrencyArt.Draw(e.Graphics,title,heading,text.Color,panel,true)) e.Graphics.DrawString(title,heading,text,panel,align);
         }
         foreach (var hit in hits)
         {
@@ -365,6 +365,7 @@ sealed class PriceLayer : Form
                 : new Rectangle(hit.X, hit.Y + hit.Size - h, hit.Size, h);
             if (listings) price = price == "—" ? "No rate" : "≈ " + price;
             e.Graphics.FillRectangle(bg, r);
+            if (CurrencyArt.Draw(e.Graphics,price,font,text.Color,r,true,true)) continue;
             var width = e.Graphics.MeasureString(price, font).Width;
             float available=Math.Max(1,r.Width-4);
             if (width > available)

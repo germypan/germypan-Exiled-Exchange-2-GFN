@@ -11,7 +11,7 @@ static class PreferencesTests
             var defaults = Preferences.Load(path);
             check(defaults.Hotkey == "Ctrl+Alt+D" && defaults.CurrencyHotkey == "Ctrl+Alt+S" && defaults.Shortcut && defaults.BrowserOcr && !defaults.ExtraOcrWindows && defaults.FullResults && defaults.FloatingBar, "settings: defaults");
             var value = new Preferences { Theme = "Ember", League = "Standard", Opacity = 76, Key = "K", CurrencyKey = "L",
-                Pin = true, BrowserOcr = false, ExtraOcrWindows = true, FloatingBar = false, BarLocation = new(450,90), ItemPanel = new(931,812), IconFallback = false, FullResults = false, Shortcut = false, Seconds = 10, Unit = 2 };
+                Pin = true, BrowserOcr = false, ExtraOcrWindows = true, FloatingBar = false, BarLocation = new(450,90), ItemPanel = new(931,812), CurrencyIcons=true, IconFallback = false, FullResults = false, Shortcut = false, Seconds = 10, Unit = 2 };
             value.Save(path);
             check(Preferences.Load(path) == value, "settings: round trip");
             defaults.Save(path);

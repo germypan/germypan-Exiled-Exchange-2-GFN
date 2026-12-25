@@ -62,13 +62,13 @@ sealed class TradeWindow : Form
     }
     readonly FilterGrid filters;
     readonly TableLayoutPanel layout;
-    readonly Label estimate = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+    readonly PriceLabel estimate = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
         AutoEllipsis = true, Tag = "gold", Visible = false };
     readonly FlowLayoutPanel buttons;
     readonly Button dismiss = new() { Text="Hide", AutoSize=true };
     internal string EstimateText => estimate.Text;
     readonly ListView offers = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
-    readonly Label summary = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+    readonly PriceLabel summary = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
     readonly Button apply = new() { Text = "Apply filters", AutoSize = true };
     readonly Button site = new() { Text = "Open trade", AutoSize = true };
     readonly Button reset = new() { Text = "Reset", AutoSize = true };
@@ -159,6 +159,8 @@ sealed class TradeWindow : Form
         {
             using var brush = new SolidBrush(e.Item!.Selected ? Skin.Highlight : e.ItemIndex%2==0 ? Skin.Panel : Skin.Ink);
             e.Graphics.FillRectangle(brush,e.Bounds);
+            if ((e.ColumnIndex==1 && offers.Columns[1].Text=="Currency" || e.ColumnIndex==2 && offers.Columns[2].Text=="Per unit") &&
+                CurrencyArt.Draw(e.Graphics,e.SubItem!.Text ?? "",Font,Skin.Gold,e.Bounds,false,true)) return;
             TextRenderer.DrawText(e.Graphics,e.SubItem!.Text,Font,e.Bounds,e.ColumnIndex<2 ? Skin.Gold : Skin.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         };

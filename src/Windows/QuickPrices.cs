@@ -152,6 +152,7 @@ sealed class PriceToast : Form
             using var bar = new SolidBrush(Skin.Accent);
             e.Graphics.DrawRectangle(outline,0,0,Width-1,Height-1);
             e.Graphics.FillRectangle(bar,0,0,4,Height);
+            if (CurrencyArt.Draw(e.Graphics,text,Font,Skin.Gold,new Rectangle(16,6,Width-28,Height-12))) return;
             TextRenderer.DrawText(e.Graphics,text,Font,new Rectangle(16,6,Width-28,Height-12),Skin.Gold,
                 TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         };

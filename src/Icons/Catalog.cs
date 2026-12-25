@@ -19,7 +19,7 @@ public sealed class Source : IDisposable
     })
     { Timeout = TimeSpan.FromSeconds(18) };
     readonly ConcurrentDictionary<Uri, SKColor[]> cached = new();
-    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.26 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.27 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
 
     async Task<byte[]> Get(Uri uri, int limit, CancellationToken cancel)
     {
@@ -40,6 +40,9 @@ public sealed class Source : IDisposable
     Task<byte[]> Json(string path, CancellationToken cancel) => Get(new Uri(Market.Root + path), 2_000_000, cancel);
     public async Task<string[]> GetLeagues(CancellationToken cancel) =>
         Market.Leagues(Encoding.UTF8.GetString(await Json("data/index-state", cancel)));
+
+    public Task<byte[]> IconBytes(Uri uri,CancellationToken token) =>
+        Market.Allowed(uri) ? Get(uri,512_000,token) : throw new InvalidDataException("Invalid icon URL");
 
     public async Task<Catalog> CurrencyOnly(string league,CancellationToken token)
     {

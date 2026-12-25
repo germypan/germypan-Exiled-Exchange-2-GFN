@@ -1,3 +1,4 @@
+import { magicBasetype } from '@/parser/magic-name'
 import { nameMatcher } from './name-match'
 import { ITEMS_ITERATOR, STATS_ITERATOR } from '@/assets/data'
 import { tryParseTranslation } from '@/parser/stat-translations'
@@ -86,6 +87,19 @@ function canonical(line:string) {
   const match=dictionary(line)
   return match.length===1 ? match[0].name : match.length ? line : closest(line) ?? line
 }
+// A magic item has a single decorated base name, unlike a rare's two-line header.
+function magicTitle(line:string) {
+  const s=clean(line)
+  if(!/^[a-z'’-]+(?: [a-z'’-]+){1,8}$/i.test(s) || dictionary(s).length || listingNote(s)) return
+  const title=s.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/ (Of|The) /g,w=>w.toLowerCase())
+  const base=magicBasetype(title)
+  if(!base || base===title || !items.get(key(base))?.some(e=>e.craftable && !e.tradeTag && !e.map)) return
+  const before=title.slice(0,title.indexOf(base)).trim()
+  const after=title.slice(title.indexOf(base)+base.length).trim()
+  if(before && (!/^[a-z'’-]+$/i.test(before) || /^(buy|sell|price|trade|your|the|to|for|looking|chat|item)$/i.test(before))) return
+  if(after && !/^of /i.test(after)) return
+  return {title,base}
+}
 function splitTitle(line:string) {
   const s=clean(line)
   if(listingNote(s) || pricedAmount(s) || dictionary(s).length || s.length>110) return [s]
@@ -120,6 +134,8 @@ function mod(line:string) {
 }
 export function fromScreen(input:string[]) {
   index()
+  const magic=magicTitle(input[0]??'')
+  if(magic) input=[magic.base,...input.slice(1)]
   const lines=input.slice(0,100).map(clean).filter(x=>x.length>0&&x.length<180)
     .flatMap((line,i)=>i<6 ? splitTitle(line) : [line])
   // Windows OCR may separate the coloured damage ranges into different lines.
@@ -159,7 +175,7 @@ export function fromScreen(input:string[]) {
   const currency=category==='Currency'||!!base.tradeTag&&!base.map&&category!=='UncutSkillGem'
   if(currency && (lines.some(listingUI) || pricedAmount(lines[i]))) return
   const gem=base.namespace==='GEM'||category.startsWith('Uncut')
-  let rarity=unique?'Unique':currency?'Currency':gem?'Gem':i===0?'Normal':'Rare'
+  let rarity=magic?'Magic':unique?'Unique':currency?'Currency':gem?'Gem':i===0?'Normal':'Rare'
   // The trade card's ornament can produce short stray characters after the
   // two uppercase name words. Never trim a normally capitalized name.
   const title=rarity==='Rare' ? lines[i-1].replace(/^([A-Z][A-Z'\-]{2,}(?: [A-Z][A-Z'\-]{2,}){1,3}) [a-z]{1,3}(?: [A-Z]{1,2})?$/,'$1') : ''
@@ -236,7 +252,7 @@ export function fromScreen(input:string[]) {
     return
   if(rarity==='Normal' && affixes.length && !base.map) return
   if(rarity==='Normal' && base.map) rarity='Rare'
-  const name=[label,base.name].filter(Boolean).join('\n')
+  const name=magic?.title ?? [label,base.name].filter(Boolean).join('\n')
   const itemClass=categories.get(category) ?? (gem?'Gems':category+'s')
   // An untrusted or missing rate cannot support a DPS filter. Keep the
   // explicit mods rather than multiplying by zero or a guessed attack speed.
@@ -286,7 +302,7 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[
       break
     }
   }
-  const anchors=rows.filter(l=>!listingNote(l.text) && !pricedAmount(l.text) && splitTitle(l.text).some(s=>dictionary(s).length))
+  const anchors=rows.filter(l=>!listingNote(l.text) && !pricedAmount(l.text) && (splitTitle(l.text).some(s=>dictionary(s).length) || magicTitle(l.text)))
   const priceHints=rows.filter(l=>listingUI(l.text))
   const hasEquipment=anchors.some(l=>splitTitle(l.text).some(s=>dictionary(s).some(e=>
     e.namespace==='UNIQUE' || (e.namespace==='ITEM' && !e.tradeTag && e.craftable?.category!=='Currency'))))

@@ -36,10 +36,10 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.26**
+**Novità della 0.6.27**
 
-- **Sigle delle valute** — Div, Ex e C identificano Divine Orb, Exalted Orb e Chaos Orb sulle icone, nei totali, nella barra F6 e negli annunci.
-- **Prezzi sulle icone** — il testo è più piccolo e si adatta alla larghezza disponibile per mantenere il prezzo su una sola riga.
+- **Prezzi** — In **Settings → Prices · F6** scegli **Currency icons** per visualizzare le icone di Divine, Exalted e Chaos oppure **Abbreviations** per le sigle. Premi **Save**. Le sigle restano visibili finché le icone di poe.ninja non sono disponibili.
+- **GeForce NOW** — il lettore ora riconosce i titoli degli oggetti magici su una riga, come Incandescent Flowing Raiment. La ricerca usa la base individuata da EE2.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 
