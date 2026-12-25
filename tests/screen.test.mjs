@@ -32,6 +32,23 @@ try {
   assert.equal((await scan(pos('THE ETERNAL SPARK',320,160),pos('CRYSTAL FOCUS',360,205,150),
     pos('+25% TO LIGHTNING RESISTANCE',270,250,330))).body.query.name,'The Eternal Spark')
   assert.ok((await scan(pos('CHAT',5,200),pos('RANDOM TEXT',7,225))).error)
+  const noisy=ring.map((s,i)=>pos(s.replace('RUBY RING','RUBY RIMG').replace('LIFE','LFFE').replace('RESISTANCE','RESLSTANCE'),355,180+i*45))
+  verify(await scan(...noisy))
+  const currency=[pos('EXALTED ORH',920,180),pos('STACK SIZE: 1/20',920,225)]
+  assert.equal((await scan(...currency)).body.query.type,'Exalted Orb')
+  assert.ok((await scan(currency[0])).error)
+  assert.ok((await scan(pos('BUY EXALTED ORB',430,210),pos('PRICE: 1',430,260))).error)
+  assert.equal((await scan(pos('EXALTED',920,180),pos('ORB',920,225),pos('STACK SIZE: 1/20',920,270))).body.query.type,'Exalted Orb')
+  assert.equal((await scan(pos('THE ETERNAL SPANK',320,160),pos('CRYSTAL FOCUS',360,205,150),
+    pos('+25% TO LIGHTNING RESISTANCE',270,250,330))).body.query.name,'The Eternal Spark')
+  assert.ok((await scan(pos('THE ETERNAL SPANK',320,160),pos('RUBY RING',360,205,150),
+    pos('+25% TO LIGHTNING RESISTANCE',270,250,330))).error)
+  const positioned=[...noisy,...currency]
+  assert.equal((await scan(...positioned)).ambiguous,true)
+  verify(await globalThis.orbQuery({league,positioned,pointer:{x:432,y:218}}))
+  assert.equal((await globalThis.orbQuery({league,positioned,pointer:{x:973,y:202}})).body.query.type,'Exalted Orb')
+  assert.equal((await globalThis.orbQuery({league,positioned,pointer:{x:50,y:60}})).ambiguous,true)
+  console.log('OCR: fuzzy spelling, adjacent lines, unique base, pointer and ambiguity OK')
   console.log('Positioned OCR: header pairs, column isolation, gap cutoff and ambiguity OK')
   assert.equal((await from([...ring,'+19% UNRECOGNIZED STAT'])).unknown,1)
   assert.ok((await from(ring.slice(0,4))).error)

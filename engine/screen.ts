@@ -1,3 +1,4 @@
+import { nameMatcher } from './name-match'
 import { ITEMS_ITERATOR, STATS_ITERATOR } from '@/assets/data'
 import { tryParseTranslation } from '@/parser/stat-translations'
 import { ModifierType } from '@/parser/modifiers'
@@ -12,6 +13,7 @@ const props=['Item Level','Monster Level','Quality','Armour','Evasion Rating','E
 const properties=new Map(props.map(p=>[key(p),p]))
 const categories=new Map([['Focus','Foci'],['Ring','Rings'],['Amulet','Amulets'],['Body Armour','Body Armours'],['Map','Waystones'],['Waystone','Waystones'],['Boots','Boots'],['Gloves','Gloves'],['Jewel','Jewels'],['Helmet','Helmets'],['Belt','Belts'],['Currency','Currency'],['UncutSkillGem','Uncut Skill Gems']])
 let items: Map<string,any[]>
+let closest:ReturnType<typeof nameMatcher>
 let modifiers: Map<string,Set<string>>
 function index() {
   if(items) return
@@ -22,6 +24,7 @@ function index() {
     if(!items.has(id)) items.set(id,[])
     items.get(id)!.push(i)
   }
+  closest=nameMatcher(items)
   modifiers=new Map()
   for(const entry of STATS_ITERATOR('"matchers":')) {
     for(const stat of ('stats' in entry ? entry.stats : [entry])) {
@@ -68,22 +71,29 @@ function dictionary(line:string) {
   const ids=alternate.get(normalizedName(line))
   return ids?.size===1 ? items.get([...ids][0])! : []
 }
+function canonical(line:string) {
+  const match=dictionary(line)
+  return match.length===1 ? match[0].name : match.length ? line : closest(line) ?? line
+}
 function splitTitle(line:string) {
   const s=clean(line)
   if(dictionary(s).length || s.length>110) return [s]
   const currency=s.match(/^(.+?)\s+(Stack Size\s*:\s*\d+\s*\/\s*\d+)$/i)
   if(currency && dictionary(currency[1]).some(x=>x.craftable?.category==='Currency'||x.tradeTag))
     return [currency[1],currency[2]]
-  if(!/^[a-z '’-]+$/i.test(s)) return [s]
+  if(!/^[a-z0 '’-]+$/i.test(s)) return [s]
+  const full=canonical(s)
+  if(full!==s) return [full]
   const parts=s.split(' ')
   for(let n=1;n<parts.length;n++) {
     const title=parts.slice(0,n).join(' '), base=parts.slice(n).join(' ')
-    const entry=items.get(key(base))
+    const corrected=canonical(base)
+    const entry=items.get(key(corrected))
     if(entry?.length!==1 || entry[0].namespace!=='ITEM' || entry[0].tradeTag || !entry[0].craftable) continue
-    const unique=items.get(key(title))?.find(x=>x.namespace==='UNIQUE')
-    if(unique && key(unique.unique?.base||'')===key(base)) return [title,base]
+    const unique=items.get(key(canonical(title)))?.find(x=>x.namespace==='UNIQUE' && key(x.unique?.base||'')===key(corrected))
+    if(unique) return [unique.name,corrected]
     if(n>=2 && n<=4 && !dictionary(title).length && !/^(?:the|buy|sell|price|trade|chat|looking|for|to|you|your)\b/i.test(title))
-      return [title,base]
+      return [title,corrected]
   }
   return [s]
 }
@@ -101,13 +111,19 @@ export function fromScreen(input:string[]) {
   index()
   const lines=input.slice(0,100).map(clean).filter(x=>x.length>0&&x.length<180)
     .flatMap((line,i)=>i<6 ? splitTitle(line) : [line])
+  // A name can be split vertically by OCR. Never join independent item names.
+  for(let n=0;n<Math.min(lines.length-1,5);n++) {
+    if(dictionary(lines[n]).length || dictionary(lines[n+1]).length) continue
+    const combined=lines[n]+' '+lines[n+1]
+    if(dictionary(combined).length===1) lines.splice(n,2,combined)
+  }
   const candidates=lines.slice(0,6).map((line,i)=>({i,entries:dictionary(line)})).filter(x=>x.entries.length)
   if(!candidates.length) return
   let {i,entries}=candidates[0]
-  const unique=entries.find(x=>x.namespace==='UNIQUE')
+  const next=lines[i+1] && dictionary(lines[i+1]).find(x=>x.namespace==='ITEM')
+  const unique=entries.find(x=>x.namespace==='UNIQUE' && next && key(next.name)===key(x.unique?.base||''))
+  if(!unique && entries.some(x=>x.namespace==='UNIQUE')) return
   if(unique) {
-    const next=lines[i+1] && dictionary(lines[i+1]).find(x=>x.namespace==='ITEM')
-    if(!next||key(next.name)!==key(unique.unique?.base||'')) return
     i++
     entries=[next]
   }
@@ -119,7 +135,7 @@ export function fromScreen(input:string[]) {
   let rarity=unique?'Unique':currency?'Currency':gem?'Gem':i===0?'Normal':'Rare'
   const label=unique?.name || (rarity==='Rare' ? lines[i-1].replace(/[^a-zA-Z '-]/g,'').trim():'')
   if(rarity==='Rare' && (!label||label.length>65||label===base.name)) return
-  if(!unique && candidates.some(x=>x.i>i&&x.i<3 && x.entries[0].namespace==='ITEM' && x.entries[0].name!==base.name)) return
+  if(!unique && candidates.some(x=>x.i>i && x.entries[0].namespace==='ITEM' && x.entries[0].name!==base.name)) return
   const raw:string[]=[]
   const affixes:string[]=[]
   const flags:string[]=[]
@@ -136,6 +152,7 @@ export function fromScreen(input:string[]) {
       continue
     }
     const text=line.replace(/^ADOS (\d+) TO /i,'Adds $1 to ')
+      .replace(/\b(?:lffe|l1fe|iife)\b/gi,'Life').replace(/\bres[l1]stance\b/gi,'Resistance')
     const stat=mod(text)
     if(!stat) {
       // Split a pair of joined modifiers only when both full translations match.
@@ -149,6 +166,9 @@ export function fromScreen(input:string[]) {
     else if (!currency&&!gem && /\d/.test(line) && /[a-z]{3}/i.test(line) && !/^requires|^level|^quality/i.test(line)) missed++
   }
   if(!currency&&!gem&&!unique && !base.map && !affixes.length && !flags.includes('Unidentified')) return
+  // A fuzzy currency/gem must have independent evidence from the tooltip.
+  if((currency||gem) && !raw.length && !affixes.length && !input.some(l=>dictionary(clean(l)).length))
+    return
   if(rarity==='Normal' && affixes.length && !base.map) return
   if(rarity==='Normal' && base.map) rarity='Rare'
   const name=[label,base.name].filter(Boolean).join('\n')
@@ -166,16 +186,36 @@ export function fromScreen(input:string[]) {
 
 // Port of MaxOverlay-POE2 v1.2.1, maxoverlay.py resolve_fullscreen.
 // Copyright (c) 2026 MaxDistroyer. MIT; see upstream/MAXOVERLAY-LICENSE.
-// Replace loose fuzzy matching with the local EE2 dictionary and require a
+// Use the local EE2 dictionary with bounded fuzzy matching and require a
 // valid item before a query can leave the app.
 export type PositionedLine = {text:string,x:number,y:number,w:number,h:number}
-export function tooltipColumns(input:PositionedLine[]):string[][] {
+export type Pointer = {x:number,y:number}
+export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[][] {
   index()
   const rows=input.slice(0,2000).filter(l=>l.h>0 && l.w>0 && l.text.length<180)
     .map(l=>({...l,cx:l.x+l.w/2,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
+  // Pair adjacent lines in the same column, not neighboring search results.
+  for(let i=0;i<rows.length;i++) {
+    const a=rows[i]
+    if(dictionary(a.text).length || a.text.length>50 || /[0-9%:]/.test(a.text)) continue
+    for(let j=i+1;j<Math.min(i+12,rows.length);j++) {
+      const b=rows[j]
+      if(b.y>a.y+2.8*a.h) break
+      if(b.y<a.y+a.h*.7 || Math.abs(a.cx-b.cx)>Math.max(20,Math.max(a.w,b.w)*.5)) continue
+      if(dictionary(b.text).length || /[0-9%:]/.test(b.text)) continue
+      const combined=a.text+' '+b.text
+      if(dictionary(combined).length!==1) continue
+      a.text=combined
+      a.h=b.y+b.h-a.y
+      a.w=Math.max(a.w,b.w)
+      rows.splice(j,1)
+      break
+    }
+  }
   const anchors=rows.filter(l=>splitTitle(l.text).some(s=>dictionary(s).length))
   if(anchors.length>32) return []
   const result:string[][]=[]
+  const pointed:string[][]=[]
   const visited = new Set<typeof rows[number]>()
   for(const name of anchors) {
     if (visited.has(name)) continue
@@ -185,16 +225,25 @@ export function tooltipColumns(input:PositionedLine[]):string[][] {
     if(previous && !near.includes(previous)) near.unshift(previous)
     const tip:string[]=[]
     let bottom:number|undefined
+    let left=name.x, right=name.x+name.w, top=name.y
     for(const l of near) {
       if (bottom!=null && l.y-bottom>Math.max(130,name.h*6)) break
       if (l!==name && l!==previous && Math.abs(l.cx-name.cx)>Math.max(74,l.w/2+24,name.w/2)) continue
-      if (l!==name && l!==previous && dictionary(l.text).length && l.y>name.y+name.h*2.8) break
+      if (l!==name && l!==previous && l.y>name.y && dictionary(l.text).length &&
+        !(dictionary(name.text).some(x=>x.namespace==='UNIQUE') && l.y<=name.y+name.h*2.8)) break
       tip.push(l.text)
+      left=Math.min(left,l.x)
+      right=Math.max(right,l.x+l.w)
+      top=Math.min(top,l.y)
       visited.add(l)
       bottom=Math.max(l.y+l.h,bottom??0)
       if(tip.length===100) break
     }
-    if (tip.length>0) result.push(tip)
+    if (tip.length>0) {
+      result.push(tip)
+      if(pointer && pointer.x>=left-12 && pointer.x<=right+12 && pointer.y>=top-12 && pointer.y<=bottom!+12)
+        pointed.push(tip)
+    }
   }
-  return result
+  return pointed.length===1 && fromScreen(pointed[0]) ? pointed : result
 }

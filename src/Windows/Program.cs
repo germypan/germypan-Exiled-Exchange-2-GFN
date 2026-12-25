@@ -357,6 +357,14 @@ internal sealed partial class BridgeWindow : Form
         RefreshItem();
         if (!quote.Enabled || map.Enabled || !preview.Text.Contains("Exalted Orb") || !copy.Enabled)
             throw new InvalidOperationException("Anteprima non valida.");
+        foreach (var browser in new[]{"chrome","msedge","firefox","brave","opera","vivaldi","chromium"})
+            if (GameInput.ProcessClient(browser,true)!=GameClient.Browser ||
+                GameInput.ProcessClient(browser,false)!=GameClient.None)
+                throw new InvalidOperationException("Browser OCR preference failed.");
+        if (GameInput.ProcessClient("PathOfExileSteam",true)!=GameClient.Local ||
+            GameInput.ProcessClient("GeForceNOW",true)!=GameClient.Cloud ||
+            GameInput.ProcessClient("explorer",true)!=GameClient.None)
+            throw new InvalidOperationException("Shortcut routing failed.");
         using var sample = ScreenTests.Sample();
         var crops = Icons.ScreenReader.Primary(sample,-100,340,default);
         var recognized = engine.ReadScreen(crops,"Standard",default).GetAwaiter().GetResult();
@@ -368,6 +376,12 @@ internal sealed partial class BridgeWindow : Form
         var byPosition = engine.ReadPositions(positioned,"Standard",default).GetAwaiter().GetResult();
         if (byPosition.ScreenText != recognized.ScreenText)
             throw new InvalidOperationException("Positioned OCR did not select the same tooltip.");
+        var twoItems = positioned.Concat(new[] { new ScreenLine("Exalted Orh",880,180,185,30),
+            new ScreenLine("Stack Size: 1/20",880,225,185,30) }).ToArray();
+        if (!engine.ReadPositions(twoItems,"Standard",default).GetAwaiter().GetResult().Ambiguous ||
+            engine.ReadPositions(twoItems,"Standard",default,955,195).GetAwaiter().GetResult().ScreenText?.Contains("Exalted Orb")!=true ||
+            engine.ReadPositions(twoItems,"Standard",default,360,195).GetAwaiter().GetResult().ScreenText!=recognized.ScreenText)
+            throw new InvalidOperationException("Multiple tooltip selection failed.");
         // The self-test runs before the WinForms message loop starts.
         var automaticRead = Task.Run(()=>engine.ReadPrimary(sample,-100,340,"Standard",default)).GetAwaiter().GetResult();
         if (Environment.GetEnvironmentVariable("ORB_PREVIEWS") is { } previewFolder)
@@ -381,9 +395,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
             throw new InvalidOperationException("Settings mismatch.");
         using var resultsTest = new TradeWindow(ring.Label,query,_=>{});
         _ = resultsTest.Handle;

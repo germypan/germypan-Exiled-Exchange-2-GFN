@@ -57,6 +57,7 @@ internal sealed partial class BridgeWindow
             text = "Hotkey busy";
             color = Color.OrangeRed;
         }
+        else if (mode == GameClient.Browser) text = "Browser OCR";
         bar.UpdateBar(preferences,league,text,color,primary.WorkingArea);
         if (!bar.Visible) bar.Show();
     }

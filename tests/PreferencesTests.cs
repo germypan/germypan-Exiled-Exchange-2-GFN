@@ -9,15 +9,15 @@ static class PreferencesTests
         try
         {
             var defaults = Preferences.Load(path);
-            check(defaults.Hotkey == "Ctrl+Alt+D" && defaults.Shortcut && !defaults.ExtraOcrWindows && defaults.FullResults && defaults.FloatingBar, "settings: defaults");
+            check(defaults.Hotkey == "Ctrl+Alt+D" && defaults.Shortcut && defaults.BrowserOcr && !defaults.ExtraOcrWindows && defaults.FullResults && defaults.FloatingBar, "settings: defaults");
             var value = new Preferences { Theme = "Ember", League = "Standard", Opacity = 76, Key = "K",
-                Pin = true, ExtraOcrWindows = true, FloatingBar = false, BarLocation = new(450,90), IconFallback = false, FullResults = false, Shortcut = false, Seconds = 10, Unit = 2 };
+                Pin = true, BrowserOcr = false, ExtraOcrWindows = true, FloatingBar = false, BarLocation = new(450,90), IconFallback = false, FullResults = false, Shortcut = false, Seconds = 10, Unit = 2 };
             value.Save(path);
             check(Preferences.Load(path) == value, "settings: round trip");
             defaults.Save(path);
             check(Preferences.Load(path) == defaults && dir.GetFiles().Length == 1, "settings: reset");
             File.WriteAllText(path, "{\"League\":\"Standard\"}");
-            check(Preferences.Load(path).FloatingBar, "settings: old profiles enable the bar");
+            check(Preferences.Load(path).BrowserOcr && Preferences.Load(path).FloatingBar, "settings: old profiles enable the bar");
             var area = new System.Drawing.Rectangle(-1600,40,1600,860);
             var size = new System.Drawing.Size(440,38);
             var corner = BarPosition.From(new(-2000,1100),area,size);

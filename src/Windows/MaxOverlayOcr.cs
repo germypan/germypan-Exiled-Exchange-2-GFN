@@ -18,7 +18,11 @@ internal static class MaxOverlayOcr
         // PoE2 is in English even if the user's Windows profile is Italian.
         var language = OcrEngine.AvailableRecognizerLanguages
             .FirstOrDefault(l => l.LanguageTag.StartsWith("en", StringComparison.OrdinalIgnoreCase));
-        if (language == null || OcrEngine.TryCreateFromLanguage(language) is not { } native) return [];
+        // MaxOverlay also works with a non-English Windows profile. The item
+        // vocabulary stays English; use the profile only if English is unavailable.
+        var native = (language == null ? null : OcrEngine.TryCreateFromLanguage(language))
+            ?? OcrEngine.TryCreateFromUserProfileLanguages();
+        if (native == null) return [];
         int limit = (int)OcrEngine.MaxImageDimension;
         if (frame.Width>limit || frame.Height>limit) return [];
         int scale = Math.Max(frame.Width,frame.Height) <= limit/2 ? 2 : 1;

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace Gfn;
-internal enum GameClient { None, Local, Cloud }
+internal enum GameClient { None, Local, Cloud, Browser, Other }
 
 internal static class GameInput
 {
@@ -39,23 +39,18 @@ internal static class GameInput
         GetWindowThreadProcessId(hwnd, out var process);
         return process;
     }
-    internal static GameClient Identify(IntPtr hwnd)
+    internal static GameClient Identify(IntPtr hwnd, bool browser=false)
     {
         try
         {
             var id = Owner(hwnd);
             if (id == 0) return GameClient.None;
             using var proc = Process.GetProcessById((int)id);
-            var client = proc.ProcessName.ToLowerInvariant() switch
-            {
-                "pathofexile" or "pathofexile_x64" or "pathofexilesteam" or "pathofexile_x64steam"
-                or "pathofexile2" or "pathofexile2steam" or "pathofexile2_x64" or "pathofexile2_x64steam" => GameClient.Local,
-                "geforcenow" or "geforcenowstreamer" or "nvstreamingclient" or "geforcenowclient" => GameClient.Cloud,
-                _ => GameClient.None
-            };
+            var client = ProcessClient(proc.ProcessName,browser);
+            if (!browser && ProcessClient(proc.ProcessName,true)==GameClient.Browser) return GameClient.None;
             if (client!=GameClient.None) return client;
-            // A stream may be hosted by a different executable or a browser.
-            // A window title can only enable OCR, never the clipboard route.
+            // A stream may be hosted by a different executable. Title matching
+            // never enables the local clipboard route.
             var title = new System.Text.StringBuilder(512);
             GetWindowText(hwnd,title,title.Capacity);
             return title.ToString().Contains("GeForce NOW",StringComparison.OrdinalIgnoreCase) ? GameClient.Cloud : GameClient.None;
@@ -63,6 +58,17 @@ internal static class GameInput
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         { return GameClient.None; }
     }
+
+    internal static GameClient ProcessClient(string process,bool browser) =>
+        process.ToLowerInvariant() switch
+            {
+                "pathofexile" or "pathofexile_x64" or "pathofexilesteam" or "pathofexile_x64steam"
+                or "pathofexile2" or "pathofexile2steam" or "pathofexile2_x64" or "pathofexile2_x64steam" => GameClient.Local,
+                "geforcenow" or "geforcenowstreamer" or "nvstreamingclient" or "geforcenowclient" => GameClient.Cloud,
+                "chrome" or "msedge" or "firefox" or "brave" or "opera" or "vivaldi" or "chromium" =>
+                    browser ? GameClient.Browser : GameClient.None,
+                _ => GameClient.None
+            };
 
     const uint ModAlt = 0x0001, ModControl = 0x0002, ModNoRepeat = 0x4000;
     internal static bool Register(IntPtr hwnd, char key) =>

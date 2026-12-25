@@ -103,12 +103,12 @@ internal sealed partial class BridgeWindow
                 results.Hide();
             UnregisterShortcut();
             game = active;
-            mode = GameInput.Identify(active);
+            mode = GameInput.Identify(active,preferences.BrowserOcr);
             if (mode == GameClient.None && preferences.ExtraOcrWindows && active!=IntPtr.Zero &&
                 GameInput.Owner(active)!=(uint)Environment.ProcessId)
-                mode = GameClient.Cloud;
+                mode = GameClient.Other;
             lastAttempt = 0;
-            gameTimer.Interval = mode == GameClient.Cloud && !preferences.ExtraOcrWindows ? 45 : 180;
+            gameTimer.Interval = mode == GameClient.Cloud ? 45 : 180;
             UpdateBar();
         }
         if (mode == GameClient.None)
@@ -123,10 +123,10 @@ internal sealed partial class BridgeWindow
             registered = GameInput.Register(Handle,preferences.Key[0]);
             UpdateBar();
             shortcutStatus.Text = registered
-                ? (mode == GameClient.Local ? $"PoE2: hover over an item and press {preferences.Hotkey}." : $"GeForce NOW: hover over an item and press {preferences.Hotkey}.")
+                ? $"{(mode == GameClient.Local ? "PoE2" : mode == GameClient.Browser ? "Browser OCR" : mode == GameClient.Cloud ? "GeForce NOW" : "OCR")}: hover over an item and press {preferences.Hotkey}."
                 : $"{preferences.Hotkey} is in use. Close the other price checker or change its shortcut.";
         }
-        if (mode==GameClient.Cloud && registered && !preferences.ExtraOcrWindows && active==GameInput.Active)
+        if (mode==GameClient.Cloud && registered && active==GameInput.Active)
         {
             // Some stream windows accept RegisterHotKey but do not deliver WM_HOTKEY.
             bool pressed = GameInput.CloudChord(preferences.Key[0]);
@@ -169,7 +169,7 @@ internal sealed partial class BridgeWindow
         if (!registered || game != GameInput.Active || mode == GameClient.None) return;
         var window = game;
         var cursor = Cursor.Position;
-        if (mode == GameClient.Cloud)
+        if (mode != GameClient.Local)
         {
             if (lastCloudTrigger != 0 && Environment.TickCount64-lastCloudTrigger < 350) return;
             lastCloudTrigger=Environment.TickCount64;
@@ -242,6 +242,12 @@ internal sealed partial class BridgeWindow
                 SetOcrState(query.Ocr ?? "OCR matched", Color.FromArgb(128,197,143));
                 Current.Add(item with { FromScreen=true });
                 RefreshItem(query);
+                return;
+            }
+            if (query.Ambiguous)
+            {
+                SetOcrState("Multiple items",Skin.Accent);
+                Present("Multiple items. Point at one tooltip and retry.",onPrimary ? cursor : bounds.Location);
                 return;
             }
             SetOcrState("No OCR match",Skin.Accent);

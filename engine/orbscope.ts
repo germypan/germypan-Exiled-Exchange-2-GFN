@@ -1,5 +1,5 @@
 // Adapt the pinned EE2 parser and filter builders, not the Electron UI.
-import { fromScreen, tooltipColumns, type PositionedLine } from './screen'
+import { fromScreen, tooltipColumns, type PositionedLine, type Pointer } from './screen'
 import { readCrops, type Crop } from './ocr'
 import { init } from '@/assets/data'
 import { parseClipboard } from '@/parser'
@@ -21,14 +21,15 @@ function affix(s:StatFilter) {
 }
 
 let ready: Promise<void>
-export async function run({text, league, enabled, edits, crops, lines, raw, positioned}: {positioned?:PositionedLine[],raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
+export async function run({text, league, enabled, edits, crops, lines, raw, positioned, pointer}: {pointer?:Pointer,positioned?:PositionedLine[],raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
   if (raw) return (await readCrops(crops ?? [])).flat()
   await (ready ??= init('en'))
   let screen
-  if (positioned) lines = tooltipColumns(positioned)
+  if (positioned) lines = tooltipColumns(positioned,pointer)
   if (lines || crops) {
     const candidates = (lines ?? await readCrops(crops!)).map(fromScreen).filter(x=>x!=null)
-    if (new Set(candidates.map(x=>x.text)).size!==1) return {error:'No reliable tooltip. Hover over the item and press Ctrl+Alt+D again.'}
+    if (new Set(candidates.map(x=>x.text)).size>1) return {error:'Multiple items. Point at one tooltip and press Ctrl+Alt+D again.',ambiguous:true}
+    if (!candidates.length) return {error:'No reliable tooltip. Hover over the item and press Ctrl+Alt+D again.'}
     screen=candidates[0]
     text=screen.text
   }

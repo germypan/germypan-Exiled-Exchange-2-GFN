@@ -61,8 +61,8 @@ sealed class Engine : IDisposable
         throw new TradeError("Set the game language to English.");
     internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token) =>
         Execute<Query>(new { crops,league }, token);
-    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token) =>
-        Execute<Query>(new { positioned,league }, token);
+    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token, int x=-1, int y=-1) =>
+        Execute<Query>(new { positioned,league,pointer=new {x,y} }, token);
 
     internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token)
     {
@@ -71,7 +71,8 @@ sealed class Engine : IDisposable
             var rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token).ConfigureAwait(false);
             if (rows.Length>0)
             {
-                var native = await ReadPositions(rows,league,token).ConfigureAwait(false);
+                var native = await ReadPositions(rows,league,token,x,y).ConfigureAwait(false);
+                if (native.Ambiguous) return native;
                 if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
                     return native with { Ocr = "Windows OCR" };
             }

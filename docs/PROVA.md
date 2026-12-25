@@ -4,14 +4,20 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.6.3
+## Ricerca automatica 0.6.4
 
-1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In altri programmi Ctrl+Alt+D non deve interferire.
+1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In programmi non riconosciuti, diversi dai browser abilitati, Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
 3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+Alt+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta, un unico, una Waystone e una gemma. Lascia il tooltip sul monitor principale e sposta il cursore su un altro schermo: la cattura deve restare sul principale. Prova anche **OCR · 3 s** con un tooltip solo sul secondario: non deve leggerlo.
 4. Prova il tooltip piccolo o sfocato: non deve apparire una valutazione dell’equipaggiamento basata solo sul tipo. Se necessario riprova con una scala maggiore. Il test di integrazione usa un’immagine sintetica, non una partita dal vivo.
 
 Se Ctrl+Alt+D non avvia la scansione, verifica **Awaiting game**, **Hotkey busy** e il clic destro. In GFN tieni premuta la combinazione per un secondo e controlla che parta una sola lettura. Su una finestra non riconosciuta, verifica che la scorciatoia sia inattiva di default e avvii solo l’OCR (senza copia) con **Allow OCR shortcut in other windows (no clipboard)**. Disattiva l’opzione a fine prova.
+
+## Prova nel browser
+
+1. Apri nel browser un’immagine con un solo tooltip inglese di PoE2 sul monitor principale. Verifica **Browser OCR** e premi **Ctrl+Alt+D**. Controlla che l’oggetto e gli affissi corrispondano all’immagine e che gli appunti non cambino.
+2. Prova con due immagini affiancate e punta il testo di una sola. Se la selezione è ambigua deve comparire **Multiple items**. Verifica che il solo testo di una ricerca non generi un prezzo per un raro.
+3. Disattiva **Allow OCR in browsers (no clipboard)** e controlla che, con l’opzione per le altre finestre disattivata, il browser non attivi più la scorciatoia. Il clic destro sulla barra deve restare disponibile.
 
 ## Barra flottante
 
