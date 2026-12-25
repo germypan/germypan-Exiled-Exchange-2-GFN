@@ -16,6 +16,13 @@ public static class AutoLookup
         };
     }
 
+    public static Query? SimilarFor(Query query, Listings found, bool refine, bool hasEdits)
+    {
+        if (refine || hasEdits || found.Total != 0 || query.Similar is not { } alternative) return null;
+        return alternative with { Unknown = query.Unknown, ApsCorrected = query.ApsCorrected,
+            Ocr = query.Ocr, ScreenText = query.ScreenText, Similar = null };
+    }
+
     public static bool IsFresh(uint before, uint after) => before != after && after != 0;
     public static bool Current(Receipt receipt, Inbox inbox, CancellationToken token) =>
         !token.IsCancellationRequested && ReferenceEquals(inbox.Snapshot(), receipt);

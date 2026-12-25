@@ -57,8 +57,19 @@ export async function run({text, league, enabled, edits, crops, lines, raw, posi
       s.roll!.max = max ?? undefined
     }
   }
-  const body = createTradeRequest(filters,stats,item)
   if(screen?.affixes && !stats.some(s=>!s.disabled) && !item.info.map && !item.info.unique)
     return {error:'No reliable modifiers. Try a larger tooltip.'}
-  return {body, screenText:screen?.text, unknown:item.unknownModifiers.length+(screen?.missed??0), mods:stats.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,editable:editable(s),affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()}))}
+  const build=(selected: StatFilter[])=>({
+    body:createTradeRequest(filters,selected,item),
+    mods:selected.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,editable:editable(s),
+      affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()}))
+  })
+  // Compare rare weapons by damage, never just by base. Leave hand-edited searches alone.
+  const dps=stats.findIndex(s=>s.tradeId[0]==='item.total_dps' && (s.roll?.min ?? 0)>0)
+  const similar = !edits && !enabled && item.rarity==='Rare' && dps>=0 &&
+    stats.some((s,i)=>i!==dps && !s.disabled)
+    ? build(stats.map((s,i)=>({...s,disabled:i!==dps,roll:s.roll?{...s.roll}:undefined})))
+    : undefined
+  return {...build(stats),screenText:screen?.text,apsCorrected:screen?.apsCorrected,
+    unknown:item.unknownModifiers.length+(screen?.missed??0),similar}
 }

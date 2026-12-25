@@ -396,14 +396,23 @@ internal sealed partial class BridgeWindow
             ShowPanel();
             var found = await trade.Search(league,query,token);
             if (!Fresh()) return;
+            var similar = AutoLookup.SimilarFor(query,found,refine,results.IsDisposed || results.HasEdits);
+            if (similar != null)
+            {
+                query = similar;
+                results.UpdateResults(query,null,"No exact matches. Searching similar items by total DPS…");
+                found = await trade.Search(league,query,token);
+                if (!Fresh()) return;
+            }
             var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} unrecognized lines";
-            if (item.FromScreen) warning += " · OCR";
+            if (item.FromScreen) warning += query.ApsCorrected ? " · OCR: APS corrected" : " · OCR";
             var description = found.Offers.Length == 0
                 ? (found.Total == 0 ? "No listings. Try fewer filters." : "No prices in the first listings.")
                 : $"{found.Offers.Length} priced listings out of {found.Total} results in {league}.";
+            if (similar != null) description = "Similar items · " + description;
             if (!results.IsDisposed) results.UpdateResults(query,found,description + warning);
             string message = found.Offers.FirstOrDefault() is { } first
-                ? $"First listing: {first.Amount:0.########} {first.Currency} · {found.Total} results\n{item.Name} · {league}"
+                ? $"{(similar != null ? "Similar items · " : "")}First listing: {first.Amount:0.########} {first.Currency} · {found.Total} results\n{item.Name} · {league}"
                 : description;
             Present(message + warning, cursor, results.IsDisposed || !results.Visible);
         }

@@ -1,6 +1,8 @@
-# OrbScope · Prezzi PoE2 — 0.6.5
+# OrbScope · Prezzi PoE2 — 0.6.6
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
+
+**Armi rare:** l’OCR recupera i decimali persi, ad esempio 145 → 1.45 attacchi al secondo. Se la prima ricerca non restituisce annunci, OrbScope può riprovare una volta per DPS totale, mantenendo categoria, rarità e altri vincoli dell’oggetto. **Similar items** indica un confronto, non un prezzo esatto. **Apply filters** rispetta la selezione manuale senza riprovare.
 
 **Stato:** prototipo. I test automatici non certificano la compatibilità con il gioco, il browser di Steam o il mercato reale. Non è un prodotto ufficiale di GGG, NVIDIA o Kvan7.
 

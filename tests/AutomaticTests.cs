@@ -6,6 +6,15 @@ public static class AutomaticTests
     {
         const string text = "Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n+98 to maximum Life\n+37% to Cold Resistance\n";
         var ring = Item.Parse(text)!;
+        var empty = new Listings("Test","abc",0,[]);
+        var candidate = new Query(default,[],null,0);
+        var original = candidate with { Similar = candidate, ApsCorrected = true, Unknown = 2 };
+        var relaxed = AutoLookup.SimilarFor(original,empty,false,false);
+        check(relaxed is { ApsCorrected: true, Unknown: 2, Similar: null }, "un solo tentativo per DPS");
+        check(AutoLookup.SimilarFor(original,empty with { Total = 1 },false,false) == null &&
+            AutoLookup.SimilarFor(original,empty,true,false) == null &&
+            AutoLookup.SimilarFor(original,empty,false,true) == null &&
+            AutoLookup.SimilarFor(relaxed!,empty,false,false) == null, "nessun retry per risultati, modifiche o secondo tentativo");
         check(AutoLookup.Route(ring) == LookupKind.Equipment, "raro: mai quotare la sola base");
         check(AutoLookup.Route(ring with { Rarity = "Unique" }) == LookupKind.Equipment, "unico: preserva gli affissi");
         check(AutoLookup.Route(ring with { Rarity = "Magic" }) == LookupKind.Equipment, "magico");

@@ -24,6 +24,7 @@
 | 0.6.2 | Barra flottante | Lega, stato OCR, scorciatoia, posizione salvata e nascondimento durante la cattura. |
 | 0.6.3 | OCR su GFN | Scorciatoia, scansione con clic destro, cattura nera e righe unite. |
 | 0.6.4 | OCR su immagini | Browser, indice per parole, nomi su due righe, selezione del tooltip e gestione delle ambiguità. |
+| 0.6.6 | Ricerca armi | Correzione del separatore della velocità di attacco in OCR e confronto per DPS totale se la prima ricerca è vuota. |
 | 0.6.5 | Risultati OCR | Basi senza icona, riquadri sovrapposti, stime unitarie in overlay e separazione della finestra principale dalla cattura. |
 
 Nessun automatismo di chat, acquisto o invito. Ctrl+Alt+D locale richiede una sola copia esplicita. Prima di scegliere metodi più rapidi, verificare le condizioni di GGG e NVIDIA. Non è garantita la disponibilità del browser Steam nelle sessioni future.

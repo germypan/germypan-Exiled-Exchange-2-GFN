@@ -141,6 +141,10 @@ export function fromScreen(input:string[]) {
   if(rarity==='Rare' && (!label||label.length>65||label===base.name)) return
   if(!unique && candidates.some(x=>x.i>i && x.entries[0].namespace==='ITEM' && x.entries[0].name!==base.name)) return
   const raw:string[]=[]
+  const requirements:string[]=[]
+  const itemLevel:string[]=[]
+  const sockets:string[]=[]
+  let apsCorrected=false
   const affixes:string[]=[]
   const flags:string[]=[]
   let missed=0
@@ -151,8 +155,34 @@ export function fromScreen(input:string[]) {
     const pair = line.match(/^([^:]{1,42}):\s*(.+)$/)
     if(pair && properties.has(key(pair[1].split('(')[0]))) {
       const field=properties.get(key(pair[1].split('(')[0]))
-      const value=pair[2].replace(/\b(level|strength|dexterity|intelligence)\b/gi,w=>w[0].toUpperCase()+w.slice(1).toLowerCase())
-      raw.push(field+': '+value)
+      let value=pair[2].replace(/\b(level|strength|dexterity|intelligence)\b/gi,w=>w[0].toUpperCase()+w.slice(1).toLowerCase())
+      if(field==='Attacks per Second') {
+        // A dropped separator is common on small tooltips: 1.45 becomes 145.
+        // Never reinterpret a valid decimal, nor invent a rate for ambiguous OCR.
+        const match=value.match(/^([1-5])(?:\s*[,.:]\s*|\s+)?(\d{2})(?:\s*\(augmented\))?$/i)
+        if(match && !value.includes('.')) {
+          apsCorrected=true
+          value=match[1]+'.'+match[2]
+        } else {
+          value=value.replace(/\s*([.,])\s*/g,'.').replace(/\s*\(augmented\)$/i,'')
+          if(!/^\d(?:\.\d{1,2})?$/.test(value) || +value<0.1 || +value>8) {
+            missed++
+            continue
+          }
+        }
+      }
+      if(field==='Physical Damage'||field==='Elemental Damage') {
+        value=value.replace(/\s*[-–—]\s*/g,'-').replace(/,\s*/g,', ').replace(/\s*\(augmented\)$/i,'')
+        if(!/^\d{1,5}-\d{1,5}(?:, \d{1,5}-\d{1,5}){0,2}$/.test(value) ||
+            value.split(', ').some(range=>{const [lo,hi]=range.split('-').map(Number);return hi<lo})) {
+          missed++
+          continue
+        }
+      }
+      // EE2 parses each section once. Item Level, Requirements and Sockets must
+      // not consume the section containing the damage, critical chance and APS.
+      const section=field==='Item Level'?itemLevel:field==='Requires'?requirements:field==='Sockets'?sockets:raw
+      section.push(field+': '+value)
       continue
     }
     const text=line.replace(/^ADOS (\d+) TO /i,'Adds $1 to ')
@@ -177,7 +207,12 @@ export function fromScreen(input:string[]) {
   if(rarity==='Normal' && base.map) rarity='Rare'
   const name=[label,base.name].filter(Boolean).join('\n')
   const itemClass=categories.get(category) ?? (gem?'Gems':category+'s')
-  const parts=[['Item Class: '+itemClass,'Rarity: '+rarity,name],raw,affixes,flags].filter(x=>x.length)
+  // An untrusted or missing rate cannot support a DPS filter. Keep the
+  // explicit mods rather than multiplying by zero or a guessed attack speed.
+  if(!raw.some(l=>l.startsWith('Attacks per Second: '))) {
+    for(let n=raw.length-1;n>=0;n--) if(/^(Physical|Elemental) Damage:/.test(raw[n])) raw.splice(n,1)
+  }
+  const parts=[['Item Class: '+itemClass,'Rarity: '+rarity,name],raw,requirements,sockets,itemLevel,affixes,flags].filter(x=>x.length)
   if(parts.length<2 && currency) parts.push(['Stack Size: 1/1'])
   if(parts.length<2) return
   const text=parts.map(x=>x.join('\n')).join('\n--------\n')+'\n'
@@ -185,7 +220,7 @@ export function fromScreen(input:string[]) {
   if(!parsed.isOk()) return
   const item=parsed._unsafeUnwrap()
   if(affixes.length && !item.statsByType.length) return
-  return {text,missed,affixes:affixes.length}
+  return {text,missed,affixes:affixes.length,apsCorrected}
 }
 
 // Port of MaxOverlay-POE2 v1.2.1, maxoverlay.py resolve_fullscreen.

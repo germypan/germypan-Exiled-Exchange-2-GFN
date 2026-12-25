@@ -18,6 +18,7 @@ sealed class TradeWindow : Form
     readonly Button reset = new() { Text = "Reset", AutoSize = true };
     string? link;
     bool updating, dirty;
+    internal bool HasEdits => dirty;
 
     internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search)
     {

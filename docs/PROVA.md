@@ -4,7 +4,7 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.6.5
+## Ricerca automatica 0.6.6
 
 1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In programmi non riconosciuti, diversi dai browser abilitati, Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
@@ -12,6 +12,8 @@
 4. Prova il tooltip piccolo o sfocato: non deve apparire una valutazione dell’equipaggiamento basata solo sul tipo. Se necessario riprova con una scala maggiore. Il test di integrazione usa un’immagine sintetica, non una partita dal vivo.
 
 Se Ctrl+Alt+D non avvia la scansione, verifica **Awaiting game**, **Hotkey busy** e il clic destro. In GFN tieni premuta la combinazione per un secondo e controlla che parta una sola lettura. Su una finestra non riconosciuta, verifica che la scorciatoia sia inattiva di default e avvii solo l’OCR (senza copia) con **Allow OCR shortcut in other windows (no clipboard)**. Disattiva l’opzione a fine prova.
+
+Per una spada con 1.45 attacchi al secondo verifica che il filtro non sia 145. Se la ricerca iniziale è vuota, verifica che **Similar items** mostri il solo DPS totale tra i modificatori attivi e che **Open trade** apra la ricerca corrispondente. **Apply filters** non deve avviare un secondo confronto automatico.
 
 ## Prova nel browser
 
