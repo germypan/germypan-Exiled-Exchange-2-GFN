@@ -2,6 +2,8 @@ namespace Gfn;
 
 sealed class SettingsWindow : Form
 {
+    readonly ComboBox localItems = Choose(Preferences.LocalKeys.Select(n=>"F"+n).ToArray());
+    readonly ComboBox localCurrency = Choose(Preferences.LocalKeys.Select(n=>"F"+n).ToArray());
     readonly ComboBox key = Choose(Preferences.Keys.Select(c=>"Ctrl+Alt+"+c).ToArray());
     readonly ComboBox currencyKey = Choose(Preferences.Keys.Select(c=>"Ctrl+Alt+"+c).ToArray());
     readonly ComboBox palette = Choose(["Obsidian · Gold", "Ember · Copper", "Slate · Silver"]);
@@ -25,6 +27,7 @@ sealed class SettingsWindow : Form
     {
         Key = Preferences.Keys[key.SelectedIndex].ToString(),
         CurrencyKey = Preferences.Keys[currencyKey.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked,
+        LocalItemKey = Preferences.LocalKeys[localItems.SelectedIndex], LocalCurrencyKey = Preferences.LocalKeys[localCurrency.SelectedIndex],
         LocalOcr = local.SelectedIndex == 1, CloudOcr = cloud.Checked,
         BrowserOcr = browser.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation,
         Theme = palette.SelectedIndex switch { 1 => "Ember", 2 => "Slate", _ => "Obsidian" },
@@ -46,6 +49,8 @@ sealed class SettingsWindow : Form
         palette.SelectedIndex = p.Theme switch { "Ember"=>1, "Slate"=>2, _=>0 };
         unit.SelectedIndex = p.Unit;
         results.SelectedIndex = p.FullResults ? 0 : 1;
+        localItems.SelectedIndex = Array.IndexOf(Preferences.LocalKeys,p.LocalItemKey);
+        localCurrency.SelectedIndex = Array.IndexOf(Preferences.LocalKeys,p.LocalCurrencyKey);
         local.SelectedIndex = p.LocalOcr ? 1 : 0;
         cloud.Checked = p.CloudOcr;
         browser.Checked = p.BrowserOcr;
@@ -89,8 +94,16 @@ sealed class SettingsWindow : Form
             using var dialog = new UserGuide(Value);
             dialog.ShowDialog(this);
         };
-        Row("Items",key,115);
-        Row("Currency",currencyKey,153);
+        void KeysRow(string title, ComboBox items, ComboBox currency, int y)
+        {
+            At(new Label {Text=title,TextAlign=ContentAlignment.MiddleLeft,Tag="muted"},22,y,125);
+            At(new Label {Text="Items",TextAlign=ContentAlignment.MiddleLeft},147,y,46);
+            At(items,194,y,104);
+            At(new Label {Text="Currency",TextAlign=ContentAlignment.MiddleLeft},312,y,77);
+            At(currency,390,y,108);
+        }
+        KeysRow("Local / Steam",localItems,localCurrency,115);
+        KeysRow("GFN / Browser",key,currencyKey,153);
         Row("PoE2 local / Steam",local,193);
         Row("Results in game",results,241);
         At(new Label { Text="Item opacity (%)", TextAlign=ContentAlignment.MiddleLeft, Tag="muted" },22,280,145);
@@ -112,11 +125,11 @@ sealed class SettingsWindow : Form
         var apply = new Button {Text="Save", Tag=true};
         At(reset,22,625,174,38); At(cancel,252,625,112,38); At(apply,376,625,122,38);
         AcceptButton = apply; CancelButton = cancel;
-        hot.CheckedChanged += (_,_) => local.Enabled = cloud.Enabled = browser.Enabled = extra.Enabled = key.Enabled = currencyKey.Enabled = hot.Checked;
+        hot.CheckedChanged += (_,_) => localItems.Enabled = localCurrency.Enabled = local.Enabled = cloud.Enabled = browser.Enabled = extra.Enabled = key.Enabled = currencyKey.Enabled = hot.Checked;
         reset.Click += (_,_)=>Fill(new());
         apply.Click += (_,_) =>
         {
-            if (key.SelectedIndex == currencyKey.SelectedIndex)
+            if (localItems.SelectedIndex == localCurrency.SelectedIndex || key.SelectedIndex == currencyKey.SelectedIndex)
             {
                 error.Text = "Choose different shortcuts for Items and Currency.";
                 return;

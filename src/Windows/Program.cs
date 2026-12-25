@@ -385,6 +385,13 @@ internal sealed partial class BridgeWindow : Form
         if (separated.Length!=2 || separated[0].Text!="Molten Shortsword" || separated[0].W!=188 ||
             separated[1].Text!="Chaos Orb") throw new InvalidOperationException("OCR word separation failed.");
         var keys = new Preferences();
+        if (GameInput.Target(855,(int)Keys.F2,keys,true,true,true)!=ScanTarget.Items ||
+            GameInput.Target(856,(int)Keys.F3,keys,true,true,true)!=ScanTarget.Currency ||
+            GameInput.Target(855,'D',keys,true,true,true)!=ScanTarget.Any ||
+            GameInput.Target(856,'S',keys,true,true,true)!=ScanTarget.Any ||
+            GameInput.Target(855,(int)Keys.F2,keys,true,true)!=ScanTarget.Any ||
+            (keys with {LocalItemKey=3}).Valid() || (keys with {LocalItemKey=6}).Valid())
+            throw new InvalidOperationException("Local function key routing failed.");
         if (GameInput.Target(855,'D',keys,true,true)!=ScanTarget.Items ||
             GameInput.Target(856,'S',keys,true,true)!=ScanTarget.Currency ||
             GameInput.Target(855,'S',keys,true,true)!=ScanTarget.Any ||
@@ -441,9 +448,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
             throw new InvalidOperationException("Settings mismatch.");
         using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
         estimateTest.UpdateEstimate("Looking up Standard…");

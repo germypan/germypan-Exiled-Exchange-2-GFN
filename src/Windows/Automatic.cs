@@ -87,14 +87,16 @@ internal sealed partial class BridgeWindow
         finally { loadingLeagues = false; }
     }
 
-    string ShortcutHint() => $"Items: {preferences.Hotkey}   ·   Currency: {preferences.CurrencyHotkey}";
-    string Hotkey(ScanTarget target) => target == ScanTarget.Currency ? preferences.CurrencyHotkey : preferences.Hotkey;
+    bool localClient;
+    Keys Binding(ScanTarget target) => GameInput.Binding(preferences,target,localClient);
+    string ShortcutHint() => $"Items: {Hotkey(ScanTarget.Items)}   ·   Currency: {Hotkey(ScanTarget.Currency)}";
+    string Hotkey(ScanTarget target) => localClient ? Binding(target).ToString() : target == ScanTarget.Currency ? preferences.CurrencyHotkey : preferences.Hotkey;
     bool Registered(ScanTarget target) => target == ScanTarget.Currency ? currencyRegistered : itemsRegistered;
     void WrongTarget(ScanTarget target, Point cursor)
     {
         var other = target == ScanTarget.Currency ? ScanTarget.Items : ScanTarget.Currency;
         var text = other == ScanTarget.Items ? "items" : "currency";
-        SetOcrState("Use " + (other == ScanTarget.Items ? preferences.Key : preferences.CurrencyKey),Skin.Accent);
+        SetOcrState("Use " + Binding(other).ToString(),Skin.Accent);
         Present($"Use {Hotkey(other)} for {text}.",cursor);
     }
 
@@ -228,6 +230,7 @@ internal sealed partial class BridgeWindow
         if (probingInventory) activeSearch?.Cancel();
         if (itemsRegistered && IsHandleCreated) GameInput.Release(Handle,GameInput.ItemShortcut);
         if (currencyRegistered && IsHandleCreated) GameInput.Release(Handle,GameInput.CurrencyShortcut);
+        localClient = false;
         itemsRegistered = currencyRegistered = itemsDown = currencyDown = false;
     }
 
@@ -245,6 +248,7 @@ internal sealed partial class BridgeWindow
             UnregisterShortcut();
             game = active;
             var detected = GameInput.Identify(active,true);
+            localClient = detected == GameClient.Local;
             mode = detected switch
             {
                 GameClient.Cloud when !preferences.CloudOcr => GameClient.None,
@@ -256,7 +260,7 @@ internal sealed partial class BridgeWindow
                 GameInput.Owner(active)!=(uint)Environment.ProcessId)
                 mode = GameClient.Other;
             lastAttempt = 0;
-            gameTimer.Interval = mode == GameClient.Cloud ? 45 : 180;
+            gameTimer.Interval = localClient || mode == GameClient.Cloud ? 45 : 180;
             UpdateBar();
         }
         if (mode == GameClient.None)
@@ -268,22 +272,22 @@ internal sealed partial class BridgeWindow
         if ((!itemsRegistered || !currencyRegistered) && Environment.TickCount64 - lastAttempt >= 1500)
         {
             lastAttempt = Environment.TickCount64;
-            if (!itemsRegistered) itemsRegistered = GameInput.Register(Handle,GameInput.ItemShortcut,preferences.Key[0]);
-            if (!currencyRegistered) currencyRegistered = GameInput.Register(Handle,GameInput.CurrencyShortcut,preferences.CurrencyKey[0]);
+            if (!itemsRegistered) itemsRegistered = GameInput.Register(Handle,GameInput.ItemShortcut,Binding(ScanTarget.Items),localClient);
+            if (!currencyRegistered) currencyRegistered = GameInput.Register(Handle,GameInput.CurrencyShortcut,Binding(ScanTarget.Currency),localClient);
             UpdateBar();
             var client = mode switch { GameClient.Local => "PoE2", GameClient.Browser => "Browser OCR",
                 GameClient.Cloud => "GeForce NOW", _ => "OCR" };
             shortcutStatus.Text = $"{client} · {ShortcutHint()}" +
                 (itemsRegistered ? "" : " · Items busy") + (currencyRegistered ? "" : " · Currency busy");
         }
-        if (mode==GameClient.Cloud && active==GameInput.Active)
+        if ((localClient || mode==GameClient.Cloud) && active==GameInput.Active)
         {
             // Some stream windows accept RegisterHotKey but do not deliver WM_HOTKEY.
             bool cycle = unitRegistered && GameInput.UnitPressed();
             if (cycle && !unitDown) CycleInventoryUnit();
             unitDown = cycle;
-            bool items = itemsRegistered && GameInput.CloudChord(preferences.Key[0]);
-            bool currency = currencyRegistered && GameInput.CloudChord(preferences.CurrencyKey[0]);
+            bool items = itemsRegistered && (localClient ? GameInput.FunctionPressed(Binding(ScanTarget.Items)) : GameInput.CloudChord(preferences.Key[0]));
+            bool currency = currencyRegistered && (localClient ? GameInput.FunctionPressed(Binding(ScanTarget.Currency)) : GameInput.CloudChord(preferences.CurrencyKey[0]));
             if (items && !itemsDown) Shortcut(ScanTarget.Items);
             if (currency && !currencyDown) Shortcut(ScanTarget.Currency);
             itemsDown = items;
@@ -322,7 +326,7 @@ internal sealed partial class BridgeWindow
         {
             if (m.WParam.ToInt32() == UnitKey && unitRegistered) { CycleInventoryUnit(); return; }
             var target = GameInput.Target(m.WParam.ToInt32(), (int)((m.LParam.ToInt64() >> 16) & 0xffff),
-                preferences,itemsRegistered,currencyRegistered);
+                preferences,itemsRegistered,currencyRegistered,localClient);
             if (target != ScanTarget.Any) Shortcut(target);
         }
         base.WndProc(ref m);
@@ -333,10 +337,9 @@ internal sealed partial class BridgeWindow
         if (!ocrButton.Enabled || copying || scanning) return;
         if (game != GameInput.Active) MonitorGame();
         if (!Registered(target) || game != GameInput.Active || mode == GameClient.None) return;
-        var key = target == ScanTarget.Currency ? preferences.CurrencyKey[0] : preferences.Key[0];
+        var key = Binding(target);
         var window = game;
         var cursor = Cursor.Position;
-        if (mode != GameClient.Local)
         {
             var last = target == ScanTarget.Items ? lastItemTrigger : lastCurrencyTrigger;
             if (last != 0 && Environment.TickCount64-last < 350) return;
@@ -359,10 +362,12 @@ internal sealed partial class BridgeWindow
         var stamp = ++copyTime;
         try
         {
+            SetOcrState("Release "+key,Skin.Gold);
             for (int i = 0; i < 100 && !GameInput.Ready(key); i++) await Task.Delay(20);
             if (closing || !automatic.Checked || game != window || !copying || stamp != copyTime) return;
             CancelSearch();
             Current.Clear(); RefreshItem();
+            SetOcrState("Reading item",Skin.Gold);
             sequence = GameInput.GetClipboardSequenceNumber();
             if (!GameInput.CopyOnce(window,key)) { Present($"Could not read the item. Try {Hotkey(target)} again.", cursor); return; }
             for (int i = 0; i < 32 && copying && !closing && automatic.Checked && stamp == copyTime; i++)
@@ -606,7 +611,7 @@ internal sealed partial class BridgeWindow
             }
             query ??= await engine.Parse(item,league,edits,token);
             if (!Fresh()) return;
-            if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",preferences.Hotkey));
+            if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",Hotkey(ScanTarget.Items)));
             if (results == null || results.IsDisposed)
                 results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true),
                     itemOverlay: AutoLookup.Route(item) != LookupKind.Market);

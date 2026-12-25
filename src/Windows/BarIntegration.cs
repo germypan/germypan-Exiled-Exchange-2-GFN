@@ -50,7 +50,7 @@ internal sealed partial class BridgeWindow
         else if (!itemsRegistered || !currencyRegistered)
         {
             text = !itemsRegistered && !currencyRegistered ? "Hotkeys busy" :
-                (!itemsRegistered ? preferences.Key : preferences.CurrencyKey) + " busy";
+                Binding(!itemsRegistered ? ScanTarget.Items : ScanTarget.Currency).ToString() + " busy";
             color = Color.OrangeRed;
         }
         else if (mode == GameClient.Local)
@@ -60,7 +60,8 @@ internal sealed partial class BridgeWindow
         }
         else if (mode == GameClient.Browser) text = "Browser OCR";
         else if (mode == GameClient.Cloud) text = "GFN · OCR";
-        bar.UpdateBar(preferences,league,text,color,primary.WorkingArea);
+        else if (localClient) text = "Local · OCR";
+        bar.UpdateBar(preferences,league,text,color,primary.WorkingArea,localClient);
         if (!bar.Visible) bar.Show();
     }
 

@@ -66,12 +66,13 @@ sealed class UserGuide : Form
             body.Controls.Add(new Label {Text=text,AutoSize=true,Margin=new Padding(4,0,4,4)});
         }
         Section("Before you start","Select the same league as your character and enable in-game shortcuts. Keep PoE2 in English. Save changes in Settings before testing them.");
+        Section("Local / Steam   ·   F"+p.LocalItemKey+" items   ·   F"+p.LocalCurrencyKey+" currency","Use the function keys shown on the floating bar. Release the key while hovering over the item. These shortcuts also apply to local Screen OCR. The Ctrl+Alt combinations below are for GeForce NOW and browsers.");
         Section(p.Hotkey+"   ·   Items","Hover over equipment, a gem, a card or a Waystone. Keep its tooltip visible while OrbScope reads it. Prices are listed offers. Similar items uses broader filters.");
         Section("Filters and listings","Check Use to include a modifier. Enter Min and Max or drag the range handles, then choose Apply filters. Reset restores the original values. Open trade shows the search in your browser.");
         Section(p.CurrencyHotkey+"   ·   Currency, fragments and keys","In screen mode, open your stash on the primary monitor. Move the pointer off the icons and keep the grid still. The first scan downloads icons. Each badge is a poe.ninja price per unit. A ? marks several possible matches. A dash means no price is available.");
         Section("Similar keys and fragments","If an icon is missing or several keys share a price range, hover over the item until its English name is visible. Close the previous overlay and press "+p.CurrencyHotkey+" again to check that name.");
         Section("F6   ·   Change currency instantly","With price badges visible, press F6 to cycle Exalted → Chaos → Divine. The values update without a new scan and the choice is saved. Press "+p.CurrencyHotkey+" again to hide the badges. They expire after 30 seconds. Rescan after moving or scrolling.");
-        Section("Single items and stacks","In native mode, hover over one item and press "+p.CurrencyHotkey+". To scan a stash locally, set PoE2 local / Steam to Screen OCR. When no grid is found, show a clear tooltip. Stack totals require readable quantities. The browser converts Asking Price separately from fees.");
+        Section("Single items and stacks","In native mode, hover over one item and press F"+p.LocalCurrencyKey+". To scan a stash locally, set PoE2 local / Steam to Screen OCR. When no grid is found, show a clear tooltip. Stack totals require readable quantities. The browser converts Asking Price separately from fees.");
         Section("Play mode and troubleshooting","Native uses a single automatic copy in the local client. GeForce NOW and browsers use the primary screen without the clipboard. Use borderless mode, enlarge small tooltips and check the floating bar for busy shortcuts. Right-click the bar for a delayed OCR scan.");
         void Fit()
         {

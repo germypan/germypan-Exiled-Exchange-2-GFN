@@ -36,21 +36,20 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.16**
+**Novità della 0.6.17**
 
-- Al primo avvio scegli Native app / Steam oppure GeForce NOW. I profili esistenti restano invariati. In Settings trovi Play mode e Guide.
-- Ctrl+Alt+S mostra i prezzi unitari sulle icone riconosciute dello stash in modalità schermo. F6 cambia subito la valuta tra Exalted, Chaos e Divine. Nel browser puoi convertire anche i prezzi degli annunci.
-- Nuovi controlli di trasparenza, barre scure e intestazioni coordinate. Migliorata la lettura di armi, frammenti e chiavi. Le icone simili possono dare più candidati o nessuna stima. In questi casi riprova con il tooltip inglese visibile.
-
-**Scorciatoie separate:** Ctrl+Alt+D per gli oggetti, Ctrl+Alt+S per le valute. In **Settings** puoi assegnare due lettere diverse. Se il tipo non corrisponde, OrbScope suggerisce il tasto corretto senza cercare un altro oggetto. **OCR · 3 s** e il clic destro sulla barra restano generici.
+- **PoE2 locale e Steam** — F2 per gli oggetti e F3 per le valute. I nuovi tasti predefiniti evitano le lettere di movimento WASD. Punta il tooltip e rilascia il tasto per avviare la lettura.
+- **GeForce NOW e browser** — restano Ctrl+Alt+D e Ctrl+Alt+S. Con i prezzi sulle icone, F6 cambia la valuta.
+- **Settings** — scegli separatamente i tasti nelle righe Local / Steam e GFN / Browser. La barra mostra i tasti del client attivo. Se compare “busy”, scegli un altro tasto libero.
+- Verificata la registrazione di F2 e F3 su Windows. Resta da confermare il comportamento durante una partita locale.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 
 **Armi rare:** l’OCR recupera il separatore mancante in valori come 145 → 1.45 attacchi al secondo. Se la prima ricerca ufficiale non trova annunci, OrbScope può cercare una sola volta armi simili per DPS totale nella stessa categoria. **Similar items** indica un confronto, non il prezzo esatto dell’oggetto. Le ricerche manuali rispettano i filtri selezionati.
 
-**Prova nel browser:** apri l’immagine di un tooltip PoE2 in inglese sul monitor principale e premi Ctrl+Alt+D sul testo (Ctrl+Alt+S per la valuta). Il supporto per Chrome, Edge, Firefox, Brave, Opera, Vivaldi e Chromium è attivo di default. In **Settings** puoi disattivare **Allow OCR in browsers (no clipboard)**. L’OCR confronta i nomi su una o due righe con il dizionario locale, tollerando piccoli errori di lettura. Se compaiono più oggetti, punta il testo di uno solo o ingrandisci l’immagine. Nessun accesso agli appunti nel browser.
+**Prova nel browser:** apri l’immagine di un tooltip PoE2 in inglese sul monitor principale e premi Ctrl+Alt+D sul testo (Ctrl+Alt+S per la valuta). Il supporto per Chrome, Edge, Firefox, Brave, Opera, Vivaldi e Chromium è attivo di default. In **Settings** puoi disattivare **Browsers · OCR**. L’OCR confronta i nomi su una o due righe con il dizionario locale, tollerando piccoli errori di lettura. Se compaiono più oggetti, punta il testo di uno solo o ingrandisci l’immagine. Nessun accesso agli appunti nel browser.
 
-Punta un oggetto in PoE2 in inglese e premi Ctrl+Alt+D (Ctrl+Alt+S per le valute). La ricerca locale usa gli appunti automaticamente. Su GFN OrbScope legge il tooltip con il metodo di MaxOverlay (Windows OCR in inglese o, in mancanza, nella lingua del profilo Windows) e riprova con Tesseract se necessario. Il motore utilizzato è indicato accanto al nome dell’oggetto. Non serve installare MaxOverlay, Steam o cloudflared. Se la scorciatoia non parte, usa il clic destro sulla barra oppure **OCR · 3 s**. Se lo stream mostra **Awaiting game**, puoi abilitare l’OCR in altre finestre nelle impostazioni (disattivato di default). **Hotkeys busy** indica che la scorciatoia non è disponibile. L’OCR legge solo il monitor principale di Windows, anche se il mouse è altrove. Controlla la lega e i filtri: il riconoscimento su GFN può essere parziale. Non occorre installare EE2, Node.js o un modulo OCR.
+Usa PoE2 in inglese. La ricerca locale usa gli appunti automaticamente. Su GFN OrbScope legge il tooltip con il metodo di MaxOverlay (Windows OCR in inglese o, in mancanza, nella lingua del profilo Windows) e riprova con Tesseract se necessario. Il motore utilizzato è indicato accanto al nome dell’oggetto. Non serve installare MaxOverlay, Steam o cloudflared. Se la scorciatoia non parte, usa il clic destro sulla barra oppure **OCR · 3 s**. Se lo stream mostra **Awaiting game**, puoi abilitare l’OCR in altre finestre nelle impostazioni (disattivato di default). **Hotkeys busy** indica che la scorciatoia non è disponibile. L’OCR legge solo il monitor principale di Windows, anche se il mouse è altrove. Controlla la lega e i filtri: il riconoscimento su GFN può essere parziale. Non occorre installare EE2, Node.js o un modulo OCR.
 
 Build e test automatici superati. Il pacchetto non è firmato; questi test non certificano la compatibilità con una partita reale su GFN o Steam.
 

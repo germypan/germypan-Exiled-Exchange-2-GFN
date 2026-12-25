@@ -47,13 +47,15 @@ internal sealed class FloatingBar : Form
         base.WndProc(ref m);
     }
 
-    internal void UpdateBar(Preferences p, string selectedLeague, string state, Color indicator, Rectangle work)
+    internal void UpdateBar(Preferences p, string selectedLeague, string state, Color indicator, Rectangle work, bool local=false)
     {
-        var key = p.Shortcut ? $"{p.Hotkey} / {p.CurrencyKey}" : "Hotkey off";
+        var items = local ? "F"+p.LocalItemKey : p.Hotkey;
+        var currency = local ? "F"+p.LocalCurrencyKey : p.CurrencyHotkey;
+        var key = !p.Shortcut ? "Hotkey off" : local ? $"{items} / {currency}" : $"{items} / {p.CurrencyKey}";
         if (theme != p.Theme || selectedLeague != league || status != state || dot != indicator || shortcut != key)
         {
             theme = p.Theme; league = selectedLeague; status = state; dot = indicator; shortcut = key;
-            var bindings = p.Shortcut ? $"Items: {p.Hotkey} · Currency: {p.CurrencyHotkey}" : shortcut;
+            var bindings = p.Shortcut ? $"Items: {items} · Currency: {currency}" : shortcut;
             AccessibleName = $"OrbScope · {league} · {status} · {bindings}";
             Invalidate();
         }

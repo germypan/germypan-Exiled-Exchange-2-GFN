@@ -71,24 +71,33 @@ internal static class GameInput
             };
 
     const uint ModAlt = 0x0001, ModControl = 0x0002, ModNoRepeat = 0x4000;
-    internal static bool Register(IntPtr hwnd, int id, char key) =>
-        RegisterHotKey(hwnd, id, ModControl | ModAlt | ModNoRepeat, (uint)key);
+    internal static Keys Binding(Preferences p, ScanTarget target, bool local)
+    {
+        bool currency = target==ScanTarget.Currency;
+        if (local) return Keys.F1 + (currency ? p.LocalCurrencyKey : p.LocalItemKey) - 1;
+        return (Keys)(currency ? p.CurrencyKey[0] : p.Key[0]);
+    }
+
+    internal static bool Register(IntPtr hwnd, int id, Keys key, bool local) =>
+        RegisterHotKey(hwnd,id,local ? ModNoRepeat : ModControl | ModAlt | ModNoRepeat,(uint)key);
     internal static void Release(IntPtr hwnd, int id) => UnregisterHotKey(hwnd, id);
-    internal static ScanTarget Target(int id, int vk, Preferences p, bool items, bool currency) =>
-        id == ItemShortcut && items && vk == p.Key[0] ? ScanTarget.Items :
-        id == CurrencyShortcut && currency && vk == p.CurrencyKey[0] ? ScanTarget.Currency : ScanTarget.Any;
+    internal static ScanTarget Target(int id, int vk, Preferences p, bool items, bool currency, bool local=false) =>
+        id == ItemShortcut && items && vk == (int)Binding(p,ScanTarget.Items,local) ? ScanTarget.Items :
+        id == CurrencyShortcut && currency && vk == (int)Binding(p,ScanTarget.Currency,local) ? ScanTarget.Currency : ScanTarget.Any;
     static bool Down(Keys key) => GetAsyncKeyState((int)key) < 0;
     // Check only the configured chord while the recognised cloud client is active.
     internal static bool UnitPressed() => Down(Keys.F6) && !Down(Keys.ControlKey) && !Down(Keys.Menu)
         && !Down(Keys.ShiftKey) && !Down(Keys.LWin) && !Down(Keys.RWin);
     internal static bool CloudChord(char key) => Down(Keys.ControlKey) && Down(Keys.Menu) &&
         Down((Keys)key) && !Down(Keys.ShiftKey) && !Down(Keys.LWin) && !Down(Keys.RWin);
-    internal static bool Ready(char key) => !Down((Keys)key) && !Down(Keys.ControlKey) && !Down(Keys.ShiftKey) && !Down(Keys.Menu)
+    internal static bool FunctionPressed(Keys key) => Down(key) && !Down(Keys.ControlKey) && !Down(Keys.Menu) &&
+        !Down(Keys.ShiftKey) && !Down(Keys.LWin) && !Down(Keys.RWin);
+    internal static bool Ready(Keys key) => !Down(key) && !Down(Keys.ControlKey) && !Down(Keys.ShiftKey) && !Down(Keys.Menu)
         && !Down(Keys.LWin) && !Down(Keys.RWin) && !Down(Keys.C);
     static Input Key(Keys key, bool up) => new() { Type = 1, Key = new Keyboard { Vk = (ushort)key, Flags = up ? 2u : 0u } };
 
     // One manually requested copy, never on a timer, a remote session or a clipboard event.
-    internal static bool CopyOnce(IntPtr window, char key)
+    internal static bool CopyOnce(IntPtr window, Keys key)
     {
         if (!Ready(key) || Identify(window) != GameClient.Local || Active != window) return false;
         Input[] keys = [Key(Keys.ControlKey, false), Key(Keys.C, false), Key(Keys.C, true), Key(Keys.ControlKey, true)];
