@@ -28,12 +28,17 @@ jobs:
           if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Versione non valida: usare X.Y.Z' }
           if ($project.Project.PropertyGroup.FileVersion -ne "$version.0") { throw 'FileVersion non allineata' }
           "value=$version" >> $env:GITHUB_OUTPUT
-      - uses: actions/checkout@v6
-        with:
-          repository: Kvan7/Exiled-Exchange-2
-          ref: a025aebee21c7cda8076186806df482bba791204
-          path: upstream/ee2
-          persist-credentials: false
+      - name: Scarica la revisione bloccata di EE2
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'ee2.tar.gz'
+          $commit = 'a025aebee21c7cda8076186806df482bba791204'
+          curl.exe --retry 3 --max-time 100 --fail --location --silent --show-error "https://codeload.github.com/Kvan7/Exiled-Exchange-2/tar.gz/$commit" --output $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Download EE2 fallito' }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'f96ea4a9a704c8f0e9b7e1060a435d609355293f42b192c1f6c1d8de83181135') { throw 'Hash EE2 non valido' }
+          New-Item -ItemType Directory -Force -Path 'upstream/ee2' | Out-Null
+          tar.exe -xzf $archive -C 'upstream/ee2' --strip-components=1
+          if ($LASTEXITCODE -ne 0) { throw 'Estrazione EE2 fallita' }
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.428
