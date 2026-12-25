@@ -4,7 +4,7 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.6.4
+## Ricerca automatica 0.6.5
 
 1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In programmi non riconosciuti, diversi dai browser abilitati, Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
@@ -18,6 +18,9 @@ Se Ctrl+Alt+D non avvia la scansione, verifica **Awaiting game**, **Hotkey busy*
 1. Apri nel browser un’immagine con un solo tooltip inglese di PoE2 sul monitor principale. Verifica **Browser OCR** e premi **Ctrl+Alt+D**. Controlla che l’oggetto e gli affissi corrispondano all’immagine e che gli appunti non cambino.
 2. Prova con due immagini affiancate e punta il testo di una sola. Se la selezione è ambigua deve comparire **Multiple items**. Verifica che il solo testo di una ricerca non generi un prezzo per un raro.
 3. Disattiva **Allow OCR in browsers (no clipboard)** e controlla che, con l’opzione per le altre finestre disattivata, il browser non attivi più la scorciatoia. Il clic destro sulla barra deve restare disponibile.
+
+4. Con **Filters and listings**, prova due riquadri sovrapposti verticalmente con base Molten Shortsword. Verifica che il puntatore selezioni una sola spada e che il prezzo B/O non sia letto come valuta. Lascia la finestra principale aperta sul monitor: non deve finire nella cattura.
+5. Punta una valuta. Il pannello deve mostrare il nome e la stima unitaria, senza venditore inventato. Premi **Hide** e riaprilo con **Results**. Con **Price notification only**, verifica che la sola notifica sia visualizzata al posto del pannello automatico.
 
 ## Barra flottante
 

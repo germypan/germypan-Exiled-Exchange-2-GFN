@@ -6,6 +6,7 @@ import { parseClipboard } from '@/parser'
 
 // The game renders all caps and omits the clipboard's headers. Match against EE2's
 // local vocabulary, retaining the numbers from the image, never guessing a roll.
+const listingNote=(s:string)=>/^(?:[-–—~(]*\s*(?:b\s*[/|]\s*[o0]|price|note)\b|[-–—~]?\s*\d+(?:[.,]\d+)?\s+(?:chaos|exalted|divine|alch|regal)(?:\s+orbs?)?\b)/i.test(s)
 const key=(s:string)=>s.toLowerCase().replace(/[^a-z0-9%]/g,'')
 const norm=(s:string)=>s.toLowerCase().replace(/[+-]?\d+(?:\.\d+)?/g,'#').replace(/[^a-z%#]/g,'')
 const clean=(s:string)=>s.trim().replace(/\s+/g,' ').replace(/([+\-])\s+(?=\d)/g,'$1').replace(/\s+%/g,'%').replace(/[.,;]+$/,'')
@@ -19,7 +20,10 @@ function index() {
   if(items) return
   items=new Map()
   for (const i of ITEMS_ITERATOR('"name":')) {
-    if(!['ITEM','UNIQUE','GEM'].includes(i.namespace)||i.icon==='%NOT_FOUND%') continue
+    // A missing icon does not invalidate a base type. Skip class headings such
+    // as "Ring", which otherwise become a second item inside "Ruby Ring".
+    if(!['ITEM','UNIQUE','GEM'].includes(i.namespace)||!i.name) continue
+    if(i.namespace==='ITEM' && !i.tradeTag && key(i.name)===key(i.craftable?.category??'')) continue
     const id=key(i.name)
     if(!items.has(id)) items.set(id,[])
     items.get(id)!.push(i)
@@ -77,7 +81,7 @@ function canonical(line:string) {
 }
 function splitTitle(line:string) {
   const s=clean(line)
-  if(dictionary(s).length || s.length>110) return [s]
+  if(listingNote(s) || dictionary(s).length || s.length>110) return [s]
   const currency=s.match(/^(.+?)\s+(Stack Size\s*:\s*\d+\s*\/\s*\d+)$/i)
   if(currency && dictionary(currency[1]).some(x=>x.craftable?.category==='Currency'||x.tradeTag))
     return [currency[1],currency[2]]
@@ -117,7 +121,7 @@ export function fromScreen(input:string[]) {
     const combined=lines[n]+' '+lines[n+1]
     if(dictionary(combined).length===1) lines.splice(n,2,combined)
   }
-  const candidates=lines.slice(0,6).map((line,i)=>({i,entries:dictionary(line)})).filter(x=>x.entries.length)
+  const candidates=lines.slice(0,6).map((line,i)=>({i,entries:listingNote(line)?[]:dictionary(line)})).filter(x=>x.entries.length)
   if(!candidates.length) return
   let {i,entries}=candidates[0]
   const next=lines[i+1] && dictionary(lines[i+1]).find(x=>x.namespace==='ITEM')
@@ -143,7 +147,7 @@ export function fromScreen(input:string[]) {
   for(const line of lines.slice(i+1)) {
     if(/^corrupted$/i.test(line)) {flags.push('Corrupted'); continue}
     if(/^unidentified$/i.test(line)) {flags.push('Unidentified'); continue}
-    if(/^~|^\(?[a-z]\/o\b|^price:|^note:/i.test(line)) break
+    if(listingNote(line) || /^~|^\(?[a-z]\/o\b/i.test(line)) break
     const pair = line.match(/^([^:]{1,42}):\s*(.+)$/)
     if(pair && properties.has(key(pair[1].split('(')[0]))) {
       const field=properties.get(key(pair[1].split('(')[0]))
@@ -212,7 +216,7 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[
       break
     }
   }
-  const anchors=rows.filter(l=>splitTitle(l.text).some(s=>dictionary(s).length))
+  const anchors=rows.filter(l=>!listingNote(l.text) && splitTitle(l.text).some(s=>dictionary(s).length))
   if(anchors.length>32) return []
   const result:string[][]=[]
   const pointed:string[][]=[]

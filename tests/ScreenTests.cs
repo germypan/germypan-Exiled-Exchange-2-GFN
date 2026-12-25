@@ -49,6 +49,20 @@ public static class ScreenTests
         muted.DrawRect(190,255,560,4,shade);
         var panel = ScreenReader.Primary(bitmap,802,340,default);
         check(panel.Length==1 && panel[0].Width is >520 and <590 && panel[0].Height is >300 and <380, "OCR: faint frame");
+        using var stacked = new SKBitmap(1280,920);
+        using var cards = new SKCanvas(stacked);
+        cards.Clear(SKColors.Black);
+        using var gold = new SKPaint { Color = new SKColor(188,152,59) };
+        foreach (var y in new[]{160,545})
+        {
+            cards.DrawRect(190,y,560,5,gold);
+            cards.DrawRect(190,y+68,560,4,gold);
+        }
+        cards.DrawRect(399,300,120,23,gold);
+        var upper = ScreenReader.Primary(stacked,450,222,default);
+        var lower = ScreenReader.Primary(stacked,450,597,default);
+        check(upper.Length==1 && lower.Length==1 && upper[0].Height<800 && lower[0].Height<800 &&
+            !upper[0].Pixels.SequenceEqual(lower[0].Pixels), "OCR: stacked frames selected by pointer");
         if (output != null) File.WriteAllText(output,JsonSerializer.Serialize(crops,new JsonSerializerOptions(JsonSerializerDefaults.Web)));
     }
 }

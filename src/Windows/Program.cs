@@ -399,6 +399,15 @@ internal sealed partial class BridgeWindow : Form
         _ = settingsTest.Handle;
         if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
             throw new InvalidOperationException("Settings mismatch.");
+        using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
+        estimateTest.UpdateEstimate("Looking up Standard…");
+        estimateTest.ShowOverlay(Screen.PrimaryScreen!.Bounds.Location,Rectangle.Empty);
+        estimateTest.UpdateEstimate("poe.ninja · Chaos Orb\n1 Ex per unit · Standard");
+        estimateTest.PerformLayout();
+        if (!estimateTest.Visible || !estimateTest.TopMost || !estimateTest.Text.Contains("Chaos Orb") ||
+            !estimateTest.EstimateText.Contains("per unit") || !estimateTest.Controls[0].Controls.OfType<Label>().Any(l=>l.Visible && l.Text==estimateTest.EstimateText && l.Height>20))
+            throw new InvalidOperationException("Currency estimate overlay failed.");
+        estimateTest.Hide();
         using var resultsTest = new TradeWindow(ring.Label,query,_=>{});
         _ = resultsTest.Handle;
         var grid = resultsTest.Controls[0].Controls.OfType<FilterGrid>().Single();

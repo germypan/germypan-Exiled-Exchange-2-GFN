@@ -5,6 +5,12 @@ namespace Gfn;
 sealed class TradeWindow : Form
 {
     readonly FilterGrid filters;
+    readonly TableLayoutPanel layout;
+    readonly Label estimate = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+        AutoEllipsis = true, Tag = "gold", Visible = false };
+    readonly FlowLayoutPanel buttons;
+    readonly Button dismiss = new() { Text="Hide", AutoSize=true };
+    internal string EstimateText => estimate.Text;
     readonly ListView offers = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
     readonly Label summary = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
     readonly Button apply = new() { Text = "Apply filters", AutoSize = true };
@@ -22,14 +28,15 @@ sealed class TradeWindow : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(720, 660);
         MinimumSize = new Size(600, 405);
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, Padding = new Padding(12) };
+        layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, Padding = new Padding(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 55));
         layout.RowStyles.Add(new(SizeType.Absolute, 40));
         layout.RowStyles.Add(new(SizeType.Percent, 55));
         layout.RowStyles.Add(new(SizeType.Absolute, 48));
         layout.RowStyles.Add(new(SizeType.Percent, 45));
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
-        buttons.Controls.AddRange([apply, reset, site]);
+        buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        buttons.Controls.AddRange([apply, reset, site, dismiss]);
+        dismiss.Click += (_,_)=> Hide();
         apply.Tag = true;
         summary.Tag = "muted";
         var header = new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
@@ -68,6 +75,7 @@ sealed class TradeWindow : Form
         }
         Skin.Apply(this);
         apply.Enabled = reset.Enabled = query.Mods.Length != 0;
+        site.Enabled = false;
         KeyPreview = true;
         KeyDown += (_,e)=> { if (e.KeyCode == Keys.Escape && !filters.IsCurrentCellInEditMode) Hide(); };
         apply.Click += (_,_) =>
@@ -114,6 +122,32 @@ sealed class TradeWindow : Form
     }
 
     protected override bool ShowWithoutActivation => true;
+    // A unit estimate is not a listing: do not create a seller or a fake trade link.
+    internal void UpdateEstimate(string message)
+    {
+        if (estimate.Parent != null)
+        {
+            estimate.Text = message;
+            return;
+        }
+        layout.SuspendLayout();
+        layout.Controls.Remove(offers);
+        offers.Dispose();
+        layout.Controls.Add(estimate,0,4);
+        link = null;
+        site.Enabled = false;
+        apply.Visible = reset.Visible = site.Visible = false;
+        filters.Visible = offers.Visible = false;
+        layout.RowStyles[2].Height = 0;
+        summary.Text = "Unit estimate";
+        estimate.Text = message;
+        estimate.Visible = true;
+        estimate.BringToFront();
+        MinimumSize = new Size(390,230);
+        ClientSize = new Size(460*DeviceDpi/96,240*DeviceDpi/96);
+        layout.ResumeLayout(true);
+    }
+
     internal void UpdateResults(Query query, Listings? results, string message)
     {
         updating = true;
@@ -128,6 +162,8 @@ sealed class TradeWindow : Form
         site.Enabled = link != null;
         offers.Items.Clear();
         if (results == null) return;
+        if (!dirty && results.Offers.FirstOrDefault() is { } first)
+            summary.Text = $"First listing: {first.Amount:0.########} {first.Currency} · {message}";
         foreach (var offer in results.Offers)
             offers.Items.Add(new ListViewItem(new[]{offer.Amount.ToString("0.########"),offer.Currency,offer.Name,offer.Seller}));
     }

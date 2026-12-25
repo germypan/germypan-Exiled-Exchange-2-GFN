@@ -211,15 +211,16 @@ internal sealed partial class BridgeWindow
         bool read = false;
         bool onPrimary = true;
         ocrButton.Enabled = false;
-        if (manualScan && WindowState != FormWindowState.Minimized)
-        {
-            WindowState = FormWindowState.Minimized;
-        }
+        // The main window can contain the previous item or price. Do not OCR it,
+        // even when a shortcut is fired from the browser with the window pinned.
+        bool minimize = Visible && WindowState != FormWindowState.Minimized &&
+            (manualScan || Screen.PrimaryScreen is { } primary && Bounds.IntersectsWith(primary.Bounds));
+        if (minimize) WindowState = FormWindowState.Minimized;
         notice.Text = "Reading tooltip on the primary monitor…";
         SetOcrState(manualScan ? "OCR in 3 s" : "Reading OCR",Skin.Accent,true);
         try
         {
-            await Task.Delay(manualScan ? 3000 : 90,token);
+            await Task.Delay(manualScan ? 3000 : minimize ? 220 : 90,token);
             if (!Active()) return;
             var bounds = IconWindow.PrimaryBounds;
             if (manualScan) cursor = Cursor.Position;
@@ -281,10 +282,8 @@ internal sealed partial class BridgeWindow
             if (!closing) ocrButton.Enabled = true;
             if (!closing && !token.IsCancellationRequested && stateUntil==long.MaxValue)
                 SetOcrState("Scan interrupted",Skin.Accent);
-            if (manualScan && !closing && !fromBar)
-            {
-                if (!read || league.Length==0) WindowState = FormWindowState.Normal;
-            }
+            if (!closing && minimize && !fromBar && (!read || league.Length==0) && manualScan)
+                WindowState = FormWindowState.Normal;
         }
     }
 
@@ -294,7 +293,7 @@ internal sealed partial class BridgeWindow
     void OpenResults()
     {
         if (results == null || results.IsDisposed) return;
-        if (!results.Visible) results.Show(this);
+        if (!results.Visible) results.Show();
         results.WindowState = FormWindowState.Normal;
         results.Activate();
     }
@@ -341,33 +340,60 @@ internal sealed partial class BridgeWindow
         var league = marketLeague.Text;
         bool Fresh() => !closing && AutoLookup.Current(receipt, inbox, token);
         if (!Fresh()) return;
-        if (marketLeague.SelectedIndex < 0)
+        Query? query = prepared;
+        var market = !refine && AutoLookup.Route(item) == LookupKind.Market;
+        var automaticOverlay = item.FromScreen || (mode == GameClient.Local && !ContainsFocus);
+        void ShowPanel()
         {
-            Present("Select a league in OrbScope.", cursor);
-            return;
+            showResults.Enabled = true;
+            if (results is not {IsDisposed:false, Visible:false}) return;
+            if (!automaticOverlay && (ContainsFocus || relay != null && mode == GameClient.None))
+                OpenResults();
+            else if (preferences.FullResults)
+                results.ShowOverlay(cursor,BarBounds);
         }
-        notice.Text = $"Searching: {item.Label}…";
-        Query? query = null;
         try
         {
-            if (!refine && AutoLookup.Route(item) == LookupKind.Market)
+            if (market)
+            {
+                // Show the item immediately, not just a transient toast after the network request.
+                var estimateQuery = new Query(default,[],null,0);
+                results = new TradeWindow(item.Label,estimateQuery,_=>{});
+                results.Restyle(preferences);
+                results.UpdateEstimate(marketLeague.SelectedIndex < 0 ? "Select a league in OrbScope." : "Looking up " + league + "…");
+                ShowPanel();
+            }
+            if (marketLeague.SelectedIndex < 0)
+            {
+                Present("Select a league in OrbScope.", cursor, results is not {Visible:true});
+                return;
+            }
+            notice.Text = $"Searching: {item.Label}…";
+            if (market)
             {
                 string? price = null;
                 try { price = await prices.Exact(item.Name, league, token); }
                 catch (Exception) when (!token.IsCancellationRequested) { }
                 if (!Fresh()) return;
-                if (price != null) { Present(price,cursor); return; }
+                if (price != null)
+                {
+                    if (results is {IsDisposed:false}) results.UpdateEstimate(price);
+                    Present(price,cursor,results is not {Visible:true});
+                    return;
+                }
+                // No exact estimate: use the normal trade search, not an empty estimate panel.
+                results?.Dispose();
+                results = null;
+                showResults.Enabled = false;
             }
-            query = prepared ?? await engine.Parse(item,league,edits,token);
+            query ??= await engine.Parse(item,league,edits,token);
             if (!Fresh()) return;
             if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",preferences.Hotkey));
             if (results == null || results.IsDisposed)
                 results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true));
             results.Restyle(preferences);
-            showResults.Enabled = true;
             results.UpdateResults(query,null,"Looking up listings in " + league + "…");
-            if (ContainsFocus || relay != null && mode == GameClient.None) OpenResults();
-            else if (preferences.FullResults && !results.Visible) results.ShowOverlay(cursor,BarBounds);
+            ShowPanel();
             var found = await trade.Search(league,query,token);
             if (!Fresh()) return;
             var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} unrecognized lines";
@@ -387,7 +413,7 @@ internal sealed partial class BridgeWindow
             var message = ex is TradeError error ? error.Message :
                 "Search unavailable. Check your connection and league.";
             if (query != null && results is { IsDisposed:false }) results.UpdateResults(query,null,message);
-            Present(message,cursor);
+            Present(message,cursor, results is not {Visible:true});
         }
     }
 

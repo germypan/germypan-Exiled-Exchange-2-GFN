@@ -88,6 +88,24 @@ public static class ScreenReader
                 if (m.y-other.y>0 && m.y-other.y<=w/4 && Math.Abs(m.left-other.left)<w/5 && Math.Abs(m.right-other.right)<w/5)
                     top=Math.Min(top,other.y);
             int bottom=Math.Min(frame.Height,top+Math.Min(w*3,1700));
+            // An image of trade results may contain several stacked headers on
+            // the same dark background. Use the next pair of borders as a hard
+            // stop instead of merging every item into one OCR crop.
+            bool stacked=false;
+            foreach (var other in marks)
+            {
+                if (Math.Abs(other.y-top)<w/3 || Math.Abs(other.left-m.left)>w/5 ||
+                    Math.Abs(other.right-m.right)>w/4) continue;
+                if (!marks.Any(b=>b.y>other.y+w/32 && b.y<=other.y+w/6 &&
+                    Math.Abs(b.left-other.left)<w/8 && Math.Abs(b.right-other.right)<w/8)) continue;
+                if (other.y>top && other.y<bottom)
+                {
+                    bottom=other.y;
+                    stacked=true;
+                }
+                else if (other.y<top) stacked=true;
+            }
+            if (pointed && stacked && (y<top || y>=bottom)) continue;
             int gap=0;
             for (int i=top+Math.Min(w/3,100);i<bottom;i++)
             {
@@ -101,7 +119,8 @@ public static class ScreenReader
                 if (gap>Math.Max(12,w/20)) { bottom=i-gap+1; break; }
             }
             if (bottom-top<w/4 || (pointed && (y<top-w/2 || y>bottom+w/2))) continue;
-            bands.Add(new(m.left+6,top+Math.Clamp(w/60,4,10),m.right-6,bottom));
+            int inset=stacked ? w/6 : 6;
+            bands.Add(new(m.left+inset,top+Math.Clamp(w/60,4,10),m.right-inset,bottom));
             if (bands.Count==(pointed ? 1 : 2)) break;
         }
         if (pointed && bands.Count==0)
@@ -175,7 +194,7 @@ public static class ScreenReader
 
     static Crop Prepare(SKBitmap frame, SKRectI region, CancellationToken token)
     {
-        int scale=region.Width<420 && (long)region.Width*region.Height<=1500000 ? 2 : 1;
+        int scale=region.Width<500 && (long)region.Width*region.Height<=1500000 ? 2 : 1;
         using var piece = new SKBitmap();
         if (!frame.ExtractSubset(piece,region)) throw new InvalidDataException();
         using var expanded = piece.Resize(new SKImageInfo(region.Width*scale,region.Height*scale),
