@@ -38,6 +38,10 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Novità della 0.6.27**
 
+- **Filtri** — Le mod riconosciute sono selezionate e ordinate per classe. La tacca azzurra mostra il valore del tuo oggetto quando sono disponibili gli estremi. Per ampliare la ricerca usa **EE2 → EE2 default mods** o deseleziona alcuni filtri.
+- **OCR e DPS** — Il lettore combina due letture della stessa immagine e gestisce gli intervalli del tooltip avanzato. Il pulsante **OCR** mostra le righe incerte escluse dalla ricerca. Le armi mostrano i DPS quando sono disponibili danni e velocità.
+- **Overlay** — Un clic fuori dalla finestra chiude i risultati. Sul client nativo OrbScope intercetta D e S nelle combinazioni Ctrl+Alt+D e Ctrl+Alt+S per evitare movimenti involontari.
+
 - **Prezzi** — In **Settings → Prices · F6** scegli **Currency icons** per visualizzare le icone di Divine, Exalted e Chaos oppure **Abbreviations** per le sigle. Premi **Save**. Le sigle restano visibili finché le icone di poe.ninja non sono disponibili.
 - **GeForce NOW** — il lettore ora riconosce i titoli degli oggetti magici su una riga, come Incandescent Flowing Raiment. La ricerca usa la base individuata da EE2.
 

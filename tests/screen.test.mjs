@@ -167,6 +167,139 @@ try {
     verify(JSON.parse(proc.stdout))
     console.log('Screen capture → local OCR → EE2 filters OK')
   }
+  const aligned=rows=>rows.map(([text,x,y,w,h])=>({text,x,y,w,h}))
+  const gloves=aligned([
+    ["BRAMBLE CLUTCHES",995,9,186.5,17],
+    ["COMMANDER GAUNTLETS",965.5,32,243.5,17],
+    ["GLOVES",1059,70,58.5,14],
+    ["QUALITY: +18%",1030,92,117,16.5],
+    ["ARMOUR: 111",1033,115,106,14],
+    ["EVASION RATING: 100",1003.5,137,170.5,14],
+    ["REQUIRES: LEVEL 70, 48 STR, 48 DEX",949,167.5,278,16.5],
+    ["+12 TO DEXTERITY",1017.5,199,140.5,14],
+    ["ADDS 2 TO 44 LIGHTNING DAMACE TO ATTACKS",901,229.5,373,15.5],
+    ["+146 TO MAXIMUM LIFE",994,252,187,15],
+    ["+117 TO MAXIMUM MANA",985,275,206,15],
+    ["+33% TO FIRE RESISTANCE",986,297,203,15],
+    ["GAIN 44 MANA PER ENEMY KILLED",952.5,319,268.5,15],
+    ["+39% TO COLD RESISTANCE",980.5,342,213.5,15]
+  ])
+  const enhanced=aligned([
+    ["+12 TO DEXTERITY",1017.5,199,140.5,14],
+    ["ADDS 2 TO 44 LIGHTNING DAMAGE TO ATTACKS",901,229.5,373,15.5],
+    ["+146 TO MAXIMUM LIFE",993.5,251.5,187,15.5],
+    ["+117 TO MAXIMUM MANA",984.5,275,206.5,15],
+    ["+33% TO FIRE RESISTANCE",985.5,296.5,203,16],
+    ["GAIN 44 MANA PER ENEMY KILLED",952,318.5,269,16],
+    ["+39% TO COLD RESISTANCE",980.5,341.5,213.5,16]
+  ])
+  for(const positioned of [gloves,gloves.slice(0,8),gloves.map(l=>l.y>220?{...l,text:'????'}:l)]) {
+    const g=await globalThis.orbQuery({league,positioned,enhanced,target:'Items'})
+    assert.equal(g.unknown,0)
+    assert.ok(g.screenText.includes('Rarity: Rare'))
+    assert.equal(g.mods.filter(m=>m.tag==='explicit').length,7)
+    assert.ok(g.screenText.includes('+39% to Cold Resistance'))
+  }
+  const normal=await from(['COMMANDER GAUNTLETS','GLOVES','ARMOUR: 111','EVASION RATING: 100'])
+  assert.ok(normal.screenText.includes('Rarity: Normal'))
+  const coat=await from(['BRISKWRAP','RHOAHIDE COAT','BODY ARMOUR','EVASION RATING: 200',
+    '+35 TO DEXTERITY','100% INCREASED EVASION RATINC','+30% TO COLD RESISTANCE',
+    'CONSUME A CORPSE IN YOUR PRESENCE EVERY 3 SECONDS',
+    '50% CHANCE TO GAIN A FRENZY CHARGE','WHEN YOU CONSUME A CORPSE'])
+  assert.ok(coat.screenText.includes('Rarity: Unique'))
+  assert.equal(coat.mods.length,5)
+  assert.equal(coat.unknown,0)
+  const advanced=['BROOD COAT','UTZAAL CUIRASS','RELIC | BOOYARMOUR: ITEM LEVEL 82',
+    'QUALITY: +20%','ARMOUR: 2591','REQUIRES: LEVEL 75, 121 STR',
+    '21(15-25)% INCREASED ARMOUR','36% INCREASED ARMOUR, EVASION AND ENERGY SHIELD',
+    '31(30-40)% INCREASED STUN THRESHOLD','+205(191-221) TO ARMOUR','75(68–79)% INCREASED ARMOUR',
+    '+90(76-95) TO ARMOUR','+29(26-30)% TO LIGHTNING RESISTANCE','+34(31-35)% TO FIRE RESISTANCE',
+    '11.1(9.1-13) LIFE RECENERATION PER SECOND','CORRUPTED']
+  const alt=await from(advanced)
+  assert.equal(alt.unknown,0)
+  const boundsOf=(q,name)=>{const m=q.mods.find(m=>m.name===name);return [m.roll,m.low,m.high]}
+  assert.deepEqual(boundsOf(alt,'#% to Lightning Resistance'),[29,26,30])
+  assert.deepEqual(boundsOf(alt,'# Life Regeneration per second'),[11.1,9.1,13])
+  assert.deepEqual(boundsOf(alt,'# to Armour'),[295,267,316])
+  assert.deepEqual(boundsOf(alt,'Armour: #'),[2591,undefined,undefined])
+  const positionedAlt=await globalThis.orbQuery({league,positioned:advanced.map((text,i)=>({text,x:150,y:i*22,w:200,h:16}))})
+  assert.deepEqual(boundsOf(positionedAlt,'#% to Lightning Resistance'),[29,26,30])
+  assert.equal(alt.screenText.split('--------').at(-2).trim().split('\n').length,9)
+  assert.ok(alt.screenText.includes('11.1 Life Regeneration per second'))
+  assert.ok(alt.screenText.includes('+29% to Lightning Resistance'))
+  assert.ok(alt.screenText.includes('Item Level: 82'))
+  assert.ok(alt.screenText.includes('Corrupted'))
+  assert.deepEqual(alt.body,(await from(advanced.map(l=>l.replace(/\([^)]+\)/g,'')))).body)
+  const clippedCoat=['BRISKWRAP','RHOAHIDE COAT','EZOMYTE BODY ARMOUR','EVASION RATING: 314',
+    'REQUIRES: LEVEL 22, 37 DEX','87% INCREASED EVASION RATING','+29 TO DEXTERITY',
+    '+300/0 TO COLD RESISTANCE','GAIN DEFLECTION RATING EQUAL TO 28% OF EVASIO',
+    'CONSUME A CORPSE IN YOUR PRESENCE EVERY 3 SE',"F'50/o CHANCE TO GAIN A FRENZY CHARGE WHEN YOU CONS",
+    'GAIN 3 LIFE FIASk CHARGES WHEN YOU CONSUME A','• N 1 MANA FLASK CHARGES WHEN YOU CONSUME']
+  const recovered=await from(clippedCoat)
+  assert.equal(recovered.mods.length,7)
+  assert.deepEqual(recovered.unread,['#% chance to gain a Frenzy Charge when you Consume a Corpse'])
+  assert.ok(!recovered.screenText.includes('Frenzy'))
+  clippedCoat[10]='25% CHANCE TO GAIN A FRENZY CHARGE WHEN YOU CONSUME A CORPSE'
+  const full=await from(clippedCoat)
+  assert.equal(full.mods.length,8)
+  assert.equal(full.unknown,0)
+  const longRows=['DOOM LOOP','RUBY RING',...Array(105).fill('+1 TO DEXTERITY'),'+22 TO MAXIMUM LIFE']
+    .map((text,i)=>({text,x:150,y:i*22,w:200,h:16}))
+  const longResult=await globalThis.orbQuery({league,positioned:longRows})
+  assert.equal(longResult.screenText.match(/to Dexterity/g).length,105)
+  assert.ok(longResult.screenText.includes('+22 to maximum Life'))
+
+  // GFN sword: right-hand range starts above the label, and OCR fuses "5 TO".
+  const weaponRows=[
+    ["AGONY SCALPEL",366.5,9,148.5,17],
+    ["KALGUURAN SHORTSWORD",316.5,32,249.5,17],
+    ["ONE HAND SWORD",364,70,152,14],
+    ["QUALITY: +20%",382,92,117,16.5],
+    ["PHYSICAL DAMAGE: 42-89",341,115,199,15],
+    ["6-213",538.5,136.5,41,15.5],
+    ["ELEMENTAL DAMAGE: 90-135,",303.5,137,228.5,16],
+    ["CRITICAL HIT CHANCE: 6.00%",324,159,233,14],
+    ["ATTACKS PER SECOND: 1.50",335,182,211.5,15],
+    ["REQUIRES: LEVEL 73, 76 STR, 92 DEX",302.5,212.5,277.5,16.5],
+    ["ADDS 1 TO 30 LIGHTNING DAMACE",301.5,243.5,275.5,16],
+    ["GAIN 35 LIFE PER ENEMY KILLED",315,265.5,250,15.5],
+    ["+1 TO MAXIMUM SOCKETS",338,297,205,14],
+    ["ADDS 90 TO 135 FIRE DAMACE",319.5,328,238.5,15],
+    ["ADDS STO 183 LIGHTNING DAMACE",298,349.5,284,15.5],
+    ["LEECHES 6.34% OF PHYSICAL DAMAGE AS MANA",254.5,372.5,372.5,15.5],
+    ["GAIN 14 MANA PER ENEMY KILLED",305.5,395,268.5,15.5],
+    ["HITS WITH THIS WEAPON PENETRATE 24% FIRE RESISTANCE",205.5,416.5,470.5,15.5],
+    ["+2 TO LEVEL OF ALL ATTACK SKILLS",307,438.5,268,14.5]
+  ].map(([text,x,y,w,h])=>({text,x,y,w,h}))
+  const damaged=weaponRows.map(l=>({...l,text:l.text.replace('PHYSICAL DAMAGE: 42-89','PHYSICAL DAMAC&42-8P')
+    .replace('ATTACKS PER SECOND: 1.50','ATTACKS PERI SECONDi. 11,50')
+    .replace('ELEMENTAL DAMAGE: 90-135','LEMENTAL DAMAGE: 90435')
+    .replace('ADDS STO','DDS 5 TO')}))
+  const enhancedWeapon=[{text:'PHYSICAL DAMAGE:',x:340,y:115,w:150,h:14},
+    {text:'42-89',x:495,y:115,w:42,h:15},{text:'ATTACKS PER SECOND: 1.50',x:335,y:182,w:211,h:15}]
+  const defaults={league,grouped:true,options:{all:true}}
+  const sorted=await globalThis.orbQuery({...defaults,positioned:damaged,enhanced:enhancedWeapon,target:'Items'})
+  assert.equal(sorted.totalDps,431.25)
+  assert.equal(sorted.unknown,0)
+  assert.ok(sorted.mods.every(m=>m.enabled))
+  assert.deepEqual(sorted.mods.map(m=>m.tag),[...Array(5).fill('property'),'rune','rune','implicit',...Array(6).fill('explicit')])
+  const edited=sorted.mods.map(m=>({index:m.index,enabled:m.index!==6,min:m.min==null?null:+m.min,max:m.max==null?null:+m.max}))
+  const changed=await globalThis.orbQuery({...defaults,text:sorted.screenText,fromScreenItem:true,edits:edited})
+  assert.deepEqual(changed.mods.filter(m=>!m.enabled).map(m=>m.name),['Adds # to # Lightning Damage'])
+  const weapon=await globalThis.orbQuery({league,positioned:weaponRows,target:'Items'})
+  assert.equal(weapon.unknown,0)
+  assert.equal(weapon.mods.find(m=>m.name==='Total DPS: #').min,'431')
+  assert.equal(weapon.mods.find(m=>m.name==='Elemental DPS: #').min,'333')
+  assert.equal(weapon.mods.filter(m=>m.tag!=='property').length,9)
+  const lightning=weapon.mods.filter(m=>m.name.includes('Lightning Damage'))
+  assert.deepEqual(lightning.map(m=>m.tag),['rune','explicit'])
+  assert.ok(lightning.every(m=>!m.enabled))
+  const edits=weapon.mods.map(m=>({index:m.index,enabled:m.enabled,min:m.min==null?null:+m.min,max:m.max==null?null:+m.max}))
+  const replay=()=>globalThis.orbQuery({league,text:weapon.screenText,fromScreenItem:true,edits})
+  assert.deepEqual((await replay()).body,weapon.body)
+  edits[lightning[0].index].enabled=true
+  assert.ok((await replay()).body.query.stats[0].filters.some(f=>f.id.startsWith('rune.')&&!f.disabled))
+
   console.log('Tooltip, partial modifiers, unique, waystone, currency, ambiguity and rejection OK')
   process.exit(0)
 } catch(e) { console.error(e); process.exit(1) }

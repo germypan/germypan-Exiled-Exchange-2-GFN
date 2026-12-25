@@ -12,6 +12,20 @@ internal sealed record ScreenLine(string Text, double X, double Y, double W, dou
 
 internal static class MaxOverlayOcr
 {
+    // Violet text is low contrast in luminance, but bright in the blue channel.
+    // Re-read the same capture without the red and green background detail.
+    internal static async Task<ScreenLine[]> ReadModifiers(SKBitmap frame,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var filtered = new SKBitmap(frame.Width,frame.Height);
+        using (var canvas = new SKCanvas(filtered))
+        using (var filter = SKColorFilter.CreateColorMatrix(new float[] {
+            0,0,1.6f,0,-0.37f, 0,0,1.6f,0,-0.37f, 0,0,1.6f,0,-0.37f, 0,0,0,1,0 }))
+        using (var paint = new SKPaint { ColorFilter=filter })
+            canvas.DrawBitmap(frame,0,0,paint);
+        return await Read(filtered,token).ConfigureAwait(false);
+    }
+
     internal static async Task<ScreenLine[]> Read(SKBitmap frame, CancellationToken token,bool separateWords=false)
     {
         token.ThrowIfCancellationRequested();

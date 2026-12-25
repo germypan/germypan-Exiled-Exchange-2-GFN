@@ -5,6 +5,26 @@ namespace Gfn;
 sealed class TradeWindow : Form
 {
     readonly bool itemOverlay;
+    OverlayInput? outside;
+    ContextMenuStrip? openMenu;
+    bool overlay;
+    internal bool Dismissed {get;private set;}
+    internal bool InsideOverlay(Point point) => Bounds.Contains(point) ||
+        openMenu is {Visible:true} menu && menu.Bounds.Contains(point);
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        outside?.Dispose();
+        outside=null;
+        if(!overlay) return;
+        Dismissed=!Visible;
+        if(Visible) outside=OverlayInput.Outside(this);
+    }
+    protected override void Dispose(bool disposing)
+    {
+        if(disposing) {outside?.Dispose(); outside=null;}
+        base.Dispose(disposing);
+    }
     internal event Action<ItemPanelSize>? PanelResized;
     ItemPanelSize? preferred;
     Size beforeResize;
@@ -76,6 +96,7 @@ sealed class TradeWindow : Form
     bool updating, dirty;
     internal SearchOptions Options { get; private set; } = new();
     readonly Button ee2 = new() { Text="EE2 ▾", AutoSize=true };
+    readonly Mod[] unread;
     Query current = null!;
     void SearchMenu(Action<FilterEdit[]?> search)
     {
@@ -114,16 +135,19 @@ sealed class TradeWindow : Form
             Choice(name,current.Listing==id,Options with { Listing=id },true);
         menu.Items.Add(new ToolStripSeparator());
         Choice(Options.Collapse ? "Show all sellers' listings" : "Group by seller",false,Options with { Collapse=!Options.Collapse },true);
+        openMenu=menu;
+        menu.Closed+=(_,_)=>openMenu=null;
         menu.Show(ee2,new Point(0,ee2.Height));
     }
 
     internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search, bool itemOverlay=false)
     {
         this.itemOverlay = itemOverlay;
+        unread=(query.Unread??[]).Select(line=>new Mod(-1,line,false,null,null,Tag:"unread")).ToArray();
         filters = new FilterGrid(query.Mods);
         foreach (var scroll in filters.Controls.OfType<ScrollBar>()) ThemeScroll(scroll);
         ThemeScroll(offers);
-        Text = "OrbScope · " + label;
+        Text = "OrbScope · OCR7 · " + label;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -140,11 +164,25 @@ sealed class TradeWindow : Form
         ee2.Visible=query.Presets is { Length: >0 };
         ee2.Click += (_,_) => SearchMenu(search);
         buttons.Controls.AddRange([ee2, apply, reset, site, dismiss]);
+        if(query.ScreenText is string captured) {
+            var details=new Button {Text="OCR",AutoSize=true};
+            details.Click+=(_,_)=> {
+                using var dialog=new Form {Text="OrbScope · OCR7",StartPosition=FormStartPosition.CenterParent,
+                    Width=680,Height=550,ShowInTaskbar=false};
+                dialog.Controls.Add(new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
+                    Dock=DockStyle.Fill,BackColor=Skin.Panel,ForeColor=Skin.Text,Font=Font,
+                    Text=(captured+(unread.Length==0?"":"\nUnconfirmed · excluded from trade\n"+
+                        string.Join("\n",unread.Select(m=>m.Name)))).ReplaceLineEndings()});
+                dialog.ShowDialog(this);
+            };
+            buttons.Controls.Add(details);
+        }
         dismiss.Click += (_,_)=> Hide();
         apply.Tag = true;
         summary.Tag = "muted";
         var header = new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
-        header.Paint += (_,e) => Skin.Banner(e.Graphics,header.ClientRectangle,label);
+        var heading=query.TotalDps is >0 ? $"{label}   ·   {query.TotalDps:0.##} DPS" : label;
+        header.Paint += (_,e) => Skin.Banner(e.Graphics,header.ClientRectangle,heading);
         offers.GridLines = false;
         offers.OwnerDraw = true;
         offers.DrawColumnHeader += (_,e) =>
@@ -274,6 +312,7 @@ sealed class TradeWindow : Form
     {
         var area = Screen.FromPoint(cursor).WorkingArea;
         StartPosition = FormStartPosition.Manual;
+        overlay=true;
         overlayBar=bar;
         if (itemOverlay) FitItems(area);
         else Size = new Size(Math.Min(Width,area.Width-24),Math.Min(Height,area.Height-40));

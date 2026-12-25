@@ -1,5 +1,5 @@
 import { magicBasetype } from '@/parser/magic-name'
-import { nameMatcher } from './name-match'
+import { nameMatcher, distance } from './name-match'
 import { ITEMS_ITERATOR, STATS_ITERATOR } from '@/assets/data'
 import { tryParseTranslation } from '@/parser/stat-translations'
 import { ModifierType } from '@/parser/modifiers'
@@ -13,7 +13,17 @@ const listingUI=(s:string)=>/^(?:asking price\s*:|fee\s*:|(?:.*\s)?listed\s+\d+\
 const pricedAmount=(s:string)=>/^(?:[~≈-]?\s*)?\d+(?:[.,]\d+)?\s*(?:[x×*]|[|:])?\s*(?:[a-z]+\s+){1,4}orbs?$/i.test(s)
 const key=(s:string)=>s.toLowerCase().replace(/[^a-z0-9%]/g,'')
 const norm=(s:string)=>s.toLowerCase().replace(/[+-]?\d+(?:\.\d+)?/g,'#').replace(/[^a-z%#]/g,'')
-const clean=(s:string)=>s.trim().replace(/\s+/g,' ').replace(/([+\-])\s+(?=\d)/g,'$1').replace(/\s+%/g,'%').replace(/[.,;]+$/,'')
+// Alt exposes the roll interval after each value, including decimal and
+// two-endpoint mods. Remove only numeric intervals, before token counting.
+const clean=(s:string)=>s.trim()
+  .replace(/^\W*lemental damage:/i,'Elemental Damage:')
+  .replace(/^equires:/i,'Requires:')
+  .replace(/^X?DDS (?=\d+ TO )/i,'Adds ')
+  .replace(/\bdamace\b/gi,'Damage')
+  .replace(/^critical hit chance:\s*([\d.]+%)\)$/i,'Critical Hit Chance: $1')
+  .replace(/(\d)\s*\(\s*[+-]?\d+(?:[.,]\d+)?\s*[%]?\s*[-–—]\s*[+-]?\d+(?:[.,]\d+)?%?\s*\)/g,'$1')
+  .replace(/^.*\bITEM LEVEL\s*:?\s*(\d{1,3})$/i,'Item Level: $1')
+  .replace(/\s+/g,' ').replace(/([+\-])\s+(?=\d)/g,'$1').replace(/\s+%/g,'%').replace(/[.,;]+$/,'')
 const props=['Item Level','Monster Level','Quality','Armour','Evasion Rating','Energy Shield','Physical Damage','Elemental Damage','Chaos Damage','Critical Hit Chance','Attacks per Second','Block Chance','Spirit','Level','Stack Size','Sockets','Requires']
 const properties=new Map(props.map(p=>[key(p),p]))
 const categories=new Map([['Focus','Foci'],['Ring','Rings'],['Amulet','Amulets'],['Body Armour','Body Armours'],['Map','Waystones'],['Waystone','Waystones'],['Boots','Boots'],['Gloves','Gloves'],['Jewel','Jewels'],['Helmet','Helmets'],['Belt','Belts'],['Currency','Currency'],['UncutSkillGem','Uncut Skill Gems']])
@@ -122,8 +132,32 @@ function splitTitle(line:string) {
   }
   return [s]
 }
-function mod(line:string) {
-  const candidates=modifiers.get(norm(line))
+// Corrections must preserve the numeric slots, signs, percentages and word
+// context. Discard ties rather than guessing between different trade stats.
+const spellings=new Map<string,string[]>()
+function closestModifier(id:string) {
+  if(id.length<10 || id.length>120 || !id.includes('#')) return
+  const shape=(s:string)=>s.replace(/[a-z]/g,'')
+  if(!spellings.size) for(const key of modifiers.keys()) {
+    const group=shape(key)
+    if(!spellings.has(group)) spellings.set(group,[])
+    spellings.get(group)!.push(key)
+  }
+  const limit=id.length>=20?2:1
+  let best='', score=limit+1
+  for(const candidate of spellings.get(shape(id))??[]) {
+    if(Math.abs(candidate.length-id.length)>limit || candidate[0]!==id[0] ||
+       candidate.split('#').some((part,i)=>!part!==!id.split('#')[i])) continue
+    const d=distance(id,candidate)
+    if(d>limit) continue
+    if(d<score) {best=candidate; score=d}
+    else if(d===score) best=''
+  }
+  return best ? modifiers.get(best) : undefined
+}
+function mod(line:string, fuzzy=false) {
+  const id=norm(line)
+  const candidates=modifiers.get(id) ?? (fuzzy ? closestModifier(id) : undefined)
   if(!candidates || candidates.size!==1) return
   const values=line.match(/[+-]?\d+(?:\.\d+)?/g)??[]
   const pattern=[...candidates][0]
@@ -132,11 +166,65 @@ function mod(line:string) {
   const value=pattern.replace(/#/g,()=>values[i++])
   if(tryParseTranslation({string:value,unscalable:false},ModifierType.Explicit)) return value
 }
+// A tooltip edge can hide the end of a long line. Only complete a unique
+// dictionary prefix when all numeric positions are already visible.
+function clippedStat(text:string) {
+  const part=norm(text.replace(/^[^0-9a-z]*n (?=\d+ (?:life|mana) flask charges)/i,'Gain '))
+  if(part.length<24 || !part.includes('#')) return
+  const hits:string[]=[]
+  for(const [id,patterns] of modifiers) {
+    // The left edge can be hidden behind another window. Require a unique
+    // suffix with every numeric slot intact and a short missing prefix.
+    if(id.length>part.length && id.length<=part.length+14 && patterns.size===1 &&
+       id.endsWith(part) && !/[#%]/.test(id.slice(0,-part.length))) {
+      const rolls=text.match(/[+-]?\d+(?:\.\d+)?/g)??[]
+      const complete=mod([...patterns][0].replace(/#/g,()=>rolls.shift()!))
+      if(complete) hits.push(complete)
+      continue
+    }
+    if(id.length<=part.length || id.length>part.length+16 || patterns.size!==1 ||
+       id.replace(/[a-z]/g,'')!==part.replace(/[a-z]/g,'') || !id.startsWith(part.slice(0,10))) continue
+    if(distance(part,id.slice(0,part.length))>1) continue
+    const values=text.match(/[+-]?\d+(?:\.\d+)?/g)??[]
+    const value=mod([...patterns][0].replace(/#/g,()=>values.shift()!))
+    if(value) hits.push(value)
+  }
+  if(hits.length===1) return hits[0]
+}
+// A damaged leading roll is never usable as a price filter. Retain the
+// matching modifier label for display if the remaining words identify it.
+function partialLabel(text:string) {
+  const words=text.match(/[a-z]{3,}(?:\s+[a-z]+){4,}/i)?.[0]
+  if(!words) return
+  const prefix=norm(words)
+  if(prefix.length<22) return
+  const labels=new Set<string>()
+  for(const [id,patterns] of modifiers) {
+    if(!/^#%?/.test(id) || !id.replace(/^#%?/,'').startsWith(prefix)) continue
+    for(const pattern of patterns) labels.add(pattern)
+  }
+  if(labels.size===1) return [...labels][0]
+}
+// Keep Alt roll metadata separate from the reconstructed clipboard and query.
+function observedRolls(input:string[]) {
+  const ranges:{name:string,value:number,min:number,max:number}[]=[]
+  for(const line of input) {
+    const matches=[...line.matchAll(/([+-]?\d+(?:\.\d+)?)\s*\(\s*([+-]?\d+(?:[.,]\d+)?)%?\s*[-–—]\s*([+-]?\d+(?:[.,]\d+)?)%?\s*\)/g)]
+    if(!matches.length) continue
+    const stat=mod(clean(line),true)
+    if(!stat || (stat.match(/\d+(?:\.\d+)?/g)??[]).length!==matches.length) continue
+    const mean=(i:number)=>matches.reduce((v,m)=>v+Number(m[i].replace(',','.')),0)/matches.length
+    const value=mean(1), min=mean(2), max=mean(3)
+    if(min<max && min<=value && value<=max)
+      ranges.push({name:norm(stat),value,min,max})
+  }
+  return ranges
+}
 export function fromScreen(input:string[]) {
   index()
   const magic=magicTitle(input[0]??'')
   if(magic) input=[magic.base,...input.slice(1)]
-  const lines=input.slice(0,100).map(clean).filter(x=>x.length>0&&x.length<180)
+  const lines=input.map(clean).filter(x=>x.length>0&&x.length<180)
     .flatMap((line,i)=>i<6 ? splitTitle(line) : [line])
   // Windows OCR may separate the coloured damage ranges into different lines.
   for(let n=0;n<lines.length;n++) {
@@ -182,6 +270,7 @@ export function fromScreen(input:string[]) {
   const label=unique?.name || (rarity==='Rare' ? title.replace(/[^a-zA-Z '-]/g,'').trim():'')
   if(rarity==='Rare' && (!label||label.length>65||label===base.name)) return
   if(!unique && candidates.some(x=>x.i>i && x.entries[0].namespace==='ITEM' && x.entries[0].name!==base.name)) return
+  let partialElemental=''
   const raw:string[]=[]
   const requirements:string[]=[]
   const itemLevel:string[]=[]
@@ -189,8 +278,11 @@ export function fromScreen(input:string[]) {
   let apsCorrected=false
   const affixes:string[]=[]
   const flags:string[]=[]
+  const unread:string[]=[]
   let missed=0
-  for(const line of lines.slice(i+1)) {
+  for(let n=i+1;n<lines.length;n++) {
+    const line=lines[n]
+    if(unique && affixes.length && /^["'“‘]/.test(line)) break
     if(/^corrupted$/i.test(line)) {flags.push('Corrupted'); continue}
     if(/^unidentified$/i.test(line)) {flags.push('Unidentified'); continue}
     if(listingNote(line) || /^~|^\(?[a-z]\/o\b/i.test(line)) break
@@ -222,6 +314,7 @@ export function fromScreen(input:string[]) {
         value=value.replace(/\s*[-–—]\s*/g,'-').replace(/,\s*/g,', ').replace(/\s*\(augmented\)$/i,'')
         if(!/^\d{1,5}-\d{1,5}(?:, \d{1,5}-\d{1,5}){0,2}$/.test(value) ||
             value.split(', ').some(range=>{const [lo,hi]=range.split('-').map(Number);return hi<lo})) {
+          if(field==='Elemental Damage') partialElemental=value
           missed++
           continue
         }
@@ -234,8 +327,43 @@ export function fromScreen(input:string[]) {
     }
     const text=line.replace(/^ADOS (\d+) TO /i,'Adds $1 to ')
       .replace(/\b(?:lffe|l1fe|iife)\b/gi,'Life').replace(/\bres[l1]stance\b/gi,'Resistance')
-    const stat=mod(text)
+      .replace(/(\d)0\/[o0](?=\s)/gi,'$1%')
+      .replace(/\bfiask\b/gi,'Flask')
+      .replace(/\bdamace\b/gi,'Damage')
+    if(/^\+?\d+ to maximum sockets$/i.test(text)) {
+      affixes.push(text.split(' ')[0]+' to maximum Sockets (implicit)')
+      continue
+    }
+    // Resolve a fused "5 TO" only when both endpoints agree with the
+    // displayed elemental range after earlier contributions of this type.
+    const fused=text.match(/^adds s\s*to (\d+) (fire|cold|lightning) damage$/i)
+    let corrected=text
+    if(fused) {
+      let lo=5, hi=Number(fused[1])
+      for(const prev of affixes) {
+        const pair=prev.match(/^Adds (\d+) to (\d+) (Fire|Cold|Lightning) Damage$/i)
+        if(pair && pair[3].toLowerCase()===fused[2].toLowerCase()) {
+          lo+=Number(pair[1]); hi+=Number(pair[2])
+        }
+      }
+      if(raw.some(r=>r.startsWith('Elemental Damage: ') && r.slice(18).split(', ').includes(lo+'-'+hi)))
+        corrected=text.replace(/^adds s\s*to/i,'Adds 5 to')
+    }
+    const stat=mod(corrected,true)
     if(!stat) {
+      // A long stat can wrap across several screen lines. Consume the next
+      // fragment only if the entire translation is an exact dictionary match.
+      let joined=text, wrapped=false
+      for(let end=n+1;end<lines.length && joined.length<180;end++) {
+        const part=lines[end]
+        if(listingNote(part) || part.includes(':') || mod(part)) break
+        joined+=' '+part
+        const complete=mod(joined)
+        if(complete) {affixes.push(complete); n=end; wrapped=true; break}
+      }
+      if(wrapped) continue
+      const recovered=clippedStat(corrected)
+      if(recovered) {affixes.push(recovered); continue}
       // Split a pair of joined modifiers only when both full translations match.
       const pieces=text.split(/\s+(?=[+-]?\d+(?:\.\d+)?%?\s+)/)
       if(pieces.length===2) {
@@ -244,13 +372,14 @@ export function fromScreen(input:string[]) {
       }
     }
     if(stat) affixes.push(stat)
-    else if (!currency&&!gem && /\d/.test(line) && /[a-z]{3}/i.test(line) && !/^requires|^level|^quality/i.test(line)) missed++
+    else if (!currency&&!gem && /\d/.test(line) && /[a-z]{3}/i.test(line) && !/^requires|^level|^quality/i.test(line)) {missed++; unread.push(partialLabel(line)??line)}
   }
-  if(!currency&&!gem&&!unique && !base.map && !affixes.length && !flags.includes('Unidentified')) return
+  const plain=rarity==='Normal' && !missed && raw.some(r=>/^(Armour|Energy Shield|Evasion Rating|Physical Damage|Elemental Damage|Block Chance):/.test(r))
+  if(!plain&&!currency&&!gem&&!unique && !base.map && !affixes.length && !flags.includes('Unidentified')) return
   // A fuzzy currency/gem must have independent evidence from the tooltip.
   if((currency||gem) && !raw.length && !affixes.length && !input.some(l=>dictionary(clean(l)).length))
     return
-  if(rarity==='Normal' && affixes.length && !base.map) return
+  if(rarity==='Normal' && affixes.length && !base.map && !plain) return
   if(rarity==='Normal' && base.map) rarity='Rare'
   const name=magic?.title ?? [label,base.name].filter(Boolean).join('\n')
   const itemClass=categories.get(category) ?? (gem?'Gems':category+'s')
@@ -259,7 +388,32 @@ export function fromScreen(input:string[]) {
   if(!raw.some(l=>l.startsWith('Attacks per Second: '))) {
     for(let n=raw.length-1;n>=0;n--) if(/^(Physical|Elemental) Damage:/.test(raw[n])) raw.splice(n,1)
   }
-  const parts=[['Item Class: '+itemClass,'Rarity: '+rarity,name],raw,requirements,sockets,itemLevel,affixes,flags].filter(x=>x.length)
+  // A dropped range separator can leave a joined string of digits. Recover
+  // only from exact local rolls with an independent intact range as anchor.
+  if(partialElemental && raw.some(l=>l.startsWith('Attacks per Second: ')) &&
+     !raw.some(l=>l.startsWith('Elemental Damage: '))) {
+    const totals=new Map<string,number[]>()
+    for(const line of affixes) {
+      const pair=line.match(/^Adds (\d+) to (\d+) (Lightning|Fire|Cold) Damage$/i)
+      if(!pair) continue
+      const sum=totals.get(pair[3])??[0,0]
+      totals.set(pair[3],[sum[0]+Number(pair[1]),sum[1]+Number(pair[2])])
+    }
+    const exact=[...totals.values()].map(v=>v.join('-'))
+    const pieces=partialElemental.split(', ')
+    const fixed=pieces.map(p=>exact.find(v=>v===p || (/^\d+$/.test(p) && distance(v.replace('-',''),p)<=1)))
+    if(pieces.length>1 && pieces.length===exact.length && pieces.some(p=>exact.includes(p)) &&
+       fixed.every(Boolean) && new Set(fixed).size===exact.length) {
+      raw.push('Elemental Damage: '+fixed.join(', '))
+      missed--
+    }
+  }
+  const implicit=affixes.findIndex(s=>s.endsWith(' (implicit)'))
+  const sections=implicit<0 ? [affixes] : [
+    affixes.slice(0,implicit).map(s=>s+' (rune)'),
+    [affixes[implicit]],affixes.slice(implicit+1)
+  ]
+  const parts=[['Item Class: '+itemClass,'Rarity: '+rarity,name],raw,requirements,sockets,itemLevel,...sections,flags].filter(x=>x.length)
   if(parts.length<2 && currency) parts.push(['Stack Size: 1/1'])
   if(parts.length<2) return
   const text=parts.map(x=>x.join('\n')).join('\n--------\n')+'\n'
@@ -271,7 +425,7 @@ export function fromScreen(input:string[]) {
   if(affixes.length && !item.statsByType.length) return
   const stack=lines.slice(i+1).map(l=>l.match(/^Stack Size\s*:\s*(\d+)\s*\/\s*(\d+)$/i)).filter(Boolean)
   const count=stack.length===1 && +stack[0]![1]>0 && +stack[0]![1]<=+stack[0]![2] && +stack[0]![2]<=99999 ? +stack[0]![1] : null
-  return {text,rarity,missed,affixes:affixes.length,apsCorrected,name:base.name,count}
+  return {text,rarity,missed,unread,ranges:observedRolls(input),affixes:affixes.length,apsCorrected,name:base.name,count}
 }
 
 // Port of MaxOverlay-POE2 v1.2.1, maxoverlay.py resolve_fullscreen.
@@ -280,10 +434,56 @@ export function fromScreen(input:string[]) {
 // valid item before a query can leave the app.
 export type PositionedLine = {text:string,x:number,y:number,w:number,h:number}
 export type Pointer = {x:number,y:number}
-export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[][] {
+// The blue-channel pass supplies only validated stat lines on the same frame.
+function recoverRows(input:PositionedLine[], extra:PositionedLine[]) {
+  const merged=input.slice()
+  // The colour pass can separate a weapon property from its numeric value.
+  // Match both coordinates and the property family before replacing bad OCR.
+  for(const label of extra) {
+    const header=clean(label.text).match(/^(Physical Damage|Attacks per Second):\s*(.*)$/i)
+    if(!header) continue
+    const physical=/^physical/i.test(header[1])
+    const valid=physical?/^\d{1,5}-\d{1,5}$/:/^[0-7][.,]\d{1,2}$/
+    const neighbours=extra.filter(v=>Math.abs(v.y-label.y)<label.h*.5 &&
+      v.x>=label.x+label.w-2 && v.x-label.x-label.w<label.h*1.5 && valid.test(v.text))
+    const value=header[2] || (neighbours.length===1 ? neighbours[0].text : '')
+    if(!valid.test(value)) continue
+    const family=physical?/^physical\s+dam/i:/^attacks\s+per/i
+    const old=merged.find(v=>Math.abs(v.y-label.y)<label.h*.6 && Math.abs(v.x-label.x)<label.h*2 && family.test(v.text))
+    if(old && !valid.test(old.text.split(':')[1]?.trim()??'')) old.text=header[1]+': '+value
+  }
+  for(const row of extra) {
+    const text=clean(row.text)
+    if(!/\d/.test(text) || !mod(text)) continue
+    const matches=merged.filter(l=>Math.abs(l.y+l.h/2-row.y-row.h/2)<Math.max(row.h,l.h)*.55 &&
+      Math.abs(l.x+l.w/2-row.x-row.w/2)<Math.max(28,row.w*.25))
+    if(!matches.length) merged.push(row)
+    else if(matches.length===1 && !mod(clean(matches[0].text)) && !matches[0].text.includes(':')) {
+      const current=matches[0]
+      if(mod(clean(current.text),true) && current.text.match(/\d+/g)?.join()!==text.match(/\d+/g)?.join()) continue
+      merged[merged.indexOf(current)]=row
+    }
+  }
+  return merged
+}
+export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:PositionedLine[]):string[][] {
   index()
-  const rows=input.slice(0,2000).filter(l=>l.h>0 && l.w>0 && l.text.length<180)
-    .map(l=>({...l,cx:l.x+l.w/2,cy:l.y+l.h/2,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
+  if(extra?.length) input=recoverRows(input,extra)
+  const rows=input.filter(l=>l.h>0 && l.w>0 && l.text.length<180)
+    .map(l=>({...l,cx:l.x+l.w/2,cy:l.y+l.h/2,original:l.text,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
+  // Coloured ranges can start slightly above their label. Join by geometry
+  // before the column detector discards short, off-centre fragments.
+  for(const a of rows.filter(r=>/^Elemental Damage:/i.test(r.text))) {
+    const ranges=rows.filter(b=>/^,?\s*\d{1,5}\s*[-–—]\s*\d{1,5}$/.test(b.text)
+      && Math.abs(b.cy-a.cy)<a.h*.5 && b.x>=a.x+a.w-2).sort((x,y)=>x.x-y.x)
+    for(const b of ranges) {
+      if(b.x-a.x-a.w>a.h*1.5 || !rows.includes(b)) break
+      a.text+=(/\d$/.test(a.text)?', ':' ')+b.text.replace(/^,\s*/,'')
+      a.w=b.x+b.w-a.x
+      a.cx=a.x+a.w/2
+      rows.splice(rows.indexOf(b),1)
+    }
+  }
   // Pair adjacent lines in the same column, not neighboring search results.
   for(let i=0;i<rows.length;i++) {
     const a=rows[i]
@@ -314,7 +514,7 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[
     if (visited.has(name)) continue
     const isCoin=dictionary(name.text).some(e=>e.craftable?.category==='Currency'||e.tradeTag)
     if(isCoin && priceHints.some(l=>Math.abs(l.cy-name.cy)<170 && Math.abs(l.cx-name.cx)<Math.max(180,l.w/2+45))) continue
-    const near=rows.filter(l=>l.y>=name.y-name.h && l.y<=name.y+820 && Math.abs(l.cx-name.cx)<360)
+    const near=rows.filter(l=>l.y>=name.y-name.h && Math.abs(l.cx-name.cx)<360)
     const previous=rows.filter(l=>l.y<name.y && Math.abs(l.cx-name.cx)<Math.max(28,name.w/2)
       && Math.abs(l.y+l.h-name.y)<l.h*1.8 && l.text.length<65 && !/[0-9%:]/.test(l.text)).pop()
     if(previous && !dictionary(previous.text).length && !near.includes(previous)) near.unshift(previous)
@@ -327,13 +527,12 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[
       if (l!==name && l!==previous && Math.abs(l.cx-name.cx)>Math.max(74,l.w/2+24,name.w/2)) continue
       if (l!==name && l!==previous && l.y>name.y && dictionary(l.text).length &&
         !(dictionary(name.text).some(x=>x.namespace==='UNIQUE') && l.y<=name.y+name.h*2.8)) break
-      tip.push(l.text)
+      tip.push(/\d\s*\(\s*[+-]?\d/.test(l.original) ? l.original : l.text)
       left=Math.min(left,l.x)
       right=Math.max(right,l.x+l.w)
       top=Math.min(top,l.y)
       visited.add(l)
       bottom=Math.max(l.y+l.h,bottom??0)
-      if(tip.length===100) break
     }
     if (tip.length>0) {
       // A naked currency label alongside a weapon is not proof of a currency tooltip.

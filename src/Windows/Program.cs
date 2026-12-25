@@ -23,6 +23,12 @@ internal static class Program
             }
             return;
         }
+        using var session=new Mutex(false,@"Local\OrbScope.Desktop",out var first);
+        if (!first)
+        {
+            MessageBox.Show("OrbScope is already running. Close it before opening another copy.", "OrbScope");
+            return;
+        }
         if (BridgeWindow.FirstRun()) Application.Run(new BridgeWindow());
     }
 }
@@ -387,6 +393,12 @@ internal sealed partial class BridgeWindow : Form
             separated[1].Text!="Chaos Orb") throw new InvalidOperationException("OCR word separation failed.");
         var keys = new Preferences();
         var functions = keys with { LocalItemKey=2,LocalCurrencyKey=3 };
+        var guard=new OverlayInput.Chord();
+        if(guard.Take(false,false,out _) || guard.Take(true,false,out _) ||
+           !guard.Take(false,true,out var firstPress) || !firstPress ||
+           !guard.Take(false,false,out var repeated) || repeated ||
+           !guard.Take(true,false,out _) || guard.Take(false,false,out _))
+            throw new InvalidOperationException("Native movement suppression failed.");
         foreach (var trigger in new[]{Keys.D,Keys.S})
         {
             var sequence=GameInput.CopySequence(trigger);

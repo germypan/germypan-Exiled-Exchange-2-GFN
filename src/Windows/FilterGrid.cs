@@ -25,7 +25,7 @@ sealed class FilterGrid : DataGridView
         foreach (var header in new[] {"Min","Max"})
             Columns.Add(new DataGridViewTextBoxColumn { HeaderText=header, MaxInputLength=20, Width=66,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment=DataGridViewContentAlignment.MiddleRight } });
-        Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Range", ReadOnly=true, Width=164 });
+        Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Range", ReadOnly=true, Width=190 });
         // Keep the edit and slider column indices stable across presets.
         Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Source", ReadOnly=true, Width=106 });
         Columns[5].DisplayIndex=1;
@@ -36,6 +36,7 @@ sealed class FilterGrid : DataGridView
 
     internal static (string Label,Color Ink) Source(Mod m) => m.Tag switch
     {
+        "unread" => ("OCR ?",Skin.Gold),
         "rune" or "added-rune" => ("Augment",Color.FromArgb(95,210,255)),
         "corrupted" => ("Corrupted",Color.FromArgb(255,123,110)),
         "variant" => ("Variant",Color.FromArgb(255,195,70)),
@@ -53,9 +54,20 @@ sealed class FilterGrid : DataGridView
         foreach (var m in mods)
         {
             string tag = m.Affix switch { "prefix"=>"Prefix   ·   ", "suffix"=>"Suffix   ·   ", _=>"" };
-            var row = Rows[Rows.Add(m.Enabled,m.Name.Trim(),m.Editable ? m.Min : "—",m.Editable ? m.Max : "—")];
+            var title=m.Name.Trim();
+            if (m.Roll is decimal actual)
+                title=title.Count(c=>c=='#')==1 ? title.Replace("#",actual.ToString("0.#####")) : $"{title}  ·  {actual:0.#####}";
+            var row = Rows[Rows.Add(m.Enabled,title,m.Editable ? m.Min : "—",m.Editable ? m.Max : "—")];
+            if(m.Tag=="unread") {
+                row.Cells[0].ReadOnly=true;
+                row.Cells[0].ToolTipText="Unconfirmed OCR. Excluded from trade.";
+            }
             row.Cells[4].ToolTipText = m.Editable ? "Drag either end. Move to the edge to clear the limit." : "No numeric range";
-            row.Cells[1].ToolTipText = tag + m.Name.Trim();
+            if (m.Roll is decimal roll)
+                row.Cells[4].ToolTipText=m.Low is decimal lo && m.High is decimal hi
+                    ? $"Item: {roll:0.#####}   ·   {lo:0.#####} – {hi:0.#####}   ·   {(roll-lo)/(hi-lo):P0}"
+                    : $"Item: {roll:0.#####}   ·   Roll bounds unavailable";
+            row.Cells[1].ToolTipText = tag + title;
             row.Cells[1].Style.Padding = new Padding(6,0,0,0);
             var source=Source(m);
             row.Cells[5].Value=source.Label;
@@ -117,7 +129,7 @@ sealed class FilterGrid : DataGridView
     readonly record struct TrackScale(decimal Low, decimal High, decimal Step, int Start, int Span)
     {
         internal int X(decimal? value, bool upper) => value == null ? Start + (upper ? Span : 0) :
-            Start + (int)Math.Round((value.Value-Low)*Span/(High-Low));
+            Start + (int)Math.Round((Math.Clamp(value.Value,Low,High)-Low)*Span/(High-Low));
         internal decimal? Value(int x, bool upper)
         {
             if (upper ? x>=Start+Span : x<=Start) return null;
@@ -139,6 +151,15 @@ sealed class FilterGrid : DataGridView
         var low = Math.Floor(values.Min()*1.25m/step)*step;
         var high = Math.Max(10*step,Math.Ceiling(values.Max()*1.25m/step)*step);
         int inset = 10*DeviceDpi/96;
+        if (mod.Low is decimal min && mod.High is decimal max && min<max && mod.Roll is decimal actual)
+        {
+            low=min;
+            high=max;
+            step=new[]{min,max,actual}.Any(v=>v!=Math.Round(v,1)) ? 0.01m :
+                new[]{min,max,actual}.Any(v=>v!=Math.Round(v)) ? 0.1m : 1m;
+            inset=Math.Min(width/3,Math.Max(TextRenderer.MeasureText(min.ToString("0.#####"),Font).Width,
+                TextRenderer.MeasureText(max.ToString("0.#####"),Font).Width)+7*DeviceDpi/96);
+        }
         scale = new(low,high,step,inset,Math.Max(1,width-2*inset));
         if (drag is { } d && d.Row==row) scale=d.Track;
         return true;
@@ -168,6 +189,22 @@ sealed class FilterGrid : DataGridView
             graphics.FillEllipse(handle,x-r,y-r,2*r,2*r);
             if (x==a ? edit.Min==null : edit.Max==null)
                 graphics.FillEllipse(Brushes.Black,x-r/2,y-r/2,r,r);
+        }
+        var mod=mods[e.RowIndex];
+        if (mod.Low is decimal low && mod.High is decimal high && mod.Roll is decimal roll && low<high)
+        {
+            int start=left+scale.Start, end=start+scale.Span;
+            int tick=left+scale.X(roll,false);
+            var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.NoPadding;
+            TextRenderer.DrawText(graphics,low.ToString("0.#####"),Font,
+                new Rectangle(left,e.CellBounds.Top,scale.Start-4,e.CellBounds.Height),Skin.Text,flags);
+            TextRenderer.DrawText(graphics,high.ToString("0.#####"),Font,
+                new Rectangle(end+4,e.CellBounds.Top,scale.Start-4,e.CellBounds.Height),Skin.Text,flags);
+            int half=Math.Min(e.CellBounds.Height/2-2,(int)(10*zoom));
+            using var border=new Pen(Skin.Ink,5*zoom);
+            using var marker=new Pen(Color.FromArgb(141,236,255),2*zoom);
+            graphics.DrawLine(border,tick,y-half,tick,y+half);
+            graphics.DrawLine(marker,tick,y-half,tick,y+half);
         }
         graphics.SmoothingMode=old;
     }
@@ -236,8 +273,8 @@ sealed class FilterGrid : DataGridView
     {
         error = null;
         if (!EndEdit()) { error="Finish editing the current value."; return null; }
-        var result = new FilterEdit[mods.Length];
-        for (int i=0;i<mods.Length;i++)
+        var result = new FilterEdit[mods.TakeWhile(m=>m.Tag!="unread").Count()];
+        for (int i=0;i<result.Length;i++)
         {
             var cells = Rows[i].Cells;
             if (FilterEdit.TryCreate(mods[i],cells[0].Value is true, cells[2].Value?.ToString(),
@@ -253,6 +290,13 @@ sealed class FilterGrid : DataGridView
     {
         CancelEdit();
         drag=null;
+        // Reapplying filters reparses compact OCR text without its Alt intervals.
+        values=values.Select(m=>{
+            if(m.Low!=null || m.Roll==null) return m;
+            var prior=mods.FirstOrDefault(p=>p.Name==m.Name && p.Tag==m.Tag && p.Low!=null &&
+                p.Roll!=null && Math.Abs(p.Roll.Value-m.Roll.Value)<=0.5m);
+            return prior==null ? m : m with {Roll=prior.Roll,Low=prior.Low,High=prior.High};
+        }).ToArray();
         if (!mods.SequenceEqual(values))
         {
             Rows.Clear();

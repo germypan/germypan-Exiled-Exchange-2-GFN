@@ -255,8 +255,11 @@ internal sealed partial class BridgeWindow
         }
     }
 
+    OverlayInput? nativeInput;
     void UnregisterShortcut()
     {
+        nativeInput?.Dispose();
+        nativeInput=null;
         inventory?.Close();
         if (nativePrices!=null) ReleaseUnit();
         if (probingInventory) activeSearch?.Cancel();
@@ -275,7 +278,7 @@ internal sealed partial class BridgeWindow
         {
             if (active != game && copying) { copying = false; copyTime++; }
             lastDetection = Environment.TickCount64;
-            if (results is {Visible:true} && active != results.Handle && active != Handle)
+            if (results is {Visible:true,Enabled:true} && active != results.Handle && active != Handle && GameInput.Owner(active)!=(uint)Environment.ProcessId)
                 results.Hide();
             UnregisterShortcut();
             game = active;
@@ -304,6 +307,16 @@ internal sealed partial class BridgeWindow
         if ((!itemsRegistered || !currencyRegistered) && Environment.TickCount64 - lastAttempt >= 1500)
         {
             lastAttempt = Environment.TickCount64;
+            if(localClient && nativeInput==null &&
+                (Binding(ScanTarget.Items)==Keys.D || Binding(ScanTarget.Currency)==Keys.S))
+            {
+                nativeInput=OverlayInput.Native(this,game,Binding(ScanTarget.Items),Binding(ScanTarget.Currency),Shortcut);
+                if(nativeInput.Installed)
+                {
+                    itemsRegistered |= Binding(ScanTarget.Items)==Keys.D;
+                    currencyRegistered |= Binding(ScanTarget.Currency)==Keys.S;
+                }
+            }
             if (!itemsRegistered) itemsRegistered = GameInput.Register(Handle,GameInput.ItemShortcut,Binding(ScanTarget.Items),localClient);
             if (!currencyRegistered) currencyRegistered = GameInput.Register(Handle,GameInput.CurrencyShortcut,Binding(ScanTarget.Currency),localClient);
             UpdateBar();
@@ -318,8 +331,8 @@ internal sealed partial class BridgeWindow
             bool cycle = unitRegistered && GameInput.UnitPressed();
             if (cycle && !unitDown) CycleInventoryUnit();
             unitDown = cycle;
-            bool items = itemsRegistered && (localClient ? GameInput.Pressed(Binding(ScanTarget.Items)) : GameInput.CloudChord(preferences.Key[0]));
-            bool currency = currencyRegistered && (localClient ? GameInput.Pressed(Binding(ScanTarget.Currency)) : GameInput.CloudChord(preferences.CurrencyKey[0]));
+            bool items = itemsRegistered && !(nativeInput?.Installed==true && Binding(ScanTarget.Items)==Keys.D) && (localClient ? GameInput.Pressed(Binding(ScanTarget.Items)) : GameInput.CloudChord(preferences.Key[0]));
+            bool currency = currencyRegistered && !(nativeInput?.Installed==true && Binding(ScanTarget.Currency)==Keys.S) && (localClient ? GameInput.Pressed(Binding(ScanTarget.Currency)) : GameInput.CloudChord(preferences.CurrencyKey[0]));
             if (items && !itemsDown) Shortcut(ScanTarget.Items);
             if (currency && !currencyDown) Shortcut(ScanTarget.Currency);
             itemsDown = items;
@@ -463,7 +476,20 @@ internal sealed partial class BridgeWindow
         SetOcrState(manualScan ? "OCR in 3 s" : reading,Skin.Accent,true);
         try
         {
-            await Task.Delay(manualScan ? 3000 : minimize ? 220 : 90,token);
+            // The cloud stream may still show Alt roll ranges or Ctrl hints
+            // for several frames after a shortcut. Keep a bounded fallback.
+            if (!manualScan && target!=ScanTarget.Currency)
+            {
+                // Hold Alt through the shortcut for advanced roll bounds.
+                var until=Environment.TickCount64+400;
+                while (GameInput.InspectPressed() && Environment.TickCount64<until)
+                {
+                    if (!Active()) return;
+                    await Task.Delay(20,token);
+                }
+                await Task.Delay(240,token);
+            }
+            else await Task.Delay(manualScan ? 3000 : minimize ? 220 : 90,token);
             if (!Active()) return;
             var bounds = IconWindow.PrimaryBounds;
             if (manualScan) cursor = Cursor.Position;
@@ -726,7 +752,7 @@ internal sealed partial class BridgeWindow
             string message = found.Offers.FirstOrDefault() is { } first
                 ? $"First listing: {first.Amount:0.########} {Icons.Market.Label(first.Currency)} · {found.Total} results\n{item.Name} · {league}"
                 : description;
-            Present(message + warning, cursor, results.IsDisposed || !results.Visible);
+            Present(message + warning, cursor, !results.Dismissed && (results.IsDisposed || !results.Visible));
         }
         catch (Exception ex)
         {

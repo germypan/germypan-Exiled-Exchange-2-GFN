@@ -4,7 +4,7 @@
 const words = (s:string) => s.toLowerCase().match(/[a-z]+/g) ?? []
 const spelling = (s:string) => s.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/0/g,'o')
 
-function distance(a:string,b:string) {
+export function distance(a:string,b:string) {
   let prev=Array.from({length:b.length+1},(_,i)=>i)
   for(let i=1;i<=a.length;i++) {
     const row=[i]

@@ -57,12 +57,12 @@ sealed class Engine : IDisposable
     }
 
     internal Task<Query> Parse(Item item, string league, FilterEdit[]? edits, CancellationToken token, SearchOptions? options = null) =>
-        item.Language == "en" ? Execute<Query>(new { text=item.Text,league,edits,options }, token) :
+        item.Language == "en" ? Execute<Query>(new { text=item.Text,fromScreenItem=item.FromScreen,league,edits,options=options??new SearchOptions(),grouped=true }, token) :
         throw new TradeError("Set the game language to English.");
     internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token, ScanTarget target=ScanTarget.Any) =>
-        Execute<Query>(new { crops,league,target=target.ToString() }, token);
-    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token, int x=-1, int y=-1, ScanTarget target=ScanTarget.Any) =>
-        Execute<Query>(new { positioned,league,pointer=new {x,y},target=target.ToString() }, token);
+        Execute<Query>(new { crops,league,options=new SearchOptions(),grouped=true,target=target.ToString() }, token);
+    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token, int x=-1, int y=-1, ScanTarget target=ScanTarget.Any, ScreenLine[]? enhanced=null) =>
+        Execute<Query>(new { positioned,enhanced,league,options=new SearchOptions(),grouped=true,pointer=new {x,y},target=target.ToString() }, token);
 
     internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token, ScanTarget target=ScanTarget.Any)
     {
@@ -71,7 +71,15 @@ sealed class Engine : IDisposable
             var rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token).ConfigureAwait(false);
             if (rows.Length>0)
             {
-                var native = await ReadPositions(rows,league,token,x,y,target).ConfigureAwait(false);
+                ScreenLine[]? enhanced=null;
+                if(target!=ScanTarget.Currency)
+                {
+                    try { enhanced=await Task.Run(()=>MaxOverlayOcr.ReadModifiers(frame,token),token).ConfigureAwait(false); }
+                    catch (Exception) when (!token.IsCancellationRequested) { /* retain original OCR */ }
+                }
+                var native = await ReadPositions(rows,league,token,x,y,target,enhanced).ConfigureAwait(false);
+                if(enhanced is {Length: > 0} && native.ScreenText==null && !native.Ambiguous && !native.WrongTarget && native.Currencies==null)
+                    native=await ReadPositions(rows,league,token,x,y,target).ConfigureAwait(false);
                 if (native.Currencies is {Length: > 0} || native.Ambiguous || native.WrongTarget) return native;
                 if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
                     return native with { Ocr = "Windows OCR" };
