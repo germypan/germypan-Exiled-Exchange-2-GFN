@@ -647,7 +647,7 @@ internal sealed partial class BridgeWindow
             if (similar != null)
             {
                 query = similar;
-                results.UpdateResults(query,null,"No exact matches. Searching similar items by total DPS…");
+                results.UpdateResults(query,null,"No exact matches. Searching with broader filters…");
                 found = await trade.Search(league,query,token);
                 if (!Fresh()) return;
             }

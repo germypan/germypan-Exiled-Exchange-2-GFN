@@ -59,7 +59,20 @@ try {
       assert.ok(modified.some(f=>f.value.min===15 && f.value.max===25))
     }
     if(name==='RareItem') assert.equal(q.body.query.name,undefined)
-    if(name==='UniqueItem') assert.equal(q.body.query.name,'The Eternal Spark')
+    if(name==='UniqueItem') {
+      assert.equal(q.body.query.name,'The Eternal Spark')
+      assert.equal(q.similar.body.query.name,q.body.query.name)
+      assert.equal(q.similar.body.query.type,q.body.query.type)
+      assert.deepEqual(q.similar.body.query.filters,q.body.query.filters)
+      assert.equal(filters(q.similar).length,0)
+      assert.equal((await check(text,[0])).similar,undefined)
+    }
+    if(name==='HighDamageRareItem' || name==='ArmourHighValueRareItem' || name==='WandRareItem') {
+      assert.deepEqual(q.similar.body.query.filters.type_filters,q.body.query.filters.type_filters)
+      const active=q.similar.mods.filter(m=>m.enabled)
+      assert.ok(active.length<q.mods.filter(m=>m.enabled).length)
+      assert.ok(active.some(m=>/Physical DPS|Armour:|Chaos Bolt/.test(m.name)),name)
+    }
   }
   const startup=readFileSync('src/Windows/Engine.cs','utf8').split('"""')[1]
   const input=JSON.stringify({text:ring,league:'Standard'})+'\n'+readFileSync('src/Windows/Generated/engine.js','utf8')

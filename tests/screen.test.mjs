@@ -70,6 +70,11 @@ try {
   const second=card('GALE BARB',564,['Physical Damage: 66-122','Elemental Damage: 18-34, 2-59','Critical Hit Chance: 5.00%','Attacks per Second: 1.45','Item Level: 83','Requires: Level 79, 82 Str, 102 Dex','Ignites you inflict deal Damage 18% faster','54% increased Physical Damage','Adds 2 to 59 Lightning Damage','+606 to Accuracy Rating','Gain 45 Mana per Enemy Killed','20% of Skill Mana Costs Converted to Life Costs','+2 to Level of all Attack Skills'])
   const weapons=[...first,...second]
   const target=(y,positioned=weapons)=>globalThis.orbQuery({league,positioned,pointer:{x:289,y}})
+  for(const [a,b,base] of [['Keeper of the','Arc','Spiritbone Crown'],['Decree of','Loyalty','Ancient Mail']]) {
+    const wrapped=await from([a,b,base,'+25% to Lightning Resistance'])
+    assert.equal(wrapped.body.query.name,a+' '+b)
+    assert.equal(wrapped.body.query.type,base)
+  }
   const top=await target(240)
   const bottom=await target(650)
   assert.ok(top.screenText.includes('HONOUR IMPALER\nMolten Shortsword'))
@@ -122,8 +127,8 @@ try {
   assert.deepEqual(JSON.parse(JSON.stringify(equipment(top.similar))),{dps:{min:257}})
   assert.deepEqual(top.similar.body.query.filters.type_filters,top.body.query.filters.type_filters)
   assert.deepEqual(top.similar.body.query.filters.misc_filters,top.body.query.filters.misc_filters)
-  assert.ok(!top.similar.body.query.stats[0].filters.some(f=>!f.disabled))
-  assert.equal(top.similar.mods.filter(m=>m.enabled).length,1)
+  assert.ok(top.similar.mods.some(m=>m.enabled && m.name.includes("Level of all Attack Skills") && m.min==="2"))
+  assert.equal(top.similar.mods.filter(m=>m.enabled).length,2)
   assert.ok(!(await globalThis.orbQuery({league,text:top.screenText,enabled:[0]})).similar)
   console.log('OCR: decimal APS, section boundaries and comparable weapon filters OK')
   assert.ok(top.screenText.includes('48% increased Physical Damage') && !top.screenText.includes('54%'))

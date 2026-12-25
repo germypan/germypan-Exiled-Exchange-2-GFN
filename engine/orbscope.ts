@@ -81,12 +81,40 @@ export async function run({text, league, enabled, edits, crops, lines, raw, posi
     mods:selected.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,editable:editable(s),
       affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()}))
   })
-  // Compare rare weapons by damage, never just by base. Leave hand-edited searches alone.
-  const dps=stats.findIndex(s=>s.tradeId[0]==='item.total_dps' && (s.roll?.min ?? 0)>0)
-  const similar = !edits && !enabled && item.rarity==='Rare' && dps>=0 &&
-    stats.some((s,i)=>i!==dps && !s.disabled)
-    ? build(stats.map((s,i)=>({...s,disabled:i!==dps,roll:s.roll?{...s.roll}:undefined})))
-    : undefined
-  return {...build(stats),screenText:screen?.text,apsCorrected:screen?.apsCorrected,
+  const exact=build(stats)
+  function comparable() {
+    if(edits || enabled || item.isUnidentified || item.info.map) return
+    const unique=item.rarity==='Unique'
+    if(unique ? !exact.body.query.name : item.rarity!=='Rare' || !exact.body.query.filters?.type_filters?.filters?.category) return
+    // Keep EE2's identity, variant options and exclusions. Relax numeric rolls only.
+    const fixed=(s:StatFilter)=>s.disabled || !editable(s) || s.not || (s.option && s.tradeId[0]!=='item.elemental_dps')
+    const rank=(s:StatFilter)=>{
+      if(fixed(s) || !((s.roll?.min??0)>0)) return -1
+      if(s.tradeId[0]==='item.total_dps') return 100
+      if(['item.physical_dps','item.elemental_dps'].includes(s.tradeId[0])) return 98
+      if(s.tradeId[0].startsWith('skill.')) return 96
+      if(/level of .*skills/i.test(s.text)) return 99
+      if(/movement speed/i.test(s.text)) return 90
+      if(/^item\.(armour|energy_shield|evasion_rating)$/.test(s.tradeId[0])) return 85
+      if(/total_life|total_elemental_resistance/.test(s.tradeId[0])) return 80
+      if(/cast speed|spell damage|critical damage bonus/i.test(s.text)) return 70
+      return s.tradeId[0].startsWith('item.') ? 10 : 30
+    }
+    const ranked=stats.filter(s=>rank(s)>=0).sort((a,b)=>rank(b)-rank(a))
+    const keep=ranked.slice(0,2)
+    if(!unique && !keep.length) return
+    const selected=stats.map(s=>{
+      if(fixed(s)) return s
+      if(unique || !keep.includes(s)) return {...s,disabled:true}
+      // Preserve discrete skill tiers and the EE2 DPS threshold.
+      const min=s.roll!.min!
+      const limit=rank(s)>=95 || min<10 ? min : Math.floor(min*9)/10
+      return {...s,roll:{...s.roll!,min:limit}}
+    })
+    const result=build(selected)
+    if(JSON.stringify(result.body)!==JSON.stringify(exact.body)) return result
+  }
+  const similar=comparable()
+  return {...exact,screenText:screen?.text,apsCorrected:screen?.apsCorrected,
     unknown:item.unknownModifiers.length+(screen?.missed??0),similar}
 }

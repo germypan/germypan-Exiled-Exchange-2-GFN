@@ -132,8 +132,15 @@ export function fromScreen(input:string[]) {
   }
   // A name can be split vertically by OCR. Never join independent item names.
   for(let n=0;n<Math.min(lines.length-1,5);n++) {
-    if(dictionary(lines[n]).length || dictionary(lines[n+1]).length) continue
     const combined=lines[n]+' '+lines[n+1]
+    // EE2 can list several variants under one unique name. Require its exact
+    // base before treating an independent dictionary word as part of the title.
+    const joined=items.get(key(combined))?.filter(x=>x.namespace==='UNIQUE')
+    if(joined?.some(x=>dictionary(lines[n+2]??'').some(b=>b.namespace==='ITEM' && key(b.name)===key(x.unique?.base||'')))) {
+      lines.splice(n,2,combined)
+      continue
+    }
+    if(dictionary(lines[n]).length || dictionary(lines[n+1]).length) continue
     if(dictionary(combined).length===1) lines.splice(n,2,combined)
   }
   const candidates=lines.slice(0,6).map((line,i)=>({i,entries:listingNote(line)?[]:dictionary(line)})).filter(x=>x.entries.length)
