@@ -2,7 +2,7 @@ namespace Gfn;
 
 sealed class FilterGrid : DataGridView
 {
-    readonly Mod[] mods;
+    Mod[] mods;
     internal FilterGrid(Mod[] modifiers)
     {
         mods = modifiers;
@@ -27,6 +27,12 @@ sealed class FilterGrid : DataGridView
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment=DataGridViewContentAlignment.MiddleRight } });
         Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Range", ReadOnly=true, Width=164 });
         foreach (DataGridViewColumn c in Columns) c.SortMode=DataGridViewColumnSortMode.NotSortable;
+        Populate();
+        WireEvents();
+    }
+
+    void Populate()
+    {
         foreach (var m in mods)
         {
             string tag = m.Affix switch { "prefix"=>"Prefix   ·   ", "suffix"=>"Suffix   ·   ", _=>"" };
@@ -40,6 +46,10 @@ sealed class FilterGrid : DataGridView
                 row.Cells[i].ToolTipText = m.Editable ? "Leave blank for no limit" : "No numeric range";
             }
         }
+    }
+
+    void WireEvents()
+    {
         CellValueChanged += (_,e) =>
         {
             if (e.RowIndex>=0 && e.ColumnIndex is >=0 and <=3) InvalidateCell(4,e.RowIndex);
@@ -102,7 +112,7 @@ sealed class FilterGrid : DataGridView
         if (!FilterEdit.TryCreate(mod, cells[0].Value is true, cells[2].Value?.ToString(), cells[3].Value?.ToString(),
             out edit, out _) || !mod.Editable) return false;
         FilterEdit.TryCreate(mod,true,mod.Min,mod.Max,out var initial,out _);
-        decimal[] values = [initial.Min??0,initial.Max??0,edit.Min??0,edit.Max??0];
+        decimal[] values = [0m,initial.Min??0,initial.Max??0,edit.Min??0,edit.Max??0];
         var step = values.Any(v=>v!=Math.Round(v,1)) ? 0.01m : values.Any(v=>v!=Math.Round(v)) ? 0.1m : 1m;
         var low = Math.Floor(values.Min()*1.25m/step)*step;
         var high = Math.Max(10*step,Math.Ceiling(values.Max()*1.25m/step)*step);
@@ -220,6 +230,17 @@ sealed class FilterGrid : DataGridView
     internal void Fill(Mod[] values)
     {
         CancelEdit();
+        drag=null;
+        if (!mods.SequenceEqual(values))
+        {
+            Rows.Clear();
+            mods=values;
+            Populate();
+            Restyle();
+            ClearSelection();
+            CurrentCell=null;
+            return;
+        }
         for (int i=0;i<values.Length;i++)
         {
             var cells=Rows[i].Cells;

@@ -11,7 +11,49 @@ const check=(text,enabled)=>globalThis.orbQuery({text,league:'Standard',enabled}
 const filters=q=>q.body.query.stats.flatMap(s=>s.filters).filter(s=>!s.disabled)
 try {
   assert.equal((await check(sample)).body.query.type,'Exalted Orb')
-  const result = await check(ring)
+  assert.equal((await check(sample)).body.query.status.option,'online')
+  // Reconstructed from the Dusk Twine screenshots, including the manual minima.
+  const belt=`Item Class: Belts
+Rarity: Rare
+Dusk Twine
+Rawhide Belt
+--------
+Item Level: 80
+--------
+37% increased Life Recovery from Flasks (implicit)
+Has 2 Charm Slots (implicit)
+--------
++34% to Lightning Resistance
++19 to Strength
+34% increased Flask Life Recovery rate
+23 Life Regeneration per second
+`
+  const select=(options)=>globalThis.orbQuery({text:belt,league:'Standard',options})
+  const defaults=await check(belt)
+  const initial=await select({all:true})
+  assert.equal(defaults.active,'filters.preset_pseudo')
+  assert.ok(filters(defaults).length<filters(initial).length)
+  assert.ok((await select({preset:'missing'})).error)
+  assert.ok((await select({listing:'missing'})).error)
+  assert.ok((await select({range:-1})).error)
+  for(const listing of ['available','any','online','securable']) {
+    const chosen=await select({listing,collapse:false})
+    assert.equal(chosen.body.query.status.option,listing)
+    assert.equal(chosen.body.query.filters.trade_filters?.filters?.collapse,undefined)
+  }
+  for(const preset of defaults.presets) assert.equal((await select({preset})).active,preset)
+  assert.equal(initial.body.query.status.option,'securable')
+  assert.equal(initial.similar,undefined)
+  const thresholds=[31,31,17,33,2,30,23]
+  const adjusted=await globalThis.orbQuery({text:belt,league:'Conquerors of Wraeclast',
+    edits:initial.mods.map(({index,enabled})=>({index,enabled,min:thresholds[index],max:null}))})
+  assert.equal(adjusted.body.query.status.option,'securable')
+  assert.equal(adjusted.body.query.filters.type_filters.filters.category.option,'accessory.belt')
+  assert.equal(adjusted.body.query.filters.trade_filters.filters.collapse.option,'true')
+  assert.deepEqual(filters(adjusted).map(f=>f.value.min),[31,17,33,2,30,23])
+  assert.ok(!filters(adjusted).some(f=>f.id.endsWith('total_lightning_resistance')))
+  assert.equal(adjusted.similar,undefined)
+  const result = await globalThis.orbQuery({text:ring,league:'Standard',options:{all:true}})
   assert.equal(result.body.query.name,undefined)
   assert.equal(result.body.query.filters.type_filters.filters.category.option,'accessory.ring')
   assert.ok(filters(result).some(f=>f.id.endsWith('total_life') && f.value.min===98))
@@ -45,37 +87,33 @@ try {
     const q=await check(text)
     assert.ok(q.body?.query,name)
     assert.equal(q.body.sort.price,'asc')
-    if(name==='RareItem'||name==='WandRareItem'||name==='UniqueItem') assert.ok(filters(q).length>0,name)
+    if(name==='RareItem') assert.equal(q.body.query.filters.equipment_filters.filters.dps.min,155)
+    if(name==='WandRareItem'||name==='UniqueItem') assert.ok(filters(q).length>0,name)
     if(name==='WandRareItem') {
       const prefix=q.mods.find(m=>m.name.includes('Chaos Damage'))
       const suffix=q.mods.find(m=>m.name.includes('Mana Regeneration'))
       assert.equal(prefix.affix,'prefix')
       assert.equal(suffix.affix,'suffix')
       const edits=q.mods.map(m=>({index:m.index,enabled:m.enabled,min:null,max:null}))
-      Object.assign(edits[prefix.index],{min:60,max:75})
-      Object.assign(edits[suffix.index],{min:15,max:25})
+      Object.assign(edits[prefix.index],{enabled:true,min:60,max:75})
+      Object.assign(edits[suffix.index],{enabled:true,min:15,max:25})
       const modified=filters(await globalThis.orbQuery({text,league:'Standard',edits}))
-      assert.ok(modified.some(f=>f.value.min===60 && f.value.max===75))
-      assert.ok(modified.some(f=>f.value.min===15 && f.value.max===25))
+      assert.ok(modified.some(f=>f.value?.min===60 && f.value.max===75))
+      assert.ok(modified.some(f=>f.value?.min===15 && f.value.max===25))
     }
     if(name==='RareItem') assert.equal(q.body.query.name,undefined)
     if(name==='UniqueItem') {
       assert.equal(q.body.query.name,'The Eternal Spark')
-      assert.equal(q.similar.body.query.name,q.body.query.name)
-      assert.equal(q.similar.body.query.type,q.body.query.type)
-      assert.deepEqual(q.similar.body.query.filters,q.body.query.filters)
-      assert.equal(filters(q.similar).length,0)
-      assert.equal((await check(text,[0])).similar,undefined)
     }
-    if(name==='HighDamageRareItem' || name==='ArmourHighValueRareItem' || name==='WandRareItem') {
-      assert.deepEqual(q.similar.body.query.filters.type_filters,q.body.query.filters.type_filters)
-      const active=q.similar.mods.filter(m=>m.enabled)
-      assert.ok(active.length<q.mods.filter(m=>m.enabled).length)
-      assert.ok(active.some(m=>/Physical DPS|Armour:|Chaos Bolt/.test(m.name)),name)
+    assert.equal(q.similar,undefined)
+    for(const preset of q.presets){
+      const chosen=await globalThis.orbQuery({text,league:'Standard',options:{preset}})
+      assert.equal(chosen.active,preset)
+      if(preset===q.active) assert.deepEqual(chosen.body,q.body)
     }
   }
   const startup=readFileSync('src/Windows/Engine.cs','utf8').split('"""')[1]
-  const input=JSON.stringify({text:ring,league:'Standard'})+'\n'+readFileSync('src/Windows/Generated/engine.js','utf8')
+  const input=JSON.stringify({text:ring,league:'Standard',options:{all:true}})+'\n'+readFileSync('src/Windows/Generated/engine.js','utf8')
   const run=spawnSync(process.execPath,['--no-addons','--eval',startup],{input,encoding:'utf8',timeout:12000})
   assert.equal(run.status,0,run.stderr?.slice(-250))
   assert.deepEqual(JSON.parse(run.stdout),JSON.parse(JSON.stringify(result)))

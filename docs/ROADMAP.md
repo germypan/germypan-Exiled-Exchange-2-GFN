@@ -27,6 +27,7 @@
 | 0.6.8 | Scorciatoie | Due tasti distinti per oggetti e valute con controllo della categoria prima della ricerca. |
 | 0.6.16 | Overlay e profili di gioco | Prezzi sulle icone, conversione F6, guida, configurazione iniziale e lettura dei frammenti. |
 | 0.6.17 | Tasti locali separati | F2 e F3 configurabili per PoE2 e Steam. Verifica in partita da completare. |
+| 0.6.22 | Ricerca EE2 | Preset, modalità Instant e confronto automatico delle richieste con EE2. |
 | 0.6.20 | Ricerca oggetti | Confronto di rari e unici con i filtri di EE2 e lettura dei nomi su più righe. |
 | 0.6.19 | Lettura nativa | Rilascio dei tasti, lettura differita degli appunti e messaggi diagnostici. Verifica in partita da completare. |
 | 0.6.7 | OCR mercato | Separa gli annunci dalla valuta richiesta e riconosce le abbreviazioni dei requisiti in maiuscolo. |

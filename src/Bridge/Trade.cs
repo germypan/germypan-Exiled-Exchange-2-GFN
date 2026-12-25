@@ -7,8 +7,10 @@ namespace Gfn;
 
 public sealed record Mod(int Index, string Name, bool Enabled, string? Min, string? Max, bool Editable = false, string? Affix = null);
 public sealed record CurrencyStack(string Name, int? Count);
+public sealed record SearchOptions(string? Preset = null, string Listing = "securable", bool All = false, int Range = 10, bool Collapse = true);
 public sealed record Query(JsonElement Body, Mod[] Mods, string? Error, int Unknown, string? ScreenText = null, string? Ocr = null, bool Ambiguous = false,
-    bool ApsCorrected = false, Query? Similar = null, bool WrongTarget = false, CurrencyStack[]? Currencies = null);
+    bool ApsCorrected = false, bool WrongTarget = false, CurrencyStack[]? Currencies = null,
+    string[]? Presets = null, string? Active = null, string? Listing = null);
 public sealed record Offer(decimal Amount, string Currency, string Seller, string Name);
 public sealed record Listings(string League, string Id, int Total, Offer[] Offers)
 {
@@ -30,7 +32,7 @@ public sealed class Trade : IDisposable
         {
             UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.20 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.22 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 

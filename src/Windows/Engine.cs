@@ -56,8 +56,8 @@ sealed class Engine : IDisposable
         }
     }
 
-    internal Task<Query> Parse(Item item, string league, FilterEdit[]? edits, CancellationToken token) =>
-        item.Language == "en" ? Execute<Query>(new { text=item.Text,league,edits }, token) :
+    internal Task<Query> Parse(Item item, string league, FilterEdit[]? edits, CancellationToken token, SearchOptions? options = null) =>
+        item.Language == "en" ? Execute<Query>(new { text=item.Text,league,edits,options }, token) :
         throw new TradeError("Set the game language to English.");
     internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token, ScanTarget target=ScanTarget.Any) =>
         Execute<Query>(new { crops,league,target=target.ToString() }, token);

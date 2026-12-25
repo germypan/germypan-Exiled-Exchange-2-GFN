@@ -25,13 +25,6 @@ public static class AutoLookup
         };
     }
 
-    public static Query? SimilarFor(Query query, Listings found, bool refine, bool hasEdits)
-    {
-        if (refine || hasEdits || found.Total != 0 || query.Similar is not { } alternative) return null;
-        return alternative with { Unknown = query.Unknown, ApsCorrected = query.ApsCorrected,
-            Ocr = query.Ocr, ScreenText = query.ScreenText, Similar = null };
-    }
-
     public static bool IsFresh(uint before, uint after) => before != after && after != 0;
     // Some Windows clipboard writes have no owner HWND. Reject a known foreign owner.
     public static bool CanReadCopy(uint before,uint current,uint gamePid,uint? ownerPid) =>

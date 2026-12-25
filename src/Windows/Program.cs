@@ -455,7 +455,7 @@ internal sealed partial class BridgeWindow : Form
         if (!rawText.Any(x=>x.Contains("RUBY RING",StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("OCR text mode failed.");
         var ring = Item.Parse("Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n{ Prefix Modifier \"Vigorous\" (Tier: 2) — Life }\n+98(90-100) to maximum Life\n{ Suffix Modifier \"of the Penguin\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(35-40)% to Cold Resistance\n")!;
-        var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
+        var query = engine.Parse(ring,"Standard",null,default,new SearchOptions(All:true)).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
         using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
@@ -481,12 +481,21 @@ internal sealed partial class BridgeWindow : Form
         resultsTest.Restyle(new Preferences());
         _ = resultsTest.Handle;
         var grid = resultsTest.Controls[0].Controls.OfType<FilterGrid>().Single();
+        // Switching EE2 presets changes the available rows, even for one item.
+        foreach (var id in query.Presets ?? [])
+        {
+            var preset=engine.Parse(ring,"Standard",null,default,new SearchOptions(Preset:id)).GetAwaiter().GetResult();
+            resultsTest.UpdateResults(preset,null,"Preset test");
+            if (preset.Active!=id || preset.Listing!="securable" || grid.Rows.Count!=preset.Mods.Length ||
+                grid.Read(out _)?.Length!=preset.Mods.Length) throw new InvalidOperationException("EE2 preset grid mismatch.");
+        }
+        resultsTest.UpdateResults(query,null,"Reset filters");
         var life = query.Mods.Single(m=>m.Affix=="prefix");
         grid.VerifyHandles(life.Index);
         var cells = grid.Rows[life.Index].Cells;
         cells[2].Value = "85"; cells[3].Value = "100";
         var edits = grid.Read(out _) ?? throw new InvalidOperationException("Invalid grid.");
-        var edited = engine.Parse(ring,"Standard",edits,default).GetAwaiter().GetResult();
+        var edited = engine.Parse(ring,"Standard",edits,default,new SearchOptions(All:true)).GetAwaiter().GetResult();
         var filter = edited.Body.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")
             .EnumerateArray().Single(f=>f.GetProperty("id").GetString()!.EndsWith("total_life"));
         if (filter.GetProperty("value").GetProperty("min").GetInt32()!=85 ||

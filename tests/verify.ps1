@@ -11,6 +11,8 @@ try {
     $env:GFN_STAGE = 'export'
     npx --no-install vitest run specs/Parser/gfn.test.ts
     if ($LASTEXITCODE -ne 0) { throw 'Esportazione fallita' }
+    node "$root/tests/requests.test.mjs"
+    if ($LASTEXITCODE -ne 0) { throw "Richieste EE2 diverse" }
     $env:GFN_STAGE = 'compare'
     dotnet restore "$root/tests" --locked-mode
     if ($LASTEXITCODE -ne 0) { throw "Restore fallita" }

@@ -4,6 +4,7 @@ import { readCrops, type Crop } from './ocr'
 import { init } from '@/assets/data'
 import { parseClipboard } from '@/parser'
 import { createPresets } from '@/web/price-check/filters/create-presets'
+import { apiToSatisfySearch } from '@/web/price-check/trade/common'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
@@ -21,7 +22,7 @@ function affix(s:StatFilter) {
 }
 
 let ready: Promise<void>
-export async function run({text, league, enabled, edits, crops, lines, raw, positioned, pointer, target}: {target?:"Any"|"Items"|"Currency",pointer?:Pointer,positioned?:PositionedLine[],raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
+export async function run({text, league, enabled, edits, crops, lines, raw, positioned, pointer, target, options}: {options?:{preset?:string,listing?:string,all?:boolean,range?:number,collapse?:boolean},target?:"Any"|"Items"|"Currency",pointer?:Pointer,positioned?:PositionedLine[],raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
   if (raw) return (await readCrops(crops ?? [])).flat()
   await (ready ??= init('en'))
   let screen
@@ -54,11 +55,19 @@ export async function run({text, league, enabled, edits, crops, lines, raw, posi
   const parsed = parseClipboard(text)
   if (!parsed.isOk()) return {error:'Unrecognized item. Set PoE2 to English and press Ctrl+Alt+D.'}
   const item = parsed._unsafeUnwrap()
+  const listing=options?.listing ?? 'securable'
+  const range=options?.range ?? 10
+  if(!['securable','available','online','any'].includes(listing) ||
+     !Number.isInteger(range) || range<0 || range>100) return {error:'Invalid search options.'}
   const {presets, active} = createPresets(item, {
-    league, currency:null, listingType:'online', collapseListings:'app',
-    activateStockFilter:false, useEn:true, searchStatRange:10, defaultAllSelected:true
+    league, currency:null, listingType:listing as 'securable'|'available'|'online'|'any', collapseListings:options?.collapse===false?'app':'api',
+    activateStockFilter:false, useEn:true, searchStatRange:range, defaultAllSelected:options?.all===true
   })
-  const {filters, stats} = presets.find(p=>p.id === active)!
+  const preset=presets.find(p=>p.id===(options?.preset ?? active))
+  if(!preset) return {error:'Preset unavailable. Reset the search.'}
+  const {filters, stats}=preset
+  // Match EE2 CheckedItem: Instant listings for equipment, Online for bulk.
+  if(apiToSatisfySearch(item,stats,filters)==='bulk') filters.trade.listingType='online'
   if (enabled) stats.forEach((s,i)=>s.disabled = !enabled.includes(i))
   if (edits) {
     if (!Array.isArray(edits) || edits.length !== stats.length) return {error:'Filters changed. Reset and try again.'}
@@ -74,47 +83,14 @@ export async function run({text, league, enabled, edits, crops, lines, raw, posi
       s.roll!.max = max ?? undefined
     }
   }
-  if(screen?.affixes && !stats.some(s=>!s.disabled) && !item.info.map && !item.info.unique)
+  if(screen?.affixes && !stats.length && !item.info.map && !item.info.unique)
     return {error:'No reliable modifiers. Try a larger tooltip.'}
-  const build=(selected: StatFilter[])=>({
-    body:createTradeRequest(filters,selected,item),
-    mods:selected.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,editable:editable(s),
-      affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()}))
-  })
-  const exact=build(stats)
-  function comparable() {
-    if(edits || enabled || item.isUnidentified || item.info.map) return
-    const unique=item.rarity==='Unique'
-    if(unique ? !exact.body.query.name : item.rarity!=='Rare' || !exact.body.query.filters?.type_filters?.filters?.category) return
-    // Keep EE2's identity, variant options and exclusions. Relax numeric rolls only.
-    const fixed=(s:StatFilter)=>s.disabled || !editable(s) || s.not || (s.option && s.tradeId[0]!=='item.elemental_dps')
-    const rank=(s:StatFilter)=>{
-      if(fixed(s) || !((s.roll?.min??0)>0)) return -1
-      if(s.tradeId[0]==='item.total_dps') return 100
-      if(['item.physical_dps','item.elemental_dps'].includes(s.tradeId[0])) return 98
-      if(s.tradeId[0].startsWith('skill.')) return 96
-      if(/level of .*skills/i.test(s.text)) return 99
-      if(/movement speed/i.test(s.text)) return 90
-      if(/^item\.(armour|energy_shield|evasion_rating)$/.test(s.tradeId[0])) return 85
-      if(/total_life|total_elemental_resistance/.test(s.tradeId[0])) return 80
-      if(/cast speed|spell damage|critical damage bonus/i.test(s.text)) return 70
-      return s.tradeId[0].startsWith('item.') ? 10 : 30
-    }
-    const ranked=stats.filter(s=>rank(s)>=0).sort((a,b)=>rank(b)-rank(a))
-    const keep=ranked.slice(0,2)
-    if(!unique && !keep.length) return
-    const selected=stats.map(s=>{
-      if(fixed(s)) return s
-      if(unique || !keep.includes(s)) return {...s,disabled:true}
-      // Preserve discrete skill tiers and the EE2 DPS threshold.
-      const min=s.roll!.min!
-      const limit=rank(s)>=95 || min<10 ? min : Math.floor(min*9)/10
-      return {...s,roll:{...s.roll!,min:limit}}
-    })
-    const result=build(selected)
-    if(JSON.stringify(result.body)!==JSON.stringify(exact.body)) return result
+  return {
+    body:createTradeRequest(filters,stats,item),
+    presets:presets.map(p=>p.id), active:preset.id, listing:filters.trade.listingType,
+    mods:stats.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,editable:editable(s),
+      affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()})),
+    screenText:screen?.text,apsCorrected:screen?.apsCorrected,
+    unknown:item.unknownModifiers.length+(screen?.missed??0)
   }
-  const similar=comparable()
-  return {...exact,screenText:screen?.text,apsCorrected:screen?.apsCorrected,
-    unknown:item.unknownModifiers.length+(screen?.missed??0),similar}
 }

@@ -575,7 +575,7 @@ internal sealed partial class BridgeWindow
         }
     }
 
-    async void Search(Receipt receipt, FilterEdit[]? edits = null, bool refine = false, Query? prepared = null)
+    async void Search(Receipt receipt, FilterEdit[]? edits = null, bool refine = false, Query? prepared = null, SearchOptions? options = null)
     {
         var token = BeginSearch(refine);
         var inbox = Current;
@@ -632,34 +632,35 @@ internal sealed partial class BridgeWindow
                 results = null;
                 showResults.Enabled = false;
             }
-            query ??= await engine.Parse(item,league,edits,token);
+            query ??= await engine.Parse(item,league,edits,token,options);
             if (!Fresh()) return;
             if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",Hotkey(ScanTarget.Items)));
             if (results == null || results.IsDisposed)
-                results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true),
+                results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true, options:results?.Options),
                     itemOverlay: AutoLookup.Route(item) != LookupKind.Market);
             results.Restyle(preferences);
             results.UpdateResults(query,null,"Looking up listings in " + league + "…");
             ShowPanel();
+            // A category alone is not a useful automatic quote for a rolled rare.
+            if (!refine && item.Rarity=="Rare" && query.Active=="filters.preset_pseudo" &&
+                query.Mods.Length>0 && !query.Mods.Any(m=>m.Enabled))
+            {
+                const string hint="Select modifiers and apply filters, or choose EE2 → All visible mods.";
+                results.UpdateResults(query,null,hint);
+                Present(hint,cursor,!results.Visible);
+                return;
+            }
             var found = await trade.Search(league,query,token);
             if (!Fresh()) return;
-            var similar = AutoLookup.SimilarFor(query,found,refine,results.IsDisposed || results.HasEdits);
-            if (similar != null)
-            {
-                query = similar;
-                results.UpdateResults(query,null,"No exact matches. Searching with broader filters…");
-                found = await trade.Search(league,query,token);
-                if (!Fresh()) return;
-            }
             var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} unrecognized lines";
             if (item.FromScreen) warning += query.ApsCorrected ? " · OCR: APS corrected" : " · OCR";
             var description = found.Offers.Length == 0
                 ? (found.Total == 0 ? "No listings. Try fewer filters." : "No prices in the first listings.")
                 : $"{found.Offers.Length} priced listings out of {found.Total} results in {league}.";
-            if (similar != null) description = "Similar items · " + description;
+            if (query.Listing == "securable") description = "Instant · " + description;
             if (!results.IsDisposed) results.UpdateResults(query,found,description + warning);
             string message = found.Offers.FirstOrDefault() is { } first
-                ? $"{(similar != null ? "Similar items · " : "")}First listing: {first.Amount:0.########} {first.Currency} · {found.Total} results\n{item.Name} · {league}"
+                ? $"First listing: {first.Amount:0.########} {first.Currency} · {found.Total} results\n{item.Name} · {league}"
                 : description;
             Present(message + warning, cursor, results.IsDisposed || !results.Visible);
         }

@@ -43,13 +43,14 @@ const bundle = await require('esbuild').build({
   alias:{'@':join(renderer,'src')}, nodePaths:[join(renderer,'node_modules')],
   loader:{'.ndjson':'text','.bin':'binary','.traineddata':'binary'},
   plugins:[{name:'orbscope',setup(build){
-    // Use EE2's own compact-modifier parser for sections not handled by the advanced one.
+    // Only use EE2's compact parser on compact input. Advanced tooltips may
+    // include explanatory text that would otherwise count as another affix.
     // Patch only the in-memory copy, and fail if the pinned entry point changes.
     build.onLoad({filter:/[\\/]parser[\\/]Parser\.ts$/}, args=>{
       const source = readFileSync(args.path,'utf8').replaceAll('\r\n','\n')
       const target = 'if (!recognizedLine) {\n    return "SECTION_SKIPPED";'
       if (source.split(target).length !== 2) throw new Error('Parser EE2 non compatibile')
-      return {contents:source.replace(target, 'if (!recognizedLine) {\n    return parseModifiersPoe2(section, item);'),loader:'ts'}
+      return {contents:source.replace(target, 'if (!recognizedLine) {\n    if (item.rawText.split(/\\r?\\n/).some(line=>isModInfoLine(line))) return "SECTION_SKIPPED";\n    return parseModifiersPoe2(section, item);'),loader:'ts'}
     })
     build.onResolve({filter:/.*/}, args => Object.hasOwn(modules,args.path) ? {path:args.path,namespace:'adapter'} : null)
     build.onLoad({filter:/.*/,namespace:'adapter'},args=>({contents:modules[args.path],resolveDir:renderer}))

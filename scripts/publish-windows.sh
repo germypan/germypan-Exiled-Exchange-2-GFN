@@ -36,15 +36,16 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.20**
+**Novità della 0.6.22**
 
-- **Unici** — OCR migliorato per i nomi su più righe. Se mancano annunci, il secondo tentativo conserva nome e base e amplia i valori dei modificatori.
-- **Rari** — il confronto privilegia fino a due caratteristiche come DPS, livelli delle abilità, difese e resistenze.
-- **Filtri manuali** — le tue selezioni restano invariate.
+- **Ricerca degli oggetti** — Instant è la modalità iniziale. Nel menu EE2 puoi selezionare anche Available, Online e Any.
+- **Filtri** — scegli Pseudo o Base Item quando disponibili, regola la tolleranza e decidi se raggruppare gli annunci per venditore.
+- **Rari e unici** — quando la ricerca è vuota, i filtri rimangono invariati. Per attivare tutti i modificatori visibili scegli EE2 → All visible mods.
+- **Correzioni** — conteggio degli affissi sulle Waystone e posizione del cursore con entrambi i limiti impostati.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 
-**Similar items** indica un confronto. Se la prima ricerca non trova annunci, OrbScope può riprovare una volta con filtri più ampi per rari e unici. Le ricerche manuali rispettano i filtri selezionati.
+Il test di confronto verifica 28 richieste di ricerca rispetto a EE2 1.0.104. OCR, rete e visualizzazione degli annunci rimangono gestiti da OrbScope.
 
 **Prova nel browser:** apri l’immagine di un tooltip PoE2 in inglese sul monitor principale e premi Ctrl+Alt+D sul testo (Ctrl+Alt+S per la valuta). Il supporto per Chrome, Edge, Firefox, Brave, Opera, Vivaldi e Chromium è attivo di default. In **Settings** puoi disattivare **Browsers · OCR**. L’OCR confronta i nomi su una o due righe con il dizionario locale, tollerando piccoli errori di lettura. Se compaiono più oggetti, punta il testo di uno solo o ingrandisci l’immagine. Nessun accesso agli appunti nel browser.
 

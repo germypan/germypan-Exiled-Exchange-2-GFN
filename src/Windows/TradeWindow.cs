@@ -19,7 +19,48 @@ sealed class TradeWindow : Form
     readonly Button reset = new() { Text = "Reset", AutoSize = true };
     string? link;
     bool updating, dirty;
-    internal bool HasEdits => dirty;
+    internal SearchOptions Options { get; private set; } = new();
+    readonly Button ee2 = new() { Text="EE2 ▾", AutoSize=true };
+    Query current = null!;
+    void SearchMenu(Action<FilterEdit[]?> search)
+    {
+        var menu = new ContextMenuStrip { BackColor=Skin.Panel, ForeColor=Skin.Gold, ShowImageMargin=false, ShowCheckMargin=true };
+        menu.Closed += (_,_) => { if (!IsDisposed) BeginInvoke(new Action(menu.Dispose)); };
+        void Choice(string name, bool chosen, SearchOptions next, bool preserve=false)
+        {
+            var entry = new ToolStripMenuItem(name) { Checked=chosen, Enabled=!chosen };
+            entry.Click += (_,_) =>
+            {
+                FilterEdit[]? edits=null;
+                if (preserve && current.Mods.Length>0)
+                {
+                    edits=filters.Read(out var error);
+                    if (edits==null) { summary.Text=error; return; }
+                }
+                Options=next;
+                search(edits);
+            };
+            menu.Items.Add(entry);
+        }
+        foreach(var id in current.Presets ?? [])
+        {
+            var name=id switch { "filters.preset_pseudo"=>"Pseudo", "filters.preset_base_item"=>"Base Item",
+                "filters.preset_exact"=>"Exact", _=>id };
+            Choice(name,current.Active==id,Options with { Preset=id });
+        }
+        menu.Items.Add(new ToolStripSeparator());
+        Choice("EE2 default mods",!Options.All,Options with { All=false });
+        Choice("All visible mods",Options.All,Options with { All=true });
+        menu.Items.Add(new ToolStripSeparator());
+        foreach(var n in new[]{0,5,10,20})
+            Choice($"Stat range · {n}%",Options.Range==n,Options with { Range=n });
+        menu.Items.Add(new ToolStripSeparator());
+        foreach(var (id,name) in new[]{("securable","Instant"),("available","Available"),("online","Online"),("any","Any")})
+            Choice(name,current.Listing==id,Options with { Listing=id },true);
+        menu.Items.Add(new ToolStripSeparator());
+        Choice(Options.Collapse ? "Show all sellers' listings" : "Group by seller",false,Options with { Collapse=!Options.Collapse },true);
+        menu.Show(ee2,new Point(0,ee2.Height));
+    }
 
     internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search, bool itemOverlay=false)
     {
@@ -40,7 +81,10 @@ sealed class TradeWindow : Form
         layout.RowStyles.Add(new(SizeType.Absolute, 48));
         layout.RowStyles.Add(new(SizeType.Percent, 45));
         buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
-        buttons.Controls.AddRange([apply, reset, site, dismiss]);
+        current=query;
+        ee2.Visible=query.Presets is { Length: >0 };
+        ee2.Click += (_,_) => SearchMenu(search);
+        buttons.Controls.AddRange([ee2, apply, reset, site, dismiss]);
         dismiss.Click += (_,_)=> Hide();
         apply.Tag = true;
         summary.Tag = "muted";
@@ -92,7 +136,7 @@ sealed class TradeWindow : Form
             if (changes == null) { summary.Text = error; return; }
             search(changes);
         };
-        reset.Click += (_,_) => search(null);
+        reset.Click += (_,_) => { Options=new(); search(null); };
         site.Click += (_,_) =>
         {
             if (link == null) return;
@@ -221,6 +265,11 @@ sealed class TradeWindow : Form
         updating = true;
         if (results == null)
         {
+            current=query;
+            filters.Visible=query.Mods.Length>0;
+            layout.RowStyles[2].Height=query.Mods.Length>0 ? 55 : 0;
+            apply.Enabled=query.Mods.Length>0;
+            reset.Enabled=apply.Enabled || query.Presets!=null;
             filters.Fill(query.Mods);
             dirty = false;
         }
