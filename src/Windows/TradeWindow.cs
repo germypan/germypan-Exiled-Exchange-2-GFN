@@ -302,7 +302,7 @@ sealed class TradeWindow : Form
         offers.Columns.Add("Currency", 250);
         offers.Columns.Add("Stack", 75);
         offers.Columns.Add("Per unit", 140);
-        offers.Columns.Add("Value (" + unit + ")", 170);
+        offers.Columns.Add("Value (" + Icons.Market.Label(unit) + ")", 170);
         foreach (var row in rows) offers.Items.Add(new ListViewItem(row));
         FitLastColumn();
     }
@@ -353,9 +353,9 @@ sealed class TradeWindow : Form
         offers.Items.Clear();
         if (results == null) { FitLastColumn(); return; }
         if (!dirty && results.Offers.FirstOrDefault() is { } first)
-            summary.Text = $"First listing: {first.Amount:0.########} {first.Currency} · {message}";
+            summary.Text = $"First listing: {first.Amount:0.########} {Icons.Market.Label(first.Currency)} · {message}";
         foreach (var offer in results.Offers)
-            offers.Items.Add(new ListViewItem(new[]{offer.Amount.ToString("0.########"),offer.Currency,offer.Name,offer.Seller}));
+            offers.Items.Add(new ListViewItem(new[]{offer.Amount.ToString("0.########"),Icons.Market.Label(offer.Currency),offer.Name,offer.Seller}));
         FitLastColumn();
     }
 }

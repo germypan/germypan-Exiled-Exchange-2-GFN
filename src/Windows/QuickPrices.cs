@@ -55,7 +55,7 @@ sealed class QuickPrices : IDisposable
             rows.Add([stack.Name, stack.Count?.ToString() ?? "?", Market.Display(matches, unit), value]);
         }
         var label = priced == stacks.Length ? "Total" : $"Subtotal ({priced}/{stacks.Length})";
-        var sum = priced == 0 ? "Unavailable" : $"{total:0.########} {unit}";
+        var sum = priced == 0 ? "Unavailable" : $"{total:0.########} {Market.Label(unit)}";
         return ($"{label}: {sum} · poe.ninja · {data.League}", rows.ToArray());
     }
 

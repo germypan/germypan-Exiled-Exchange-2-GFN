@@ -24,17 +24,20 @@ public static class IconTests
          "lines":[{"id":"a","primaryValue":0.125},{"id":"b","primaryValue":0},{"id":"c","primaryValue":0.25}]}
         """;
         var entries = Market.Parse(data);
+        check(Market.Label("Divine Orb")=="Div" && Market.Label("exalted")=="Ex" &&
+            Market.Label("chaos")=="C" && Market.Label("unknown")=="unknown","short currency labels");
         var pile=new Hit(5,5,64,1,[entries[0]],5);
+        check(Market.Badge(pile,"divine")=="0,625 Div" && Market.Summary([pile],"divine").Contains("0,625 Div"),"Div badge and total");
         var unread=pile with {Count=null};
         var ambiguous=pile with {Quotes=[entries[0],entries[2]]};
         check(Market.Badge(pile,"chaos")=="15 C" && Market.Badge(pile,"exalted")=="187,5 Ex","stack prices recalculate with F6");
         check(Market.Badge(unread,"chaos")=="3 C/u" && Market.StackValue(ambiguous,"chaos")==null,"unknown stacks are unit prices only");
-        check(Market.Summary([pile,unread,ambiguous],"chaos").StartsWith("Subtotal · 1/3 stacks    15 chaos"),"exclude unverified stacks");
-        check(Market.Summary([pile,pile],"chaos").StartsWith("Total · 2/2 stacks    30 chaos"),"include repeated stacks");
+        check(Market.Summary([pile,unread,ambiguous],"chaos").StartsWith("Subtotal · 1/3 stacks    15 C"),"exclude unverified stacks");
+        check(Market.Summary([pile,pile],"chaos").StartsWith("Total · 2/2 stacks    30 C"),"include repeated stacks");
         check(entries.Count == 3, "solo CDN previsto");
         check(Market.Display([entries[0]], "exalted") == "37,5 Ex", "cambio Ex");
         check(Market.Display([entries[0]], "chaos") == "3 C", "cambio Chaos");
-        check(Market.Display([entries[0]], "divine") == "0,125 D", "prezzo base");
+        check(Market.Display([entries[0]], "divine") == "0,125 Div", "prezzo base");
         check(Market.Display([entries[1]], "exalted") == "—", "nessun prezzo inventato");
         check(Market.Display([entries[0], entries[2]], "chaos") == "3–6 C ?", "icona ambigua");
         check(!Market.Allowed(new Uri("http://assets.poe.ninja/poe2/items/a.webp")), "HTTPS obbligatorio");

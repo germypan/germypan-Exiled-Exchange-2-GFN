@@ -344,8 +344,8 @@ sealed class PriceLayer : Form
         base.OnPaint(e);
         using var bg = new SolidBrush(Skin.Ink);
         using var text = new SolidBrush(Skin.Gold);
-        using var font = new Font("Segoe UI", Math.Clamp(hits[0].Size * .22f, 9, 24), FontStyle.Bold, GraphicsUnit.Pixel);
-        using var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        using var font = new Font("Segoe UI", Math.Clamp(hits[0].Size * .20f, 9, 21), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
         if (!listings)
         {
             var title=Market.Summary(hits,unit);
@@ -366,9 +366,10 @@ sealed class PriceLayer : Form
             if (listings) price = price == "—" ? "No rate" : "≈ " + price;
             e.Graphics.FillRectangle(bg, r);
             var width = e.Graphics.MeasureString(price, font).Width;
-            if (width > r.Width)
+            float available=Math.Max(1,r.Width-4);
+            if (width > available)
             {
-                using var smaller = new Font(font.FontFamily, font.Size * r.Width / width, FontStyle.Bold, GraphicsUnit.Pixel);
+                using var smaller = new Font(font.FontFamily, font.Size * available / width, FontStyle.Bold, GraphicsUnit.Pixel);
                 e.Graphics.DrawString(price, smaller, text, r, align);
             }
             else e.Graphics.DrawString(price, font, text, r, align);

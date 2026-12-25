@@ -81,12 +81,28 @@ public static class Market
         return value=="—" ? value : value+"/u";
     }
 
+    // Only shorten labels at display time. API IDs and saved units stay unchanged.
+    public static string Label(string unit) => unit.Trim().ToLowerInvariant() switch
+    {
+        "divine" or "divine orb" => "Div",
+        "exalted" or "exalted orb" => "Ex",
+        "chaos" or "chaos orb" => "C",
+        "alch" or "alchemy" => "Alch",
+        "aug" or "augmentation" => "Aug",
+        "transmute" or "transmutation" => "Trans",
+        "regal" => "Reg",
+        "vaal" => "Vaal",
+        "annul" or "annulment" => "Annul",
+        "mirror" => "Mirror",
+        _ => unit
+    };
+
     public static string Summary(Hit[] hits,string unit)
     {
         var values=hits.Select(h=>StackValue(h,unit)).OfType<decimal>().ToArray();
         var label=values.Length==hits.Length ? "Total" : "Subtotal";
         var value=values.Length==0 ? "—" : values.Sum().ToString("0.####",System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
-        return $"{label} · {values.Length}/{hits.Length} stacks    {value} {unit}    ·    F6";
+        return $"{label} · {values.Length}/{hits.Length} stacks    {value} {Label(unit)}    ·    F6";
     }
 
     public static string Display(IEnumerable<Quote> candidates, string unit)
@@ -99,6 +115,6 @@ public static class Market
         var lo = Format(prices.Min());
         var hi = Format(prices.Max());
         var value = lo == hi ? lo : lo + "–" + hi;
-        return value + (unit switch { "divine" => " D", "exalted" => " Ex", _ => " C" }) + (items.Length > 1 ? " ?" : "");
+        return value + " " + Label(unit) + (items.Length > 1 ? " ?" : "");
     }
 }

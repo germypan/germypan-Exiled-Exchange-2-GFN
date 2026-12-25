@@ -125,7 +125,7 @@ internal sealed partial class BridgeWindow
     {
         bool shared=iconWindow is { IsDisposed:false, OwnsUnitKey:true };
         if (!unitRegistered && !shared) unitRegistered=RegisterUnitKey(Handle,UnitKey,0x4000,(uint)Keys.F6);
-        SetOcrState(shared || unitRegistered ? "F6 · " + prices.Unit : "F6 busy",Skin.Gold,true);
+        SetOcrState(shared || unitRegistered ? "F6 · " + Icons.Market.Label(prices.Unit) : "F6 busy",Skin.Gold,true);
     }
 
     bool CycleInventoryUnit()
@@ -144,7 +144,7 @@ internal sealed partial class BridgeWindow
         }
         else inventory!.UpdateUnit(prices.Unit);
         var saved = SavePreferences(preferences with {Unit=Array.IndexOf(Icons.Market.Units,prices.Unit)});
-        SetOcrState(saved ? "F6 · " + prices.Unit : "Not saved",Skin.Gold,true);
+        SetOcrState(saved ? "F6 · " + Icons.Market.Label(prices.Unit) : "Not saved",Skin.Gold,true);
         return true;
     }
 
@@ -716,7 +716,7 @@ internal sealed partial class BridgeWindow
             if (query.Listing == "securable") description = "Instant · " + description;
             if (!results.IsDisposed) results.UpdateResults(query,found,description + warning);
             string message = found.Offers.FirstOrDefault() is { } first
-                ? $"First listing: {first.Amount:0.########} {first.Currency} · {found.Total} results\n{item.Name} · {league}"
+                ? $"First listing: {first.Amount:0.########} {Icons.Market.Label(first.Currency)} · {found.Total} results\n{item.Name} · {league}"
                 : description;
             Present(message + warning, cursor, results.IsDisposed || !results.Visible);
         }

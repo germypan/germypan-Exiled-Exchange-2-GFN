@@ -447,7 +447,7 @@ internal sealed partial class BridgeWindow : Form
         if (asks.Length != 2 || asks[0].Amount != 1 || asks[1].ConvertPrice(mock.Entries,800,600)?.Quotes[0].Prices["exalted"] != 6)
             throw new InvalidOperationException("Trade price overlay failed.");
         var batch = QuickPrices.Calculate(mock,multi,"exalted");
-        if (!batch.Summary.StartsWith("Total: 16 exalted") || batch.Rows[1][3]!="15" ||
+        if (!batch.Summary.StartsWith("Total: 16 Ex") || batch.Rows[1][3]!="15" ||
             !QuickPrices.Calculate(mock,[..multi,new("Unknown",null)],"exalted").Summary.StartsWith("Subtotal (2/3): 16"))
             throw new InvalidOperationException("Currency valuation failed.");
         // The self-test runs before the WinForms message loop starts.
