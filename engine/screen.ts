@@ -234,7 +234,7 @@ export function fromScreen(input:string[]) {
   if(!parsed.isOk()) return
   const item=parsed._unsafeUnwrap()
   if(affixes.length && !item.statsByType.length) return
-  return {text,missed,affixes:affixes.length,apsCorrected}
+  return {text,rarity,missed,affixes:affixes.length,apsCorrected}
 }
 
 // Port of MaxOverlay-POE2 v1.2.1, maxoverlay.py resolve_fullscreen.

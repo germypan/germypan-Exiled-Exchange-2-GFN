@@ -47,15 +47,16 @@ internal sealed partial class BridgeWindow
             text = "Awaiting game";
             color = Skin.Muted;
         }
-        else if (mode == GameClient.Local && registered)
+        else if (!itemsRegistered || !currencyRegistered)
+        {
+            text = !itemsRegistered && !currencyRegistered ? "Hotkeys busy" :
+                (!itemsRegistered ? preferences.Key : preferences.CurrencyKey) + " busy";
+            color = Color.OrangeRed;
+        }
+        else if (mode == GameClient.Local)
         {
             text = "Local · copy";
             color = Skin.Gold;
-        }
-        else if (mode != GameClient.None && !registered)
-        {
-            text = "Hotkey busy";
-            color = Color.OrangeRed;
         }
         else if (mode == GameClient.Browser) text = "Browser OCR";
         bar.UpdateBar(preferences,league,text,color,primary.WorkingArea);

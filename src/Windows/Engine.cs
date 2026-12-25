@@ -59,20 +59,20 @@ sealed class Engine : IDisposable
     internal Task<Query> Parse(Item item, string league, FilterEdit[]? edits, CancellationToken token) =>
         item.Language == "en" ? Execute<Query>(new { text=item.Text,league,edits }, token) :
         throw new TradeError("Set the game language to English.");
-    internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token) =>
-        Execute<Query>(new { crops,league }, token);
-    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token, int x=-1, int y=-1) =>
-        Execute<Query>(new { positioned,league,pointer=new {x,y} }, token);
+    internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token, ScanTarget target=ScanTarget.Any) =>
+        Execute<Query>(new { crops,league,target=target.ToString() }, token);
+    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token, int x=-1, int y=-1, ScanTarget target=ScanTarget.Any) =>
+        Execute<Query>(new { positioned,league,pointer=new {x,y},target=target.ToString() }, token);
 
-    internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token)
+    internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token, ScanTarget target=ScanTarget.Any)
     {
         try
         {
             var rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token).ConfigureAwait(false);
             if (rows.Length>0)
             {
-                var native = await ReadPositions(rows,league,token,x,y).ConfigureAwait(false);
-                if (native.Ambiguous) return native;
+                var native = await ReadPositions(rows,league,token,x,y,target).ConfigureAwait(false);
+                if (native.Ambiguous || native.WrongTarget) return native;
                 if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
                     return native with { Ocr = "Windows OCR" };
             }
@@ -83,7 +83,7 @@ sealed class Engine : IDisposable
         }
         token.ThrowIfCancellationRequested();
         var crops = await Task.Run(()=>Icons.ScreenReader.Primary(frame,x,y,token),token).ConfigureAwait(false);
-        var fallback = await ReadScreen(crops,league,token).ConfigureAwait(false);
+        var fallback = await ReadScreen(crops,league,token,target).ConfigureAwait(false);
         return fallback with { Ocr = "Tesseract" };
     }
 

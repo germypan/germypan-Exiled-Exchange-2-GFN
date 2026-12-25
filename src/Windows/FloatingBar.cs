@@ -49,15 +49,16 @@ internal sealed class FloatingBar : Form
 
     internal void UpdateBar(Preferences p, string selectedLeague, string state, Color indicator, Rectangle work)
     {
-        var key = p.Shortcut ? p.Hotkey : "Hotkey off";
+        var key = p.Shortcut ? $"{p.Hotkey} / {p.CurrencyKey}" : "Hotkey off";
         if (theme != p.Theme || selectedLeague != league || status != state || dot != indicator || shortcut != key)
         {
             theme = p.Theme; league = selectedLeague; status = state; dot = indicator; shortcut = key;
-            AccessibleName = $"OrbScope · {league} · {status} · {shortcut}";
+            var bindings = p.Shortcut ? $"Items: {p.Hotkey} · Currency: {p.CurrencyHotkey}" : shortcut;
+            AccessibleName = $"OrbScope · {league} · {status} · {bindings}";
             Invalidate();
         }
         area=work;
-        var size = new Size(Math.Min(work.Width, 462 * DeviceDpi / 96), Math.Min(work.Height, 38 * DeviceDpi / 96));
+        var size = new Size(Math.Min(work.Width, 488 * DeviceDpi / 96), Math.Min(work.Height, 38 * DeviceDpi / 96));
         if (press == null)
         {
             var location = p.BarLocation?.Place(work,size) ??
@@ -89,7 +90,7 @@ internal sealed class FloatingBar : Form
         {
             if (right>left) TextRenderer.DrawText(g,text,font,new Rectangle(left,0,right-left,h),color,flags);
         }
-        int a=S(115), b=w-S(245), c=w-S(103);
+        int a=S(115), b=w-S(270), c=w-S(116);
         Write("OrbScope",brand,Skin.Gold,h,a-S(5));
         foreach (var x in new[]{a,b,c}) g.DrawLine(edge,x,S(9),x,h-S(9));
         Write(league,small,Skin.Text,a+S(11),b-S(8));

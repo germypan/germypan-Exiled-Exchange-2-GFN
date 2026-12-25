@@ -1,9 +1,17 @@
 namespace Gfn;
 
+public enum ScanTarget { Any, Items, Currency }
 public enum LookupKind { Market, Equipment, Unsupported }
 
 public static class AutoLookup
 {
+    public static bool Matches(ScanTarget target, Item item) => target switch
+    {
+        ScanTarget.Items => item.Rarity != "Currency",
+        ScanTarget.Currency => item.Rarity == "Currency",
+        _ => true
+    };
+
     // Never use a base-type quote for a rolled item. Use the integrated parser instead.
     public static LookupKind Route(Item item)
     {

@@ -6,6 +6,7 @@ public sealed record Preferences
 {
     public const string Keys = "ABDEFGHIJKLMNOPQRSTUVWXYZ"; // C is reserved for the local copy.
     public string Key { get; init; } = "D";
+    public string CurrencyKey { get; init; } = "S";
     public bool Shortcut { get; init; } = true;
     public bool BrowserOcr { get; init; } = true;
     public bool ExtraOcrWindows { get; init; }
@@ -22,7 +23,10 @@ public sealed record Preferences
 
     [System.Text.Json.Serialization.JsonIgnore]
     public string Hotkey => "Ctrl+Alt+" + Key;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string CurrencyHotkey => "Ctrl+Alt+" + CurrencyKey;
     public bool Valid() => Key is { Length: 1 } && Keys.Contains(Key[0]) &&
+        CurrencyKey is { Length: 1 } && Keys.Contains(CurrencyKey[0]) && Key != CurrencyKey &&
         Theme is "Obsidian" or "Ember" or "Slate" && Opacity is >= 65 and <= 100 &&
         Seconds is >= 2 and <= 20 && Unit is >= 0 and <= 2 &&
         BarLocation is not { Valid: false } && League is { Length: <= 100 } && !League.Any(char.IsControl);
@@ -32,8 +36,12 @@ public sealed record Preferences
         try
         {
             using var stream = File.OpenRead(path);
-            if (stream.Length <= 8192 && JsonSerializer.Deserialize<Preferences>(stream) is { } p && p.Valid())
-                return p;
+            if (stream.Length <= 8192 && JsonSerializer.Deserialize<Preferences>(stream) is { } p)
+            {
+                // Older profiles only had Key. Preserve their theme and league if S was in use.
+                if (p.Key == "S" && p.CurrencyKey == "S") p = p with {Key="D"};
+                if (p.Valid()) return p;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         return new();

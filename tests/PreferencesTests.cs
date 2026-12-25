@@ -9,8 +9,8 @@ static class PreferencesTests
         try
         {
             var defaults = Preferences.Load(path);
-            check(defaults.Hotkey == "Ctrl+Alt+D" && defaults.Shortcut && defaults.BrowserOcr && !defaults.ExtraOcrWindows && defaults.FullResults && defaults.FloatingBar, "settings: defaults");
-            var value = new Preferences { Theme = "Ember", League = "Standard", Opacity = 76, Key = "K",
+            check(defaults.Hotkey == "Ctrl+Alt+D" && defaults.CurrencyHotkey == "Ctrl+Alt+S" && defaults.Shortcut && defaults.BrowserOcr && !defaults.ExtraOcrWindows && defaults.FullResults && defaults.FloatingBar, "settings: defaults");
+            var value = new Preferences { Theme = "Ember", League = "Standard", Opacity = 76, Key = "K", CurrencyKey = "L",
                 Pin = true, BrowserOcr = false, ExtraOcrWindows = true, FloatingBar = false, BarLocation = new(450,90), IconFallback = false, FullResults = false, Shortcut = false, Seconds = 10, Unit = 2 };
             value.Save(path);
             check(Preferences.Load(path) == value, "settings: round trip");
@@ -18,6 +18,12 @@ static class PreferencesTests
             check(Preferences.Load(path) == defaults && dir.GetFiles().Length == 1, "settings: reset");
             File.WriteAllText(path, "{\"League\":\"Standard\"}");
             check(Preferences.Load(path).BrowserOcr && Preferences.Load(path).FloatingBar, "settings: old profiles enable the bar");
+            check(!(defaults with {Key="S"}).Valid() && !(defaults with {CurrencyKey="C"}).Valid(), "settings: conflicting and reserved keys");
+            File.WriteAllText(path, "{\"Key\":\"S\",\"League\":\"Standard\",\"Theme\":\"Slate\"}");
+            var migrated = Preferences.Load(path);
+            check(migrated.Key=="D" && migrated.CurrencyKey=="S" && migrated.League=="Standard" && migrated.Theme=="Slate", "settings: old S profile");
+            File.WriteAllText(path, "{\"Key\":\"K\",\"League\":\"Standard\"}");
+            check(Preferences.Load(path).Key=="K" && Preferences.Load(path).CurrencyKey=="S", "settings: preserve customized item key");
             var area = new System.Drawing.Rectangle(-1600,40,1600,860);
             var size = new System.Drawing.Size(440,38);
             var corner = BarPosition.From(new(-2000,1100),area,size);

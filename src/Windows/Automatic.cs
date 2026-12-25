@@ -14,8 +14,9 @@ internal sealed partial class BridgeWindow
     IntPtr game;
     GameClient mode;
     uint sequence;
-    bool registered, copying, cloudChordDown, scanning;
-    long lastCloudTrigger;
+    bool itemsRegistered, currencyRegistered, copying, itemsDown, currencyDown, scanning;
+    ScanTarget copyTarget;
+    long lastItemTrigger, lastCurrencyTrigger;
     long copyTime;
     long lastAttempt, lastDetection;
     bool loadingLeagues;
@@ -35,11 +36,13 @@ internal sealed partial class BridgeWindow
             if (automatic.Checked)
             {
                 gameTimer.Start();
-                shortcutStatus.Text = $"Hover over an item and press {preferences.Hotkey}.";
+                shortcutStatus.Text = ShortcutHint();
             }
             else
             {
                 gameTimer.Stop();
+                copying = false;
+                copyTime++;
                 UnregisterShortcut();
                 game = IntPtr.Zero;
                 mode = GameClient.None;
@@ -84,11 +87,22 @@ internal sealed partial class BridgeWindow
         finally { loadingLeagues = false; }
     }
 
+    string ShortcutHint() => $"Items: {preferences.Hotkey}   ·   Currency: {preferences.CurrencyHotkey}";
+    string Hotkey(ScanTarget target) => target == ScanTarget.Currency ? preferences.CurrencyHotkey : preferences.Hotkey;
+    bool Registered(ScanTarget target) => target == ScanTarget.Currency ? currencyRegistered : itemsRegistered;
+    void WrongTarget(ScanTarget target, Point cursor)
+    {
+        var other = target == ScanTarget.Currency ? ScanTarget.Items : ScanTarget.Currency;
+        var text = other == ScanTarget.Items ? "items" : "currency";
+        SetOcrState("Use " + (other == ScanTarget.Items ? preferences.Key : preferences.CurrencyKey),Skin.Accent);
+        Present($"Use {Hotkey(other)} for {text}.",cursor);
+    }
+
     void UnregisterShortcut()
     {
-        if (registered && IsHandleCreated) GameInput.Release(Handle);
-        registered = false;
-        cloudChordDown = false;
+        if (itemsRegistered && IsHandleCreated) GameInput.Release(Handle,GameInput.ItemShortcut);
+        if (currencyRegistered && IsHandleCreated) GameInput.Release(Handle,GameInput.CurrencyShortcut);
+        itemsRegistered = currencyRegistered = itemsDown = currencyDown = false;
     }
 
     void MonitorGame()
@@ -98,6 +112,7 @@ internal sealed partial class BridgeWindow
         var latest = copying ? GameInput.GetClipboardSequenceNumber() : 0;
         if (active != game || (mode == GameClient.None && Environment.TickCount64-lastDetection >= 1500))
         {
+            if (active != game && copying) { copying = false; copyTime++; }
             lastDetection = Environment.TickCount64;
             if (results is {Visible:true} && active != results.Handle && active != Handle)
                 results.Hide();
@@ -117,21 +132,26 @@ internal sealed partial class BridgeWindow
                 shortcutStatus.Text = "No game detected. Use OCR · 3 s or enable OCR in other windows in Settings.";
             return;
         }
-        if (!registered && Environment.TickCount64 - lastAttempt >= 1500)
+        if ((!itemsRegistered || !currencyRegistered) && Environment.TickCount64 - lastAttempt >= 1500)
         {
             lastAttempt = Environment.TickCount64;
-            registered = GameInput.Register(Handle,preferences.Key[0]);
+            if (!itemsRegistered) itemsRegistered = GameInput.Register(Handle,GameInput.ItemShortcut,preferences.Key[0]);
+            if (!currencyRegistered) currencyRegistered = GameInput.Register(Handle,GameInput.CurrencyShortcut,preferences.CurrencyKey[0]);
             UpdateBar();
-            shortcutStatus.Text = registered
-                ? $"{(mode == GameClient.Local ? "PoE2" : mode == GameClient.Browser ? "Browser OCR" : mode == GameClient.Cloud ? "GeForce NOW" : "OCR")}: hover over an item and press {preferences.Hotkey}."
-                : $"{preferences.Hotkey} is in use. Close the other price checker or change its shortcut.";
+            var client = mode switch { GameClient.Local => "PoE2", GameClient.Browser => "Browser OCR",
+                GameClient.Cloud => "GeForce NOW", _ => "OCR" };
+            shortcutStatus.Text = $"{client} · {ShortcutHint()}" +
+                (itemsRegistered ? "" : " · Items busy") + (currencyRegistered ? "" : " · Currency busy");
         }
-        if (mode==GameClient.Cloud && registered && active==GameInput.Active)
+        if (mode==GameClient.Cloud && active==GameInput.Active)
         {
             // Some stream windows accept RegisterHotKey but do not deliver WM_HOTKEY.
-            bool pressed = GameInput.CloudChord(preferences.Key[0]);
-            if (pressed && !cloudChordDown) Shortcut();
-            cloudChordDown = pressed;
+            bool items = itemsRegistered && GameInput.CloudChord(preferences.Key[0]);
+            bool currency = currencyRegistered && GameInput.CloudChord(preferences.CurrencyKey[0]);
+            if (items && !itemsDown) Shortcut(ScanTarget.Items);
+            if (currency && !currencyDown) Shortcut(ScanTarget.Currency);
+            itemsDown = items;
+            currencyDown = currency;
         }
         if (!copying || !AutoLookup.IsFresh(sequence, latest)) return;
         if (mode == GameClient.Local && GameInput.Active == active &&
@@ -146,6 +166,11 @@ internal sealed partial class BridgeWindow
                 if (item != null)
                 {
                     copying = false;
+                    if (!AutoLookup.Matches(copyTarget,item))
+                    {
+                        WrongTarget(copyTarget,Cursor.Position);
+                        return;
+                    }
                     Current.Add(item);
                     RefreshItem();
                 }
@@ -157,47 +182,55 @@ internal sealed partial class BridgeWindow
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == 0x0312 && m.WParam.ToInt32() == GameInput.Shortcut && (m.LParam.ToInt64() >> 16) == preferences.Key[0] && registered && automatic.Checked && !closing)
-            Shortcut();
+        if (m.Msg == 0x0312 && automatic.Checked && !closing)
+        {
+            var target = GameInput.Target(m.WParam.ToInt32(), (int)((m.LParam.ToInt64() >> 16) & 0xffff),
+                preferences,itemsRegistered,currencyRegistered);
+            if (target != ScanTarget.Any) Shortcut(target);
+        }
         base.WndProc(ref m);
     }
 
-    async void Shortcut()
+    async void Shortcut(ScanTarget target)
     {
         if (!ocrButton.Enabled || copying || scanning) return;
         if (game != GameInput.Active) MonitorGame();
-        if (!registered || game != GameInput.Active || mode == GameClient.None) return;
+        if (!Registered(target) || game != GameInput.Active || mode == GameClient.None) return;
+        var key = target == ScanTarget.Currency ? preferences.CurrencyKey[0] : preferences.Key[0];
         var window = game;
         var cursor = Cursor.Position;
         if (mode != GameClient.Local)
         {
-            if (lastCloudTrigger != 0 && Environment.TickCount64-lastCloudTrigger < 350) return;
-            lastCloudTrigger=Environment.TickCount64;
-            await ScanTooltip(window);
+            var last = target == ScanTarget.Items ? lastItemTrigger : lastCurrencyTrigger;
+            if (last != 0 && Environment.TickCount64-last < 350) return;
+            if (target == ScanTarget.Items) lastItemTrigger=Environment.TickCount64;
+            else lastCurrencyTrigger=Environment.TickCount64;
+            await ScanTooltip(window,target: target);
             return;
         }
+        copyTarget = target;
         copying = true;
         var stamp = ++copyTime;
         try
         {
-            for (int i = 0; i < 100 && !GameInput.Ready(preferences.Key[0]); i++) await Task.Delay(20);
+            for (int i = 0; i < 100 && !GameInput.Ready(key); i++) await Task.Delay(20);
             if (closing || !automatic.Checked || game != window || !copying || stamp != copyTime) return;
             CancelSearch();
             Current.Clear(); RefreshItem();
             sequence = GameInput.GetClipboardSequenceNumber();
-            if (!GameInput.CopyOnce(window,preferences.Key[0])) { Present($"Could not read the item. Try {preferences.Hotkey} again.", cursor); return; }
+            if (!GameInput.CopyOnce(window,key)) { Present($"Could not read the item. Try {Hotkey(target)} again.", cursor); return; }
             for (int i = 0; i < 32 && copying && !closing && automatic.Checked && stamp == copyTime; i++)
             {
                 await Task.Delay(45);
                 MonitorGame();
             }
             if (copying && !closing && automatic.Checked && stamp == copyTime)
-                Present($"No item received. Hover over the item and press {preferences.Hotkey} again.", cursor);
+                Present($"No match. Hover over the tooltip and press {Hotkey(target)} again.", cursor);
         }
         finally { if (stamp == copyTime) copying = false; }
     }
 
-    async Task ScanTooltip(IntPtr? gameWindow, bool fromBar = false)
+    async Task ScanTooltip(IntPtr? gameWindow, bool fromBar = false, ScanTarget target = ScanTarget.Any)
     {
         if (closing || copying || !ocrButton.Enabled || scanning) return;
         scanning=true;
@@ -217,7 +250,8 @@ internal sealed partial class BridgeWindow
             (manualScan || Screen.PrimaryScreen is { } primary && Bounds.IntersectsWith(primary.Bounds));
         if (minimize) WindowState = FormWindowState.Minimized;
         notice.Text = "Reading tooltip on the primary monitor…";
-        SetOcrState(manualScan ? "OCR in 3 s" : "Reading OCR",Skin.Accent,true);
+        var reading = target == ScanTarget.Currency ? "Currency OCR" : target == ScanTarget.Items ? "Item OCR" : "Reading OCR";
+        SetOcrState(manualScan ? "OCR in 3 s" : reading,Skin.Accent,true);
         try
         {
             await Task.Delay(manualScan ? 3000 : minimize ? 220 : 90,token);
@@ -225,7 +259,7 @@ internal sealed partial class BridgeWindow
             var bounds = IconWindow.PrimaryBounds;
             if (manualScan) cursor = Cursor.Position;
             onPrimary = bounds.Contains(cursor);
-            SetOcrState("Reading OCR",Skin.Accent,true);
+            SetOcrState(reading,Skin.Accent,true);
             using var frame = await CaptureScreen(bounds,token);
             if (!Active()) return;
             if (await Task.Run(()=>Icons.ScreenReader.IsBlank(frame),token))
@@ -235,10 +269,20 @@ internal sealed partial class BridgeWindow
                 Present("Blank screen capture. Use borderless mode on the primary monitor.",bounds.Location);
                 return;
             }
-            var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token);
+            var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token,target);
             if (!Active()) return;
+            if (query.WrongTarget)
+            {
+                WrongTarget(target,cursor);
+                return;
+            }
             if (query.ScreenText != null && Item.Parse(query.ScreenText) is { } item)
             {
+                if (!AutoLookup.Matches(target,item))
+                {
+                    WrongTarget(target,cursor);
+                    return;
+                }
                 read = true;
                 SetOcrState(query.Ocr ?? "OCR matched", Color.FromArgb(128,197,143));
                 Current.Add(item with { FromScreen=true });
@@ -253,7 +297,8 @@ internal sealed partial class BridgeWindow
             }
             SetOcrState("No OCR match",Skin.Accent);
             string? fallback=null;
-            if (preferences.IconFallback && onPrimary && league.Length>0)
+            // Only the generic manual command can quote an icon of unknown class.
+            if (target == ScanTarget.Any && preferences.IconFallback && onPrimary && league.Length>0)
             {
                 try { fallback=await prices.IconPrice(frame,bounds,cursor,league,token); }
                 catch (Exception) when (!token.IsCancellationRequested)
@@ -264,7 +309,7 @@ internal sealed partial class BridgeWindow
             if (!Active()) return;
             read = fallback != null;
             SetOcrState(read ? "Icon only" : "No OCR match", Skin.Accent);
-            Present(fallback ?? (onPrimary ? "No tooltip detected. Hover over an item in English and retry." :
+            Present(fallback ?? (onPrimary ? "No tooltip detected. Hover over the name in English and retry." :
                 "OCR only reads the primary monitor. Move PoE2 there and retry."),onPrimary ? cursor : bounds.Location);
         }
         catch (Exception) when (token.IsCancellationRequested || closing) { }

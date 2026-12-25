@@ -6,6 +6,11 @@ public static class AutomaticTests
     {
         const string text = "Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n+98 to maximum Life\n+37% to Cold Resistance\n";
         var ring = Item.Parse(text)!;
+        var coin = ring with { Rarity = "Currency", Label = "Chaos Orb", Name = "Chaos Orb" };
+        check(AutoLookup.Matches(ScanTarget.Items,ring) && !AutoLookup.Matches(ScanTarget.Currency,ring), "shortcuts: item only");
+        check(AutoLookup.Matches(ScanTarget.Currency,coin) && !AutoLookup.Matches(ScanTarget.Items,coin), "shortcuts: currency only");
+        check(AutoLookup.Matches(ScanTarget.Items,ring with {Rarity="Gem"}) && AutoLookup.Matches(ScanTarget.Items,ring with {Class="Waystones"}), "shortcuts: gems and waystones");
+        check(AutoLookup.Matches(ScanTarget.Any,ring) && AutoLookup.Matches(ScanTarget.Any,coin), "manual OCR remains generic");
         var empty = new Listings("Test","abc",0,[]);
         var candidate = new Query(default,[],null,0);
         var original = candidate with { Similar = candidate, ApsCorrected = true, Unknown = 2 };

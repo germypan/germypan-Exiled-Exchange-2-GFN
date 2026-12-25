@@ -6,7 +6,7 @@ internal enum GameClient { None, Local, Cloud, Browser, Other }
 
 internal static class GameInput
 {
-    internal const int Shortcut = 855;
+    internal const int ItemShortcut = 855, CurrencyShortcut = 856;
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,System.Text.StringBuilder text,int max);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
@@ -71,9 +71,12 @@ internal static class GameInput
             };
 
     const uint ModAlt = 0x0001, ModControl = 0x0002, ModNoRepeat = 0x4000;
-    internal static bool Register(IntPtr hwnd, char key) =>
-        RegisterHotKey(hwnd, Shortcut, ModControl | ModAlt | ModNoRepeat, (uint)key);
-    internal static void Release(IntPtr hwnd) => UnregisterHotKey(hwnd, Shortcut);
+    internal static bool Register(IntPtr hwnd, int id, char key) =>
+        RegisterHotKey(hwnd, id, ModControl | ModAlt | ModNoRepeat, (uint)key);
+    internal static void Release(IntPtr hwnd, int id) => UnregisterHotKey(hwnd, id);
+    internal static ScanTarget Target(int id, int vk, Preferences p, bool items, bool currency) =>
+        id == ItemShortcut && items && vk == p.Key[0] ? ScanTarget.Items :
+        id == CurrencyShortcut && currency && vk == p.CurrencyKey[0] ? ScanTarget.Currency : ScanTarget.Any;
     static bool Down(Keys key) => GetAsyncKeyState((int)key) < 0;
     // Check only the configured chord while the recognised cloud client is active.
     internal static bool CloudChord(char key) => Down(Keys.ControlKey) && Down(Keys.Menu) &&

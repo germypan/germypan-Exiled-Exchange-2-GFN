@@ -3,12 +3,13 @@ namespace Gfn;
 sealed class SettingsWindow : Form
 {
     readonly ComboBox key = Choose(Preferences.Keys.Select(c=>"Ctrl+Alt+"+c).ToArray());
+    readonly ComboBox currencyKey = Choose(Preferences.Keys.Select(c=>"Ctrl+Alt+"+c).ToArray());
     readonly ComboBox palette = Choose(["Obsidian · Gold", "Ember · Copper", "Slate · Silver"]);
     readonly ComboBox unit = Choose(["Divine Orb","Exalted Orb","Chaos Orb"]);
     readonly ComboBox results = Choose(["Filters and listings","Price notification only"]);
     readonly CheckBox browser = new() { Text = "Allow OCR in browsers (no clipboard)" };
     readonly CheckBox extra = new() { Text = "Allow OCR shortcut in other windows (no clipboard)" };
-    readonly CheckBox hot = new() { Text = "Enable in-game shortcut" };
+    readonly CheckBox hot = new() { Text = "Enable in-game shortcuts" };
     readonly CheckBox bar = new() { Text = "Show floating status bar" };
     readonly CheckBox top = new() { Text = "Keep main window on top" };
     readonly CheckBox icons = new() { Text = "Try icon matching if OCR fails" };
@@ -19,7 +20,8 @@ sealed class SettingsWindow : Form
     BarPosition? barLocation;
     internal Preferences Value => new()
     {
-        Key = Preferences.Keys[key.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked,
+        Key = Preferences.Keys[key.SelectedIndex].ToString(),
+        CurrencyKey = Preferences.Keys[currencyKey.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked,
         BrowserOcr = browser.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation,
         Theme = palette.SelectedIndex switch { 1 => "Ember", 2 => "Slate", _ => "Obsidian" },
         FullResults = results.SelectedIndex == 0, IconFallback = icons.Checked,
@@ -36,6 +38,7 @@ sealed class SettingsWindow : Form
     void Fill(Preferences p)
     {
         key.SelectedIndex = Preferences.Keys.IndexOf(p.Key, StringComparison.Ordinal);
+        currencyKey.SelectedIndex = Preferences.Keys.IndexOf(p.CurrencyKey, StringComparison.Ordinal);
         palette.SelectedIndex = p.Theme switch { "Ember"=>1, "Slate"=>2, _=>0 };
         unit.SelectedIndex = p.Unit;
         results.SelectedIndex = p.FullResults ? 0 : 1;
@@ -52,7 +55,7 @@ sealed class SettingsWindow : Form
         Text = "OrbScope · Settings";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(520,644);
+        ClientSize = new Size(520,682);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = MaximizeBox = ShowInTaskbar = false;
@@ -67,27 +70,33 @@ sealed class SettingsWindow : Form
             At(c,258,y,240);
         }
         At(hot,22,78,476);
-        Row("Shortcut",key,115);
-        At(icons,22,155,476);
-        Row("Results in game",results,203);
-        Row("Overlay opacity (%)",opacity,242);
-        Row("Notification duration (s)",seconds,281);
-        Row("Price estimates",unit,320);
-        Row("Theme",palette,369);
-        At(top,22,407,476);
-        At(bar,22,440,476);
-        At(browser,22,473,476);
-        At(extra,22,506,476);
-        At(error,22,543,476,34);
+        Row("Items",key,115);
+        Row("Currency",currencyKey,153);
+        At(icons,22,193,476);
+        Row("Results in game",results,241);
+        Row("Overlay opacity (%)",opacity,280);
+        Row("Notification duration (s)",seconds,319);
+        Row("Price estimates",unit,358);
+        Row("Theme",palette,407);
+        At(top,22,445,476);
+        At(bar,22,478,476);
+        At(browser,22,511,476);
+        At(extra,22,544,476);
+        At(error,22,581,476,34);
         var reset = new Button {Text="Restore defaults"};
         var cancel = new Button {Text="Cancel", DialogResult=DialogResult.Cancel};
         var apply = new Button {Text="Save", Tag=true};
-        At(reset,22,587,174,38); At(cancel,252,587,112,38); At(apply,376,587,122,38);
+        At(reset,22,625,174,38); At(cancel,252,625,112,38); At(apply,376,625,122,38);
         AcceptButton = apply; CancelButton = cancel;
-        hot.CheckedChanged += (_,_) => browser.Enabled = extra.Enabled = key.Enabled = hot.Checked;
+        hot.CheckedChanged += (_,_) => browser.Enabled = extra.Enabled = key.Enabled = currencyKey.Enabled = hot.Checked;
         reset.Click += (_,_)=>Fill(new());
         apply.Click += (_,_) =>
         {
+            if (key.SelectedIndex == currencyKey.SelectedIndex)
+            {
+                error.Text = "Choose different shortcuts for Items and Currency.";
+                return;
+            }
             if (save(Value)) DialogResult = DialogResult.OK;
             else error.Text = "Cannot save settings. Check the local folder permissions.";
         };
@@ -97,8 +106,8 @@ sealed class SettingsWindow : Form
         {
             int y(int n) => n*DeviceDpi/96;
             Skin.Banner(e.Graphics,new Rectangle(0,0,ClientSize.Width,y(62)),"Settings");
-            Skin.Rule(e.Graphics,y(22),y(193),ClientSize.Width-y(44));
-            Skin.Rule(e.Graphics,y(22),y(359),ClientSize.Width-y(44));
+            Skin.Rule(e.Graphics,y(22),y(231),ClientSize.Width-y(44));
+            Skin.Rule(e.Graphics,y(22),y(397),ClientSize.Width-y(44));
         };
     }
 }

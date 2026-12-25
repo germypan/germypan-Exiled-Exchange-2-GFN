@@ -382,8 +382,18 @@ internal sealed partial class BridgeWindow : Form
         }).ToArray();
         if (separated.Length!=2 || separated[0].Text!="Molten Shortsword" || separated[0].W!=188 ||
             separated[1].Text!="Chaos Orb") throw new InvalidOperationException("OCR word separation failed.");
+        var keys = new Preferences();
+        if (GameInput.Target(855,'D',keys,true,true)!=ScanTarget.Items ||
+            GameInput.Target(856,'S',keys,true,true)!=ScanTarget.Currency ||
+            GameInput.Target(855,'S',keys,true,true)!=ScanTarget.Any ||
+            GameInput.Target(856,'S',keys,true,false)!=ScanTarget.Any)
+            throw new InvalidOperationException("Shortcut routing failed.");
         var twoItems = positioned.Concat(new[] { new ScreenLine("Exalted Orh",880,180,185,30),
             new ScreenLine("Stack Size: 1/20",880,225,185,30) }).ToArray();
+        if (!engine.ReadPositions(twoItems,"Standard",default,955,195,ScanTarget.Items).GetAwaiter().GetResult().WrongTarget ||
+            !engine.ReadPositions(twoItems,"Standard",default,360,195,ScanTarget.Currency).GetAwaiter().GetResult().WrongTarget ||
+            engine.ReadPositions(twoItems,"Standard",default,955,195,ScanTarget.Currency).GetAwaiter().GetResult().ScreenText?.Contains("Exalted Orb")!=true)
+            throw new InvalidOperationException("Shortcut target mismatch.");
         if (!engine.ReadPositions(twoItems,"Standard",default).GetAwaiter().GetResult().Ambiguous ||
             engine.ReadPositions(twoItems,"Standard",default,955,195).GetAwaiter().GetResult().ScreenText?.Contains("Exalted Orb")!=true ||
             engine.ReadPositions(twoItems,"Standard",default,360,195).GetAwaiter().GetResult().ScreenText!=recognized.ScreenText)
@@ -401,9 +411,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
             throw new InvalidOperationException("Settings mismatch.");
         using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
         estimateTest.UpdateEstimate("Looking up Standard…");
@@ -466,7 +476,7 @@ internal sealed partial class BridgeWindow : Form
         using var sampleBar = new FloatingBar(()=>{},_=>{});
         sampleBar.UpdateBar(new Preferences(),"Standard","OCR ready",Color.FromArgb(128,197,143),Screen.PrimaryScreen!.WorkingArea);
         if (!sampleBar.TopMost || sampleBar.ShowInTaskbar || !Screen.PrimaryScreen!.WorkingArea.Contains(sampleBar.Bounds) ||
-            !sampleBar.AccessibleName!.Contains("Standard · OCR ready · Ctrl+Alt+D"))
+            !sampleBar.AccessibleName!.Contains("Standard · OCR ready · Items: Ctrl+Alt+D · Currency: Ctrl+Alt+S"))
             throw new InvalidOperationException("Invalid floating status bar.");
         foreach (var form in new Form[] {this,settings,tradeWindow,sampleBar})
         {

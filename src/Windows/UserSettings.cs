@@ -31,10 +31,10 @@ internal sealed partial class BridgeWindow
             Skin.Select(preferences.Theme);
             Skin.Apply(this);
             TopMost = preferences.Pin;
-            automatic.Text = preferences.Hotkey + " in game";
+            automatic.Text = "In-game shortcuts";
             automatic.Checked = preferences.Shortcut;
             shortcutStatus.Text = automatic.Checked
-                ? $"Hover over an item and press {preferences.Hotkey}."
+                ? ShortcutHint()
                 : "In-game shortcut disabled.";
             UpdateBar();
             prices.Unit = Icons.Market.Units[preferences.Unit];

@@ -49,6 +49,17 @@ try {
   assert.equal((await globalThis.orbQuery({league,positioned,pointer:{x:973,y:202}})).body.query.type,'Exalted Orb')
   assert.equal((await globalThis.orbQuery({league,positioned,pointer:{x:50,y:60}})).ambiguous,true)
   console.log('OCR: fuzzy spelling, adjacent lines, unique base, pointer and ambiguity OK')
+  const shortcut=(target,x,y)=>globalThis.orbQuery({league,target,positioned,pointer:{x,y}})
+  verify(await shortcut('Items',432,218))
+  assert.equal((await shortcut('Currency',973,202)).body.query.type,'Exalted Orb')
+  for(const wrong of [await shortcut('Currency',432,218),await shortcut('Items',973,202),
+    await globalThis.orbQuery({league,target:'Items',lines:[['CHAOS ORB','Stack Size: 1/20']]}),
+    await globalThis.orbQuery({league,target:'Currency',lines:[ring]})]) {
+    assert.ok(wrong.wrongTarget && !wrong.body && !wrong.screenText)
+  }
+  assert.ok((await shortcut('Items',50,60)).ambiguous)
+  assert.ok((await shortcut('Currency',50,60)).ambiguous)
+  console.log('Shortcuts: pointed item and currency, mismatch, ambiguity and manual scan OK')
   // Two vertically stacked weapon cards, both on a base without an icon.
   const card=(title,y,stats)=>[title,'MOLTEN SHORTSWORD','ONE HAND SWORD',...stats,'-B/O 1 CHAOS'].map((text,i)=>({text,x:291-text.length*4,y:y+i*20,w:text.length*8,h:13}))
   const first=card('HONOUR IMPALER',180,['Physical Damage: 64-117','Elemental Damage: 18-34, 4-82','Critical Hit Chance: 5.00%','Attacks per Second: 1.45','Item Level: 81','Requires: Level 79, 82 Str, 102 Dex','Ignites you inflict deal Damage 18% faster','48% increased Physical Damage','Adds 4 to 82 Lightning Damage','Leeches 9.42% of Physical Damage as Life','Generate 2 Glory when you Kill an Enemy','67% increased Attack Damage while Surrounded','+2 to Level of all Attack Skills'])
@@ -70,6 +81,9 @@ try {
   assert.ok(tradeCard.screenText.includes('Requires: Level 79, 82 Str, 102 Dex'))
   assert.deepEqual(tradeCard.body,top.body)
   assert.ok((await scan(...price)).error)
+  const priceAsCurrency=await globalThis.orbQuery({league,target:'Currency',positioned:[...site,...price],pointer:{x:930,y:311}})
+  assert.ok(priceAsCurrency.error && !priceAsCurrency.body)
+  assert.ok((await globalThis.orbQuery({league,target:'Items',positioned:[...site,...price],pointer:{x:289,y:240}})).screenText.includes('Molten Shortsword'))
   assert.ok((await scan(pos('1× Chaos Orb',917,306,86,13))).error)
   assert.ok((await scan(pos('1x Chaos Orb',917,306,86,13))).error)
   assert.ok((await scan(pos('CHAOS ORB',917,306,86,13),pos('Unit estimate',880,362,99,13))).error)

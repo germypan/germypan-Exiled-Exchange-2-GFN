@@ -21,7 +21,7 @@ function affix(s:StatFilter) {
 }
 
 let ready: Promise<void>
-export async function run({text, league, enabled, edits, crops, lines, raw, positioned, pointer}: {pointer?:Pointer,positioned?:PositionedLine[],raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
+export async function run({text, league, enabled, edits, crops, lines, raw, positioned, pointer, target}: {target?:"Any"|"Items"|"Currency",pointer?:Pointer,positioned?:PositionedLine[],raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
   if (raw) return (await readCrops(crops ?? [])).flat()
   await (ready ??= init('en'))
   let screen
@@ -31,6 +31,11 @@ export async function run({text, league, enabled, edits, crops, lines, raw, posi
     if (new Set(candidates.map(x=>x.text)).size>1) return {error:'Multiple items. Point at one tooltip and press Ctrl+Alt+D again.',ambiguous:true}
     if (!candidates.length) return {error:'No reliable tooltip. Hover over the item and press Ctrl+Alt+D again.'}
     screen=candidates[0]
+    // Resolve the pointed tooltip first. A shortcut must never select a different item
+    // elsewhere on the screen just because its class matches the requested mode.
+    const currency = screen.rarity==='Currency'
+    if ((target==='Items' && currency) || (target==='Currency' && !currency))
+      return {error:'Wrong shortcut for this tooltip.',wrongTarget:true}
     text=screen.text
   }
   if (!text.startsWith("Item Class: ") || !text.includes("\nRarity: ")) return {error:"Incomplete item text."}

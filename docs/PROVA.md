@@ -4,14 +4,14 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.6.7
+## Ricerca automatica 0.6.8
 
-1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In programmi non riconosciuti, diversi dai browser abilitati, Ctrl+Alt+D non deve interferire.
-2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
-3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+Alt+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta, un unico, una Waystone e una gemma. Lascia il tooltip sul monitor principale e sposta il cursore su un altro schermo: la cattura deve restare sul principale. Prova anche **OCR · 3 s** con un tooltip solo sul secondario: non deve leggerlo.
+1. Avvia OrbScope. Verifica che **In-game shortcuts** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+S. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In programmi non riconosciuti, diversi dai browser abilitati, Ctrl+Alt+D non deve interferire.
+2. Punta un raro e premi Ctrl+Alt+D. Prova anche Ctrl+Alt+S sul raro e Ctrl+Alt+D sulla valuta: il messaggio deve proporre l’altro tasto senza quotare un oggetto diverso. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
+3. In GeForce NOW, senza Steam relay, punta un raro con tooltip visibile e premi Ctrl+Alt+D. Confronta nome e valori con il tooltip. Verifica se mancano righe. Ripeti con una valuta (Ctrl+Alt+S), un unico, una Waystone e una gemma (Ctrl+Alt+D). Lascia il tooltip sul monitor principale e sposta il cursore su un altro schermo: la cattura deve restare sul principale. Prova anche **OCR · 3 s** con un tooltip solo sul secondario: non deve leggerlo.
 4. Prova il tooltip piccolo o sfocato: non deve apparire una valutazione dell’equipaggiamento basata solo sul tipo. Se necessario riprova con una scala maggiore. Il test di integrazione usa un’immagine sintetica, non una partita dal vivo.
 
-Se Ctrl+Alt+D non avvia la scansione, verifica **Awaiting game**, **Hotkey busy** e il clic destro. In GFN tieni premuta la combinazione per un secondo e controlla che parta una sola lettura. Su una finestra non riconosciuta, verifica che la scorciatoia sia inattiva di default e avvii solo l’OCR (senza copia) con **Allow OCR shortcut in other windows (no clipboard)**. Disattiva l’opzione a fine prova.
+Se Ctrl+Alt+D non avvia la scansione, verifica **Awaiting game**, **Hotkeys busy** e il clic destro. In GFN tieni premuta la combinazione per un secondo e controlla che parta una sola lettura. Su una finestra non riconosciuta, verifica che la scorciatoia sia inattiva di default e avvii solo l’OCR (senza copia) con **Allow OCR shortcut in other windows (no clipboard)**. Disattiva l’opzione a fine prova.
 
 Per una spada con 1.45 attacchi al secondo verifica che il filtro non sia 145. Se la ricerca iniziale è vuota, verifica che **Similar items** mostri il solo DPS totale tra i modificatori attivi e che **Open trade** apra la ricerca corrispondente. **Apply filters** non deve avviare un secondo confronto automatico.
 
@@ -35,8 +35,8 @@ Con un annuncio che mostra il prezzo in Chaos Orb a destra e un’arma con requi
 
 ## Impostazioni
 
-1. Apri **Settings**, seleziona Ember e Ctrl+Alt+K, poi premi **Cancel**. Verifica che il tema e la scorciatoia non cambino. Ripeti con **Save**, riavvia e verifica che le preferenze persistano. Controlla che la vecchia combinazione non attivi la ricerca.
-2. Scegli **Price notification only**, opacità 75% e durata 4 secondi. Verifica che la notifica compaia senza la finestra dei filtri in gioco, poi apri **Results**. Con **Restore defaults** e **Save** torna a Obsidian e Ctrl+Alt+D.
+1. Apri **Settings**, seleziona Ember e Ctrl+Alt+K per gli oggetti, poi premi **Cancel**. Verifica che il tema e la scorciatoia non cambino. Verifica che lo stesso tasto per entrambi i tipi impedisca il salvataggio. Ripeti con **Save**, riavvia e verifica che le preferenze persistano. Controlla che la vecchia combinazione non attivi la ricerca.
+2. Scegli **Price notification only**, opacità 75% e durata 4 secondi. Verifica che la notifica compaia senza la finestra dei filtri in gioco, poi apri **Results**. Con **Restore defaults** e **Save** torna a Obsidian e Ctrl+Alt+D per gli oggetti, Ctrl+Alt+S per le valute.
 3. Controlla che **Relay tools** mostri i controlli senza avviare alcun collegamento.
 
 ## A. Confronto locale, senza Steam
