@@ -8,7 +8,7 @@ import { parseClipboard } from '@/parser'
 // local vocabulary, retaining the numbers from the image, never guessing a roll.
 const listingNote=(s:string)=>/^(?:[-–—~(]*\s*(?:b\s*[/|]\s*[o0]|price|note)\b|[-–—~]?\s*\d+(?:[.,]\d+)?\s+(?:chaos|exalted|divine|alch|regal)(?:\s+orbs?)?\b)/i.test(s)
 // A trade listing can put the currency on its own line, next to a fee or seller.
-const listingUI=(s:string)=>/^(?:fee\s*:|(?:.*\s)?listed\s+\d+\s+\w+\s+ago\b|(?:.*\s)?(?:travel to hideout|ignore player)\b|(?:poe\.ninja|unit estimate)\b)/i.test(s)
+const listingUI=(s:string)=>/^(?:asking price\s*:|fee\s*:|(?:.*\s)?listed\s+\d+\s+\w+\s+ago\b|(?:.*\s)?(?:travel to hideout|ignore player)\b|(?:poe\.ninja|unit estimate)\b)/i.test(s)
 const pricedAmount=(s:string)=>/^(?:[~≈-]?\s*)?\d+(?:[.,]\d+)?\s*(?:[x×*]|[|:])?\s*(?:[a-z]+\s+){1,4}orbs?$/i.test(s)
 const key=(s:string)=>s.toLowerCase().replace(/[^a-z0-9%]/g,'')
 const norm=(s:string)=>s.toLowerCase().replace(/[+-]?\d+(?:\.\d+)?/g,'#').replace(/[^a-z%#]/g,'')
@@ -29,7 +29,11 @@ function index() {
     if(i.namespace==='ITEM' && !i.tradeTag && key(i.name)===key(i.craftable?.category??'')) continue
     const id=key(i.name)
     if(!items.has(id)) items.set(id,[])
-    items.get(id)!.push(i)
+    // EE2 indexes some fragments once per item class, including quest aliases.
+    const group=items.get(id)!
+    if(i.tradeTag && i.namespace==='ITEM' && group.some(e=>e.namespace===i.namespace &&
+      e.name===i.name && e.tradeTag===i.tradeTag && e.icon===i.icon)) continue
+    group.push(i)
   }
   closest=nameMatcher(items)
   modifiers=new Map()
@@ -118,6 +122,14 @@ export function fromScreen(input:string[]) {
   index()
   const lines=input.slice(0,100).map(clean).filter(x=>x.length>0&&x.length<180)
     .flatMap((line,i)=>i<6 ? splitTitle(line) : [line])
+  // Windows OCR may separate the coloured damage ranges into different lines.
+  for(let n=0;n<lines.length;n++) {
+    if(!/^Elemental Damage:/i.test(lines[n])) continue
+    while(/^\s*,?\s*\d{1,5}\s*[-–—]\s*\d{1,5}$/.test(lines[n+1]??'')) {
+      lines[n]=lines[n].replace(/,\s*$/,'')+', '+lines.splice(n+1,1)[0].replace(/^,\s*/,'')
+    }
+    lines[n]=lines[n].replace(/(\d)\s+(?=\d+\s*[-–—])/g,'$1, ')
+  }
   // A name can be split vertically by OCR. Never join independent item names.
   for(let n=0;n<Math.min(lines.length-1,5);n++) {
     if(dictionary(lines[n]).length || dictionary(lines[n+1]).length) continue
@@ -234,7 +246,9 @@ export function fromScreen(input:string[]) {
   if(!parsed.isOk()) return
   const item=parsed._unsafeUnwrap()
   if(affixes.length && !item.statsByType.length) return
-  return {text,rarity,missed,affixes:affixes.length,apsCorrected}
+  const stack=lines.slice(i+1).map(l=>l.match(/^Stack Size\s*:\s*(\d+)\s*\/\s*(\d+)$/i)).filter(Boolean)
+  const count=stack.length===1 && +stack[0]![1]>0 && +stack[0]![1]<=+stack[0]![2] && +stack[0]![2]<=99999 ? +stack[0]![1] : null
+  return {text,rarity,missed,affixes:affixes.length,apsCorrected,name:base.name,count}
 }
 
 // Port of MaxOverlay-POE2 v1.2.1, maxoverlay.py resolve_fullscreen.
@@ -280,11 +294,12 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[
     const near=rows.filter(l=>l.y>=name.y-name.h && l.y<=name.y+820 && Math.abs(l.cx-name.cx)<360)
     const previous=rows.filter(l=>l.y<name.y && Math.abs(l.cx-name.cx)<Math.max(28,name.w/2)
       && Math.abs(l.y+l.h-name.y)<l.h*1.8 && l.text.length<65 && !/[0-9%:]/.test(l.text)).pop()
-    if(previous && !near.includes(previous)) near.unshift(previous)
+    if(previous && !dictionary(previous.text).length && !near.includes(previous)) near.unshift(previous)
     const tip:string[]=[]
     let bottom:number|undefined
     let left=name.x, right=name.x+name.w, top=name.y
     for(const l of near) {
+      if (isCoin && l.y<name.y && dictionary(l.text).length) continue
       if (bottom!=null && l.y-bottom>Math.max(130,name.h*6)) break
       if (l!==name && l!==previous && Math.abs(l.cx-name.cx)>Math.max(74,l.w/2+24,name.w/2)) continue
       if (l!==name && l!==previous && l.y>name.y && dictionary(l.text).length &&

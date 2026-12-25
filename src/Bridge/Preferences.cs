@@ -8,6 +8,8 @@ public sealed record Preferences
     public string Key { get; init; } = "D";
     public string CurrencyKey { get; init; } = "S";
     public bool Shortcut { get; init; } = true;
+    public bool LocalOcr { get; init; }
+    public bool CloudOcr { get; init; } = true;
     public bool BrowserOcr { get; init; } = true;
     public bool ExtraOcrWindows { get; init; }
     public bool Pin { get; init; }
@@ -17,6 +19,7 @@ public sealed record Preferences
     public bool IconFallback { get; init; } = true;
     public string League { get; init; } = "";
     public string Theme { get; init; } = "Obsidian";
+    public int ItemOpacity { get; init; } = 88;
     public int Opacity { get; init; } = 100;
     public int Seconds { get; init; } = 6;
     public int Unit { get; init; } = 1;
@@ -28,7 +31,7 @@ public sealed record Preferences
     public bool Valid() => Key is { Length: 1 } && Keys.Contains(Key[0]) &&
         CurrencyKey is { Length: 1 } && Keys.Contains(CurrencyKey[0]) && Key != CurrencyKey &&
         Theme is "Obsidian" or "Ember" or "Slate" && Opacity is >= 65 and <= 100 &&
-        Seconds is >= 2 and <= 20 && Unit is >= 0 and <= 2 &&
+        ItemOpacity is >= 65 and <= 100 && Seconds is >= 2 and <= 20 && Unit is >= 0 and <= 2 &&
         BarLocation is not { Valid: false } && League is { Length: <= 100 } && !League.Any(char.IsControl);
 
     public static Preferences Load(string path)

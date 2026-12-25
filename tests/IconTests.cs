@@ -52,6 +52,7 @@ public static class IconTests
         paint.Color = SKColors.Gray; paint.StrokeWidth = 2;
         for (int i = 0; i <= 12; i++) canvas.DrawLine(500 + 54 * i, 400, 500 + 54 * i, 670, paint);
         for (int i = 0; i <= 5; i++) canvas.DrawLine(500, 400 + 54 * i, 1148, 400 + 54 * i, paint);
+        check(Scanner.Scan(image, []).Grids > 0, "riconoscimento griglia prima di scaricare le icone");
         check(Scanner.Scan(image, [icon]).Hits.Length == 0, "griglia vuota");
         canvas.DrawBitmap(tile, new SKRect(608, 454, 662, 508));
         var result = Scanner.Scan(image, [icon]);

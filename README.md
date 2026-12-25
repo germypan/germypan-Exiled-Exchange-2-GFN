@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.8
+# OrbScope · Prezzi PoE2 — 0.6.16
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -9,6 +9,24 @@
 **Stato:** prototipo. I test automatici non certificano la compatibilità con il gioco, il browser di Steam o il mercato reale. Non è un prodotto ufficiale di GGG, NVIDIA o Kvan7.
 
 [Scarica l’ultima release per Windows](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest) · In **Assets** scegli il file `OrbScope-…-win-x64.zip`, non l’archivio dei sorgenti.
+
+## Trasparenza dei risultati
+
+In Settings, Item opacity (%) regola la finestra degli oggetti dal 65 al 100% (predefinito 88%). Other opacity (%) regola separatamente barra, notifiche e stime.
+
+## Primo avvio e guida
+
+Al primo avvio scegli PoE2 locale / Steam oppure GeForce NOW. I profili già salvati restano invariati. In Settings puoi riaprire Play mode e confermare con Save. Guide mostra le scorciatoie configurate e spiega i prezzi, i filtri e la scansione.
+
+## Metodo di lettura
+
+In Settings, PoE2 local / Steam usa Native · Ctrl+C per entrambi i comandi: una copia dal gioco per l’oggetto puntato. Screen OCR è facoltativo per vedere i prezzi sulle icone locali. GeForce NOW e browser hanno interruttori OCR separati e non usano gli appunti.
+
+## Valute in sovrimpressione
+
+Nel browser, **Ctrl+Alt+S** converte anche i prezzi degli annunci in inglese (Asking Price) sul monitor principale. Ogni etichetta riporta il valore della quantità richiesta, escluse le commissioni. **F6** cambia unità. Ripeti la scansione dopo aver fatto scorrere la pagina.
+
+Apri una griglia di inventario sul monitor principale e premi **Ctrl+Alt+S** (o il tasto Currency configurato). Lascia ferma la griglia durante il primo caricamento. Ogni icona riconosciuta mostra la stima poe.ninja per singola unità. Il simbolo ? indica candidati multipli, — un prezzo assente. **F6** cambia e salva la valuta di riferimento (Exalted → Chaos → Divine → Exalted) senza una nuova scansione. Ripeti la scorciatoia Currency per chiudere. Le etichette scadono dopo 30 secondi e non seguono gli spostamenti delle icone. Senza icone riconosciute resta disponibile la lettura del tooltip.
 
 ## Barra flottante
 

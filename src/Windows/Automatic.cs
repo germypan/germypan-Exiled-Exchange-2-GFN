@@ -98,8 +98,134 @@ internal sealed partial class BridgeWindow
         Present($"Use {Hotkey(other)} for {text}.",cursor);
     }
 
+    const int UnitKey = 857;
+    [DllImport("user32.dll", EntryPoint="RegisterHotKey")]
+    static extern bool RegisterUnitKey(IntPtr hwnd, int id, uint modifiers, uint key);
+    PriceLayer? inventory;
+    bool unitRegistered, unitDown, probingInventory;
+    long lastUnitTrigger;
+
+    static string NextUnit(string current)
+    {
+        var units = Icons.Market.Units;
+        return units[(Array.IndexOf(units,current)+1) % units.Length];
+    }
+
+    bool CycleInventoryUnit()
+    {
+        if (inventory is not {Visible:true} || game != GameInput.Active || closing) return false;
+        // GFN can deliver both the registered hotkey and the polled key.
+        if (mode == GameClient.Cloud && Environment.TickCount64-lastUnitTrigger < 220) return true;
+        lastUnitTrigger = Environment.TickCount64;
+        prices.Unit = NextUnit(prices.Unit);
+        inventory.UpdateUnit(prices.Unit);
+        var saved = SavePreferences(preferences with {Unit=Array.IndexOf(Icons.Market.Units,prices.Unit)});
+        SetOcrState(saved ? "F6 · " + prices.Unit : "Not saved",Skin.Gold,true);
+        return true;
+    }
+
+    void ShowInventory(Rectangle bounds, Icons.Hit[] hits, bool listings=false)
+    {
+        inventory = new PriceLayer(bounds,hits,prices.Unit,listings);
+        inventory.FormClosed += (_,_) =>
+        {
+            inventory = null;
+            if (unitRegistered && IsHandleCreated) GameInput.Release(Handle,UnitKey);
+            unitRegistered = unitDown = false;
+            SetOcrState(null,Color.Empty);
+        };
+        inventory.Show();
+        bool shared = iconWindow is { IsDisposed:false, OwnsUnitKey:true };
+        unitRegistered = !shared && RegisterUnitKey(Handle,UnitKey,0x4000,(uint)Keys.F6);
+        SetOcrState(shared || unitRegistered ? "F6 · " + prices.Unit : "F6 busy",Skin.Gold,true);
+    }
+
+    static bool IsKeyTitle(string name) =>
+        name.EndsWith(" Fragment",StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(" Key",StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("Reliquary Key:",StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(" Fate",StringComparison.OrdinalIgnoreCase);
+
+    async Task<bool> TryInventory(IntPtr window)
+    {
+        if (marketLeague.SelectedIndex < 0) return false;
+        var league = marketLeague.Text;
+        var token = BeginSearch();
+        bool Active() => !closing && !token.IsCancellationRequested && automatic.Checked &&
+            game == window && GameInput.Active == window && marketLeague.Text == league;
+        probingInventory = scanning = true;
+        ocrButton.Enabled = false;
+        try
+        {
+            SetOcrState("Scanning grid",Skin.Gold,true);
+            var bounds = IconWindow.PrimaryBounds;
+            using var frame = await CaptureScreen(bounds,token);
+            if (!Active()) return true;
+            {
+                ScreenLine[] rows;
+                try { rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token); }
+                catch (Exception) when (!token.IsCancellationRequested) { rows = []; }
+                if (!Active()) return true;
+                // Prefer a named key or fragment tooltip to an ambiguous grid icon.
+                if (rows.Any(r=>IsKeyTitle(r.Text)))
+                {
+                    var exact=await engine.ReadPositions(rows,league,token,Cursor.Position.X-bounds.X,
+                        Cursor.Position.Y-bounds.Y,ScanTarget.Currency);
+                    if (!Active()) return true;
+                    if (exact.ScreenText!=null && Item.Parse(exact.ScreenText) is {IsFragmentOrKey:true} key)
+                    {
+                        Current.Clear();
+                        Current.Add(key with {FromScreen=true});
+                        SetOcrState("Tooltip matched",Skin.Gold);
+                        RefreshItem(exact);
+                        return true;
+                    }
+                }
+                var offers = mode == GameClient.Browser ? AskingPrice.Read(rows) : Array.Empty<AskingPrice>();
+                if (offers.Length > 0)
+                {
+                    SetOcrState("Converting",Skin.Gold,true);
+                    Icons.Hit[] labels;
+                    try { labels = await prices.Listings(offers,league,bounds.Size,token); }
+                    catch (Exception) when (!token.IsCancellationRequested) { labels = []; }
+                    if (!Active()) return true;
+                    if (labels.Length > 0) ShowInventory(bounds,labels,true);
+                    else
+                    {
+                        SetOcrState("No rates",Skin.Accent);
+                        Present("No exchange rates for these listings. Check the league.",Cursor.Position);
+                    }
+                    return true;
+                }
+            }
+            if ((await Task.Run(()=>Icons.Scanner.Scan(frame,[],token),token)).Grids == 0)
+                return !Active();
+            if (!Active()) return true;
+            SetOcrState("Loading icons",Skin.Gold,true);
+            var hits = await prices.Inventory(frame,league,token);
+            if (!Active()) return true;
+            if (hits.Length == 0) return false;
+            ShowInventory(bounds,hits);
+            return true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return true; }
+        catch (Exception)
+        {
+            if (Active()) Present("Icon prices unavailable. Trying the tooltip.",Cursor.Position);
+            return !Active();
+        }
+        finally
+        {
+            probingInventory = scanning = false;
+            if (!closing) ocrButton.Enabled = true;
+            if (!closing && inventory == null && stateUntil == long.MaxValue) SetOcrState(null,Color.Empty);
+        }
+    }
+
     void UnregisterShortcut()
     {
+        inventory?.Close();
+        if (probingInventory) activeSearch?.Cancel();
         if (itemsRegistered && IsHandleCreated) GameInput.Release(Handle,GameInput.ItemShortcut);
         if (currencyRegistered && IsHandleCreated) GameInput.Release(Handle,GameInput.CurrencyShortcut);
         itemsRegistered = currencyRegistered = itemsDown = currencyDown = false;
@@ -118,8 +244,15 @@ internal sealed partial class BridgeWindow
                 results.Hide();
             UnregisterShortcut();
             game = active;
-            mode = GameInput.Identify(active,preferences.BrowserOcr);
-            if (mode == GameClient.None && preferences.ExtraOcrWindows && active!=IntPtr.Zero &&
+            var detected = GameInput.Identify(active,true);
+            mode = detected switch
+            {
+                GameClient.Cloud when !preferences.CloudOcr => GameClient.None,
+                GameClient.Browser when !preferences.BrowserOcr => GameClient.None,
+                GameClient.Local when preferences.LocalOcr => GameClient.Other,
+                _ => detected
+            };
+            if (detected == GameClient.None && preferences.ExtraOcrWindows && active!=IntPtr.Zero &&
                 GameInput.Owner(active)!=(uint)Environment.ProcessId)
                 mode = GameClient.Other;
             lastAttempt = 0;
@@ -146,6 +279,9 @@ internal sealed partial class BridgeWindow
         if (mode==GameClient.Cloud && active==GameInput.Active)
         {
             // Some stream windows accept RegisterHotKey but do not deliver WM_HOTKEY.
+            bool cycle = unitRegistered && GameInput.UnitPressed();
+            if (cycle && !unitDown) CycleInventoryUnit();
+            unitDown = cycle;
             bool items = itemsRegistered && GameInput.CloudChord(preferences.Key[0]);
             bool currency = currencyRegistered && GameInput.CloudChord(preferences.CurrencyKey[0]);
             if (items && !itemsDown) Shortcut(ScanTarget.Items);
@@ -184,6 +320,7 @@ internal sealed partial class BridgeWindow
     {
         if (m.Msg == 0x0312 && automatic.Checked && !closing)
         {
+            if (m.WParam.ToInt32() == UnitKey && unitRegistered) { CycleInventoryUnit(); return; }
             var target = GameInput.Target(m.WParam.ToInt32(), (int)((m.LParam.ToInt64() >> 16) & 0xffff),
                 preferences,itemsRegistered,currencyRegistered);
             if (target != ScanTarget.Any) Shortcut(target);
@@ -205,6 +342,15 @@ internal sealed partial class BridgeWindow
             if (last != 0 && Environment.TickCount64-last < 350) return;
             if (target == ScanTarget.Items) lastItemTrigger=Environment.TickCount64;
             else lastCurrencyTrigger=Environment.TickCount64;
+        }
+        if (inventory != null)
+        {
+            inventory.Close();
+            if (target == ScanTarget.Currency) return;
+        }
+        if (mode != GameClient.Local && target == ScanTarget.Currency && await TryInventory(window)) return;
+        if (mode != GameClient.Local)
+        {
             await ScanTooltip(window,target: target);
             return;
         }
@@ -271,6 +417,32 @@ internal sealed partial class BridgeWindow
             }
             var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token,target);
             if (!Active()) return;
+            if (target == ScanTarget.Currency && query.Currencies is {Length: > 0} stacks)
+            {
+                if (marketLeague.SelectedIndex < 0) { Present("Select a league in OrbScope.",cursor); return; }
+                SetOcrState("Pricing currency",Skin.Accent,true);
+                (string Summary, string[][] Rows) batch;
+                try { batch = await prices.Batch(stacks,league,token); }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    if (Active()) {
+                        SetOcrState("Prices unavailable",Skin.Accent);
+                        Present("Currency prices unavailable. Try again.",cursor);
+                    }
+                    return;
+                }
+                if (!Active()) return;
+                read = true;
+                results?.Dispose();
+                results = new TradeWindow($"Currency · {stacks.Length} stacks", new Query(default,[],null,0), _=>{});
+                results.Restyle(preferences);
+                results.ShowCurrencies(batch.Summary,batch.Rows,prices.Unit);
+                showResults.Enabled = true;
+                SetOcrState("Currency matched",Color.FromArgb(128,197,143));
+                if (preferences.FullResults) results.ShowOverlay(cursor,BarBounds);
+                else Present(batch.Summary,cursor);
+                return;
+            }
             if (query.WrongTarget)
             {
                 WrongTarget(target,cursor);
@@ -345,6 +517,7 @@ internal sealed partial class BridgeWindow
 
     void CancelSearch(bool keepWindow = false)
     {
+        inventory?.Close();
         if (stateUntil==long.MaxValue) SetOcrState(null,Color.Empty);
         activeSearch?.Cancel();
         activeSearch?.Dispose();
@@ -435,7 +608,8 @@ internal sealed partial class BridgeWindow
             if (!Fresh()) return;
             if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",preferences.Hotkey));
             if (results == null || results.IsDisposed)
-                results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true));
+                results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true),
+                    itemOverlay: AutoLookup.Route(item) != LookupKind.Market);
             results.Restyle(preferences);
             results.UpdateResults(query,null,"Looking up listings in " + league + "…");
             ShowPanel();

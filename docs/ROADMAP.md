@@ -25,6 +25,7 @@
 | 0.6.3 | OCR su GFN | Scorciatoia, scansione con clic destro, cattura nera e righe unite. |
 | 0.6.4 | OCR su immagini | Browser, indice per parole, nomi su due righe, selezione del tooltip e gestione delle ambiguità. |
 | 0.6.8 | Scorciatoie | Due tasti distinti per oggetti e valute con controllo della categoria prima della ricerca. |
+| 0.6.16 | Overlay e profili di gioco | Prezzi sulle icone, conversione F6, guida, configurazione iniziale e lettura dei frammenti. |
 | 0.6.7 | OCR mercato | Separa gli annunci dalla valuta richiesta e riconosce le abbreviazioni dei requisiti in maiuscolo. |
 | 0.6.6 | Ricerca armi | Correzione del separatore della velocità di attacco in OCR e confronto per DPS totale se la prima ricerca è vuota. |
 | 0.6.5 | Risultati OCR | Basi senza icona, riquadri sovrapposti, stime unitarie in overlay e separazione della finestra principale dalla cattura. |

@@ -36,6 +36,12 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
+**Novità della 0.6.16**
+
+- Al primo avvio scegli Native app / Steam oppure GeForce NOW. I profili esistenti restano invariati. In Settings trovi Play mode e Guide.
+- Ctrl+Alt+S mostra i prezzi unitari sulle icone riconosciute dello stash in modalità schermo. F6 cambia subito la valuta tra Exalted, Chaos e Divine. Nel browser puoi convertire anche i prezzi degli annunci.
+- Nuovi controlli di trasparenza, barre scure e intestazioni coordinate. Migliorata la lettura di armi, frammenti e chiavi. Le icone simili possono dare più candidati o nessuna stima. In questi casi riprova con il tooltip inglese visibile.
+
 **Scorciatoie separate:** Ctrl+Alt+D per gli oggetti, Ctrl+Alt+S per le valute. In **Settings** puoi assegnare due lettere diverse. Se il tipo non corrisponde, OrbScope suggerisce il tasto corretto senza cercare un altro oggetto. **OCR · 3 s** e il clic destro sulla barra restano generici.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.

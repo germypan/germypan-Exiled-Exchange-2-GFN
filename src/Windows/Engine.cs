@@ -72,7 +72,7 @@ sealed class Engine : IDisposable
             if (rows.Length>0)
             {
                 var native = await ReadPositions(rows,league,token,x,y,target).ConfigureAwait(false);
-                if (native.Ambiguous || native.WrongTarget) return native;
+                if (native.Currencies is {Length: > 0} || native.Ambiguous || native.WrongTarget) return native;
                 if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
                     return native with { Ocr = "Windows OCR" };
             }

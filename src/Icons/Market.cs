@@ -34,17 +34,28 @@ public static class Market
             if (u != primary && core.GetProperty("rates").TryGetProperty(u, out var r)
                 && r.ValueKind == JsonValueKind.Number && r.TryGetDecimal(out var rate) && rate > 0 && rate < 1e9m)
                 rates[u] = rate;
+        var result = new List<Quote>();
+        // Use the exchange rates for the three reference currencies, including the primary.
+        if (core.TryGetProperty("items", out var basics))
+            foreach (var basic in basics.EnumerateArray())
+            {
+                var id = basic.GetProperty("id").GetString();
+                if (id == null || !rates.TryGetValue(id,out var rate) ||
+                    !Uri.TryCreate(basic.GetProperty("image").GetString(),UriKind.Absolute,out var icon) || !Allowed(icon)) continue;
+                result.Add(new(basic.GetProperty("name").GetString()!,icon,rates.ToDictionary(p=>p.Key,p=>p.Value/rate)));
+            }
         var values = new Dictionary<string, decimal>();
         foreach (var line in root.GetProperty("lines").EnumerateArray())
             if (line.TryGetProperty("primaryValue", out var p) && p.ValueKind == JsonValueKind.Number
                 && p.TryGetDecimal(out var price) && price > 0 && price < 1e12m)
                 values[line.GetProperty("id").GetString()!] = price;
-        var result = new List<Quote>();
+
         foreach (var item in root.GetProperty("items").EnumerateArray())
         {
             var name = item.GetProperty("name").GetString();
             if (string.IsNullOrWhiteSpace(name) || name.Length > 120 || !item.TryGetProperty("image", out var image)
                 || !Uri.TryCreate(image.GetString(), UriKind.Absolute, out var uri) || !Allowed(uri)) continue;
+            if (result.Any(q=>q.Name==name && q.Icon==uri)) continue;
             var prices = new Dictionary<string, decimal>();
             if (values.TryGetValue(item.GetProperty("id").GetString()!, out var v))
                 foreach (var (u, r) in rates) prices[u] = v * r;

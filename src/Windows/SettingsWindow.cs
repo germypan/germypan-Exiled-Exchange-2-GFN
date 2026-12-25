@@ -7,12 +7,15 @@ sealed class SettingsWindow : Form
     readonly ComboBox palette = Choose(["Obsidian · Gold", "Ember · Copper", "Slate · Silver"]);
     readonly ComboBox unit = Choose(["Divine Orb","Exalted Orb","Chaos Orb"]);
     readonly ComboBox results = Choose(["Filters and listings","Price notification only"]);
-    readonly CheckBox browser = new() { Text = "Allow OCR in browsers (no clipboard)" };
+    readonly ComboBox local = Choose(["Native · Ctrl+C", "Screen OCR"]);
+    readonly CheckBox cloud = new() { Text = "GeForce NOW · OCR" };
+    readonly CheckBox browser = new() { Text = "Browsers · OCR" };
     readonly CheckBox extra = new() { Text = "Allow OCR shortcut in other windows (no clipboard)" };
     readonly CheckBox hot = new() { Text = "Enable in-game shortcuts" };
     readonly CheckBox bar = new() { Text = "Show floating status bar" };
     readonly CheckBox top = new() { Text = "Keep main window on top" };
     readonly CheckBox icons = new() { Text = "Try icon matching if OCR fails" };
+    readonly NumericUpDown itemOpacity = new() { Minimum=65, Maximum=100, Increment=1 };
     readonly NumericUpDown opacity = new() { Minimum=65, Maximum=100, Increment=5 };
     readonly NumericUpDown seconds = new() { Minimum=2, Maximum=20 };
     readonly Label error = new() { Tag="accent", TextAlign=ContentAlignment.MiddleLeft };
@@ -22,10 +25,11 @@ sealed class SettingsWindow : Form
     {
         Key = Preferences.Keys[key.SelectedIndex].ToString(),
         CurrencyKey = Preferences.Keys[currencyKey.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked,
+        LocalOcr = local.SelectedIndex == 1, CloudOcr = cloud.Checked,
         BrowserOcr = browser.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation,
         Theme = palette.SelectedIndex switch { 1 => "Ember", 2 => "Slate", _ => "Obsidian" },
         FullResults = results.SelectedIndex == 0, IconFallback = icons.Checked,
-        Opacity = (int)opacity.Value, Seconds = (int)seconds.Value, Unit = unit.SelectedIndex, League = league
+        ItemOpacity = (int)itemOpacity.Value, Opacity = (int)opacity.Value, Seconds = (int)seconds.Value, Unit = unit.SelectedIndex, League = league
     };
 
     static ComboBox Choose(string[] options)
@@ -42,10 +46,13 @@ sealed class SettingsWindow : Form
         palette.SelectedIndex = p.Theme switch { "Ember"=>1, "Slate"=>2, _=>0 };
         unit.SelectedIndex = p.Unit;
         results.SelectedIndex = p.FullResults ? 0 : 1;
+        local.SelectedIndex = p.LocalOcr ? 1 : 0;
+        cloud.Checked = p.CloudOcr;
         browser.Checked = p.BrowserOcr;
         extra.Checked = p.ExtraOcrWindows;
         bar.Checked = p.FloatingBar; barLocation = p.BarLocation;
         top.Checked = p.Pin; hot.Checked = p.Shortcut; icons.Checked = p.IconFallback;
+        itemOpacity.Value = p.ItemOpacity;
         opacity.Value = p.Opacity; seconds.Value = p.Seconds;
     }
 
@@ -69,18 +76,35 @@ sealed class SettingsWindow : Form
             At(new Label {Text=title, TextAlign=ContentAlignment.MiddleLeft, Tag="muted"},22,y,224);
             At(c,258,y,240);
         }
-        At(hot,22,78,476);
+        At(hot,22,78,242);
+        var setup = new Button {Text="Play mode"};
+        var guide = new Button {Text="Guide", Tag=true};
+        At(setup,266,76,111,33);
+        At(guide,386,76,112,33);
+        setup.Click += (_,_)=>{
+            using var dialog = new PlaySetup();
+            if(dialog.ShowDialog(this)==DialogResult.OK) Fill(dialog.Configure(Value));
+        };
+        guide.Click += (_,_)=>{
+            using var dialog = new UserGuide(Value);
+            dialog.ShowDialog(this);
+        };
         Row("Items",key,115);
         Row("Currency",currencyKey,153);
-        At(icons,22,193,476);
+        Row("PoE2 local / Steam",local,193);
         Row("Results in game",results,241);
-        Row("Overlay opacity (%)",opacity,280);
+        At(new Label { Text="Item opacity (%)", TextAlign=ContentAlignment.MiddleLeft, Tag="muted" },22,280,145);
+        At(itemOpacity,169,280,75);
+        At(new Label { Text="Other opacity (%)", TextAlign=ContentAlignment.MiddleLeft, Tag="muted" },258,280,155);
+        At(opacity,423,280,75);
         Row("Notification duration (s)",seconds,319);
-        Row("Price estimates",unit,358);
+        Row("Prices · F6",unit,358);
         Row("Theme",palette,407);
-        At(top,22,445,476);
-        At(bar,22,478,476);
-        At(browser,22,511,476);
+        At(top,22,445,239);
+        At(bar,266,445,232);
+        At(icons,22,478,476);
+        At(cloud,22,511,239);
+        At(browser,266,511,232);
         At(extra,22,544,476);
         At(error,22,581,476,34);
         var reset = new Button {Text="Restore defaults"};
@@ -88,7 +112,7 @@ sealed class SettingsWindow : Form
         var apply = new Button {Text="Save", Tag=true};
         At(reset,22,625,174,38); At(cancel,252,625,112,38); At(apply,376,625,122,38);
         AcceptButton = apply; CancelButton = cancel;
-        hot.CheckedChanged += (_,_) => browser.Enabled = extra.Enabled = key.Enabled = currencyKey.Enabled = hot.Checked;
+        hot.CheckedChanged += (_,_) => local.Enabled = cloud.Enabled = browser.Enabled = extra.Enabled = key.Enabled = currencyKey.Enabled = hot.Checked;
         reset.Click += (_,_)=>Fill(new());
         apply.Click += (_,_) =>
         {

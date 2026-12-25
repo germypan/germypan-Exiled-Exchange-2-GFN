@@ -27,7 +27,19 @@ export async function run({text, league, enabled, edits, crops, lines, raw, posi
   let screen
   if (positioned) lines = tooltipColumns(positioned,pointer)
   if (lines || crops) {
-    const candidates = (lines ?? await readCrops(crops!)).map(fromScreen).filter(x=>x!=null)
+    let candidates = (lines ?? await readCrops(crops!)).map(fromScreen).filter(x=>x!=null)
+    if (target==='Currency') {
+      // Respect an explicitly pointed weapon. Otherwise include every currency column.
+      const coins=candidates.filter(c=>c.rarity==='Currency')
+      if (!coins.length && candidates.length) return {error:'Use Items for equipment.',wrongTarget:true}
+      if (coins.length) {
+        const all=positioned && pointer ? tooltipColumns(positioned).map(fromScreen).filter(c=>c?.rarity==='Currency') : coins
+        // Tesseract crops may overlap. Never count the same reading twice.
+        const distinct=crops ? [...new Map(all.map(c=>[c!.text,c])).values()] : all
+        if (distinct.length>1) return {currencies:distinct.map(c=>({name:c!.name,count:c!.count}))}
+        candidates=coins
+      }
+    }
     if (new Set(candidates.map(x=>x.text)).size>1) return {error:'Multiple items. Point at one tooltip and press Ctrl+Alt+D again.',ambiguous:true}
     if (!candidates.length) return {error:'No reliable tooltip. Hover over the item and press Ctrl+Alt+D again.'}
     screen=candidates[0]

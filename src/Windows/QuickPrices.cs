@@ -30,11 +30,52 @@ sealed class QuickPrices : IDisposable
         return $"{origin} · {string.Join(" / ", entries.Select(x => x.Name).Take(3))}\n{price} per unit · {data.League}" +
             (data.Failed.Length == 0 ? "" : " · partial catalogue");
     }
+    internal async Task<(string Summary, string[][] Rows)> Batch(CurrencyStack[] stacks, string league, CancellationToken token)
+    {
+        var data = await Fetch(league, false, token);
+        return Calculate(data, stacks, Unit);
+    }
+
+    internal static (string Summary, string[][] Rows) Calculate(Catalog data, CurrencyStack[] stacks, string unit)
+    {
+        decimal total = 0;
+        int priced = 0;
+        var rows = new List<string[]>();
+        foreach (var stack in stacks)
+        {
+            var matches = data.Lookup(stack.Name);
+            string value = "—";
+            if (stack.Count is > 0 && matches.Length == 1 && matches[0].Prices.TryGetValue(unit, out var price))
+            {
+                var amount = price * stack.Count.Value;
+                total += amount;
+                priced++;
+                value = amount.ToString("0.########");
+            }
+            rows.Add([stack.Name, stack.Count?.ToString() ?? "?", Market.Display(matches, unit), value]);
+        }
+        var label = priced == stacks.Length ? "Total" : $"Subtotal ({priced}/{stacks.Length})";
+        var sum = priced == 0 ? "Unavailable" : $"{total:0.########} {unit}";
+        return ($"{label}: {sum} · poe.ninja · {data.League}", rows.ToArray());
+    }
+
     internal async Task<string?> Exact(string name, string league, CancellationToken token)
     {
         var data = await Fetch(league, false, token);
         var matches = data.Lookup(name);
         return matches.Length == 0 || Market.Display(matches, Unit) == "—" ? null : Format(data, matches, "poe.ninja");
+    }
+
+    internal async Task<Hit[]> Listings(AskingPrice[] listings, string league, Size size, CancellationToken token)
+    {
+        var data = await Fetch(league,false,token);
+        return listings.Select(l=>l.ConvertPrice(data.Entries,size.Width,size.Height)).OfType<Hit>().ToArray();
+    }
+
+    internal async Task<Hit[]> Inventory(SKBitmap frame, string league, CancellationToken token)
+    {
+        var data = await Fetch(league, true, token);
+        return await Task.Run(() => Scanner.Scan(frame, data.Icons, token).Hits, token);
     }
 
     internal async Task<string?> IconPrice(SKBitmap frame, Rectangle bounds, Point cursor, string league, CancellationToken token)

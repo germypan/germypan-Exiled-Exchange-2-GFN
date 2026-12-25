@@ -55,10 +55,11 @@ internal sealed partial class BridgeWindow
         }
         else if (mode == GameClient.Local)
         {
-            text = "Local · copy";
+            text = "Local · native";
             color = Skin.Gold;
         }
         else if (mode == GameClient.Browser) text = "Browser OCR";
+        else if (mode == GameClient.Cloud) text = "GFN · OCR";
         bar.UpdateBar(preferences,league,text,color,primary.WorkingArea);
         if (!bar.Visible) bar.Show();
     }

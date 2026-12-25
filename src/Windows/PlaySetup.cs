@@ -1,0 +1,86 @@
+namespace Gfn;
+
+sealed class PlaySetup : Form
+{
+    bool cloud;
+    internal Preferences Configure(Preferences current) => current with
+    {
+        Shortcut=true, LocalOcr=false, CloudOcr=cloud, BrowserOcr=true
+    };
+
+    internal PlaySetup()
+    {
+        Text="OrbScope · Play mode";
+        StartPosition=FormStartPosition.CenterScreen;
+        FormBorderStyle=FormBorderStyle.FixedDialog;
+        MaximizeBox=MinimizeBox=false;
+        Font=new Font("Segoe UI",10);
+        AutoScaleMode=AutoScaleMode.Dpi;
+        ClientSize=new Size(520,312);
+        var header=new Panel {Dock=DockStyle.Top,Height=64};
+        header.Paint+=(_,e)=>Skin.Banner(e.Graphics,header.ClientRectangle,"Where do you play?");
+        Controls.Add(header);
+        void Choice(int y,string title,string hint,bool stream)
+        {
+            var button=new Button {Text=title,Tag=true};
+            button.SetBounds(22,y,476,40);
+            button.Click+=(_,_)=>{cloud=stream;DialogResult=DialogResult.OK;};
+            var label=new Label {Text=hint,Tag="muted"};
+            label.SetBounds(24,y+46,474,42);
+            Controls.AddRange([button,label]);
+        }
+        Choice(80,"Native app / Steam","Use Ctrl+C automatically on the item under your pointer. GeForce NOW shortcuts are off.",false);
+        Choice(173,"GeForce NOW","Read the primary screen using OCR and icon matching. No clipboard access in the stream.",true);
+        var note=new Label {Text="Browser OCR is enabled in both modes. Edit this in Settings."};
+        note.SetBounds(24,269,478,30);
+        Controls.Add(note);
+        Skin.Apply(this);
+    }
+}
+
+sealed class UserGuide : Form
+{
+    internal UserGuide(Preferences p)
+    {
+        Text="OrbScope · Guide";
+        StartPosition=FormStartPosition.CenterParent;
+        Font=new Font("Segoe UI",10);
+        AutoScaleMode=AutoScaleMode.Dpi;
+        ClientSize=new Size(618,552);
+        MinimumSize=new Size(530,390);
+        var header=new Panel {Dock=DockStyle.Top,Height=64};
+        header.Paint+=(_,e)=>Skin.Banner(e.Graphics,header.ClientRectangle,"OrbScope guide");
+        var footer=new Panel {Dock=DockStyle.Bottom,Height=54};
+        var close=new Button {Text="Close",Tag=true,DialogResult=DialogResult.OK};
+        footer.Controls.Add(close);
+        close.SetBounds(0,8,105,36);
+        footer.Resize+=(_,_)=>close.Left=footer.Width-close.Width-20;
+        CancelButton=close;
+        var body=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,
+            Padding=new Padding(18,6,16,12),AutoScroll=true};
+        TradeWindow.ThemeScroll(body);
+        void Section(string title,string text)
+        {
+            body.Controls.Add(new Label {Text=title,Tag="gold",AutoSize=true,Margin=new Padding(4,12,4,4),
+                Font=new Font(Font,FontStyle.Bold)});
+            body.Controls.Add(new Label {Text=text,AutoSize=true,Margin=new Padding(4,0,4,4)});
+        }
+        Section("Before you start","Select the same league as your character and enable in-game shortcuts. Keep PoE2 in English. Save changes in Settings before testing them.");
+        Section(p.Hotkey+"   ·   Items","Hover over equipment, a gem, a card or a Waystone. Keep its tooltip visible while OrbScope reads it. Prices are listed offers. Similar items uses broader filters.");
+        Section("Filters and listings","Check Use to include a modifier. Enter Min and Max or drag the range handles, then choose Apply filters. Reset restores the original values. Open trade shows the search in your browser.");
+        Section(p.CurrencyHotkey+"   ·   Currency, fragments and keys","In screen mode, open your stash on the primary monitor. Move the pointer off the icons and keep the grid still. The first scan downloads icons. Each badge is a poe.ninja price per unit. A ? marks several possible matches. A dash means no price is available.");
+        Section("Similar keys and fragments","If an icon is missing or several keys share a price range, hover over the item until its English name is visible. Close the previous overlay and press "+p.CurrencyHotkey+" again to check that name.");
+        Section("F6   ·   Change currency instantly","With price badges visible, press F6 to cycle Exalted → Chaos → Divine. The values update without a new scan and the choice is saved. Press "+p.CurrencyHotkey+" again to hide the badges. They expire after 30 seconds. Rescan after moving or scrolling.");
+        Section("Single items and stacks","In native mode, hover over one item and press "+p.CurrencyHotkey+". To scan a stash locally, set PoE2 local / Steam to Screen OCR. When no grid is found, show a clear tooltip. Stack totals require readable quantities. The browser converts Asking Price separately from fees.");
+        Section("Play mode and troubleshooting","Native uses a single automatic copy in the local client. GeForce NOW and browsers use the primary screen without the clipboard. Use borderless mode, enlarge small tooltips and check the floating bar for busy shortcuts. Right-click the bar for a delayed OCR scan.");
+        void Fit()
+        {
+            int width=Math.Max(180,body.ClientSize.Width-body.Padding.Horizontal-16);
+            foreach(Control c in body.Controls) c.MaximumSize=new Size(width,0);
+        }
+        body.ClientSizeChanged+=(_,_)=>Fit();
+        Controls.AddRange([body,footer,header]);
+        Skin.Apply(this);
+        Fit();
+    }
+}

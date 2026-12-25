@@ -23,7 +23,7 @@ internal static class Program
             }
             return;
         }
-        Application.Run(new BridgeWindow());
+        if (BridgeWindow.FirstRun()) Application.Run(new BridgeWindow());
     }
 }
 
@@ -332,7 +332,7 @@ internal sealed partial class BridgeWindow : Form
     {
         if (iconWindow == null || iconWindow.IsDisposed)
         {
-            iconWindow = new IconWindow(preferences.Unit,marketLeague.Text,CaptureScreen);
+            iconWindow = new IconWindow(preferences.Unit,marketLeague.Text,CaptureScreen) { CycleInventoryUnit = CycleInventoryUnit };
             iconWindow.Show(this);
         }
         iconWindow.WindowState = FormWindowState.Normal;
@@ -365,6 +365,8 @@ internal sealed partial class BridgeWindow : Form
             GameInput.ProcessClient("GeForceNOW",true)!=GameClient.Cloud ||
             GameInput.ProcessClient("explorer",true)!=GameClient.None)
             throw new InvalidOperationException("Shortcut routing failed.");
+        if (NextUnit("exalted") != "chaos" || NextUnit("chaos") != "divine" || NextUnit("divine") != "exalted")
+            throw new InvalidOperationException("Currency cycle failed.");
         using var sample = ScreenTests.Sample();
         var crops = Icons.ScreenReader.Primary(sample,-100,340,default);
         var recognized = engine.ReadScreen(crops,"Standard",default).GetAwaiter().GetResult();
@@ -398,6 +400,34 @@ internal sealed partial class BridgeWindow : Form
             engine.ReadPositions(twoItems,"Standard",default,955,195).GetAwaiter().GetResult().ScreenText?.Contains("Exalted Orb")!=true ||
             engine.ReadPositions(twoItems,"Standard",default,360,195).GetAwaiter().GetResult().ScreenText!=recognized.ScreenText)
             throw new InvalidOperationException("Multiple tooltip selection failed.");
+        var multi = engine.ReadPositions([..twoItems, new ScreenLine("Chaos Orb",1300,180,185,30),
+            new ScreenLine("Stack Size: 5/20",1300,225,185,30)],"Standard",default,955,195,ScanTarget.Currency)
+            .GetAwaiter().GetResult().Currencies;
+        if (multi is not [{Name:"Exalted Orb",Count:1},{Name:"Chaos Orb",Count:5}])
+            throw new InvalidOperationException("Currency recognition failed.");
+        var iconUri = new Uri("https://example.org/");
+        var mock = new Icons.Catalog("Standard",DateTimeOffset.UtcNow,[],0,[],[
+            new("Exalted Orb",iconUri,new() { ["exalted"]=1m, ["chaos"]=0.5m }),
+            new("Chaos Orb",iconUri,new() { ["exalted"]=3m })]);
+        using (var layer = new PriceLayer(new Rectangle(0,0,320,180),
+            [new Icons.Hit(30,30,54,1,[mock.Entries[0]])],"exalted"))
+        {
+            using var before = new Bitmap(320,180);
+            using var after = new Bitmap(320,180);
+            layer.DrawToBitmap(before,layer.ClientRectangle);
+            layer.UpdateUnit("chaos");
+            layer.DrawToBitmap(after,layer.ClientRectangle);
+            if (!Enumerable.Range(0,54*18).Any(i => before.GetPixel(30+i%54,66+i/54) != after.GetPixel(30+i%54,66+i/54)))
+                throw new InvalidOperationException("Currency overlay did not redraw.");
+        }
+        var asks = AskingPrice.Read([new("ASKING PRICE:",300,80,100,12),new("IX CHAOS ORB",290,105,130,12),
+            new("FEE: 66.111",300,148,100,12),new("ASKING PRICE:",300,400,100,12),new("2× Chaos Orb",290,425,130,12)]);
+        if (asks.Length != 2 || asks[0].Amount != 1 || asks[1].ConvertPrice(mock.Entries,800,600)?.Quotes[0].Prices["exalted"] != 6)
+            throw new InvalidOperationException("Trade price overlay failed.");
+        var batch = QuickPrices.Calculate(mock,multi,"exalted");
+        if (!batch.Summary.StartsWith("Total: 16 exalted") || batch.Rows[1][3]!="15" ||
+            !QuickPrices.Calculate(mock,[..multi,new("Unknown",null)],"exalted").Summary.StartsWith("Subtotal (2/3): 16"))
+            throw new InvalidOperationException("Currency valuation failed.");
         // The self-test runs before the WinForms message loop starts.
         var automaticRead = Task.Run(()=>engine.ReadPrimary(sample,-100,340,"Standard",default)).GetAwaiter().GetResult();
         if (Environment.GetEnvironmentVariable("ORB_PREVIEWS") is { } previewFolder)
@@ -411,9 +441,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
             throw new InvalidOperationException("Settings mismatch.");
         using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
         estimateTest.UpdateEstimate("Looking up Standard…");
@@ -424,7 +454,14 @@ internal sealed partial class BridgeWindow : Form
             !estimateTest.EstimateText.Contains("per unit") || !estimateTest.Controls[0].Controls.OfType<Label>().Any(l=>l.Visible && l.Text==estimateTest.EstimateText && l.Height>20))
             throw new InvalidOperationException("Currency estimate overlay failed.");
         estimateTest.Hide();
-        using var resultsTest = new TradeWindow(ring.Label,query,_=>{});
+        using var resultsTest = new TradeWindow(ring.Label,query,_=>{},itemOverlay:true);
+        resultsTest.Restyle(new Preferences());
+        if (Math.Abs(resultsTest.Opacity-.88)>.001) throw new InvalidOperationException("Item opacity default failed.");
+        resultsTest.Restyle(settingsTest.Value);
+        estimateTest.Restyle(settingsTest.Value);
+        if (Math.Abs(resultsTest.Opacity-.81)>.001 || Math.Abs(estimateTest.Opacity-.75)>.001)
+            throw new InvalidOperationException("Independent opacity settings failed.");
+        resultsTest.Restyle(new Preferences());
         _ = resultsTest.Handle;
         var grid = resultsTest.Controls[0].Controls.OfType<FilterGrid>().Single();
         var life = query.Mods.Single(m=>m.Affix=="prefix");
@@ -442,6 +479,13 @@ internal sealed partial class BridgeWindow : Form
         if (grid.Read(out _) != null) throw new InvalidOperationException("Invalid range accepted.");
         resultsTest.UpdateResults(edited,null,"Searching…");
         grid.CurrentCell = null; grid.ClearSelection();
+        using var setupTest = new PlaySetup();
+        using var guideTest = new UserGuide(new Preferences());
+        if (setupTest.Configure(new Preferences()).CloudOcr || setupTest.Configure(new Preferences()).LocalOcr)
+            throw new InvalidOperationException("Native defaults failed.");
+        var fragment = Item.Parse("Item Class: Map Fragments\nRarity: Normal\nAncient Crisis Fragment\n--------\nStack Size: 1/10\n");
+        if(fragment == null || !AutoLookup.Matches(ScanTarget.Currency,fragment) || AutoLookup.Route(fragment)!=LookupKind.Market)
+            throw new InvalidOperationException("Fragment routing failed.");
         using var defaultSettings = new SettingsWindow(new Preferences(),_=>true);
         TestScreens(defaultSettings, resultsTest, edited, ring);
         using var icon = new IconWindow();

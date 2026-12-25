@@ -14,7 +14,11 @@ public sealed record Item(string Text, string Name, string Class, string Rarity,
         ("cmn-Hant", "物品種類: ", "稀有度: "), ("th", "ชนิดไอเทม: ", "Rarity: ")
     ];
     public bool IsWaystone => Language == "en" && Class.Equals("Waystones", StringComparison.OrdinalIgnoreCase);
-    public bool IsCommodity => Language == "en" && Rarity == "Currency" && Name == Label;
+    public bool IsFragmentOrKey => Language == "en" && Name == Label && Rarity is "Normal" or "Currency" &&
+        (Class is "Map Fragments" or "Vault Keys" or "VaultKeys" or "Pinnacle Keys" or "PinnacleKeys" ||
+        Name.EndsWith(" Crisis Fragment",StringComparison.Ordinal) || Name.EndsWith(" Calamity Fragment",StringComparison.Ordinal) ||
+        Name.EndsWith(" Reliquary Key",StringComparison.Ordinal) || Name is "Cryptic Key" or "Cowardly Fate" or "Deadly Fate" or "Victorious Fate");
+    public bool IsCommodity => Language == "en" && (Rarity == "Currency" || IsFragmentOrKey) && Name == Label;
 
     public static Item? Parse(string raw)
     {
@@ -29,7 +33,7 @@ public sealed record Item(string Text, string Name, string Class, string Rarity,
         if (split < 3 || split > 6 || !lines.Skip(split + 1).Any(l => !string.IsNullOrWhiteSpace(l) && l != "--------"))
             return null;
         var names = lines[2..split];
-        if (names.Any(n => string.IsNullOrWhiteSpace(n) || n.Length > 160 || n.Contains(':'))) return null;
+        if (names.Any(n => string.IsNullOrWhiteSpace(n) || n.Length > 160 || (n.Contains(':') && n is not ("Zarokh's Reliquary Key: Against the Darkness" or "Zarokh's Reliquary Key: Temporalis")))) return null;
         return new Item(text + "\n", names[^1].Trim(), lines[0][lang.Class.Length..].Trim(),
             lines[1][lang.Rarity.Length..].Trim(), lang.Code, string.Join(" · ", names.Select(x => x.Trim())));
     }

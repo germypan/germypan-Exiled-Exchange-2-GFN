@@ -58,7 +58,11 @@ try {
     assert.ok(wrong.wrongTarget && !wrong.body && !wrong.screenText)
   }
   assert.ok((await shortcut('Items',50,60)).ambiguous)
-  assert.ok((await shortcut('Currency',50,60)).ambiguous)
+  assert.equal((await shortcut('Currency',50,60)).body.query.type,'Exalted Orb')
+  const coins=[...currency,pos('CHAOS ORB',1300,180),pos('Stack Size: 5/20',1300,225)]
+  const multi=await globalThis.orbQuery({league,target:'Currency',positioned:coins,pointer:{x:973,y:202}})
+  assert.deepEqual(multi.currencies,[{name:'Exalted Orb',count:1},{name:'Chaos Orb',count:5}])
+  assert.equal((await globalThis.orbQuery({league,target:'Currency',positioned:coins.slice(0,3)})).currencies[1].count,null)
   console.log('Shortcuts: pointed item and currency, mismatch, ambiguity and manual scan OK')
   // Two vertically stacked weapon cards, both on a base without an icon.
   const card=(title,y,stats)=>[title,'MOLTEN SHORTSWORD','ONE HAND SWORD',...stats,'-B/O 1 CHAOS'].map((text,i)=>({text,x:291-text.length*4,y:y+i*20,w:text.length*8,h:13}))
@@ -101,6 +105,10 @@ try {
   assert.equal(equipment(bottom).aps.min,1.45)
   assert.equal(top.mods.find(m=>m.name.startsWith('Physical DPS')).min,'157')
   assert.equal(equipment(top).edps.min,100)
+  const adjacent=await globalThis.orbQuery({league,target:'Currency',positioned:[pos('CHAOS ORB',250,180),pos('EXALTED ORB',250,215)]})
+  assert.equal(adjacent.currencies.length,2)
+  const split=weapons.map(l=>({...l,text:l.text.replace('18-34, 4-82','18-34 4-82')}))
+  assert.equal(equipment(await target(240,split)).edps.min,100)
   assert.ok(!top.apsCorrected)
   for(const speed of ['145','1,45','1 45']) {
     const corrected=await changeSpeed(speed)
@@ -136,6 +144,10 @@ try {
   assert.equal((await from(['EXALTED ORB','STACK SIZE: 1/20'])).body.query.type,'Exalted Orb')
   assert.equal((await from(['THE ETERNAL SPARK','CRYSTAL FOCUS','+25% TO LIGHTNING RESISTANCE'])).body.query.name,'The Eternal Spark')
   assert.equal((await from(['WAYSTONE (TIER 14)','MONSTER LEVEL: 78'])).body.query.filters.map_filters.filters.map_tier.min,14)
+  for (const name of ['Ancient Crisis Fragment','Faded Crisis Fragment','Weathered Crisis Fragment','Primary Calamity Fragment','Twilight Reliquary Key','Cryptic Key']) {
+    const found=await globalThis.orbQuery({league,target:'Currency',lines:[[name.toUpperCase(),'Stack Size: 1/10']]})
+    assert.ok(found.screenText?.includes(name),name)
+  }
   if (process.env.ORB_TEST_CROP) {
     const crops=JSON.parse(readFileSync(process.env.ORB_TEST_CROP,'utf8'))
     const raw=await globalThis.orbQuery({crops,raw:true})

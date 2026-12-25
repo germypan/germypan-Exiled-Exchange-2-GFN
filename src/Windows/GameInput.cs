@@ -79,6 +79,8 @@ internal static class GameInput
         id == CurrencyShortcut && currency && vk == p.CurrencyKey[0] ? ScanTarget.Currency : ScanTarget.Any;
     static bool Down(Keys key) => GetAsyncKeyState((int)key) < 0;
     // Check only the configured chord while the recognised cloud client is active.
+    internal static bool UnitPressed() => Down(Keys.F6) && !Down(Keys.ControlKey) && !Down(Keys.Menu)
+        && !Down(Keys.ShiftKey) && !Down(Keys.LWin) && !Down(Keys.RWin);
     internal static bool CloudChord(char key) => Down(Keys.ControlKey) && Down(Keys.Menu) &&
         Down((Keys)key) && !Down(Keys.ShiftKey) && !Down(Keys.LWin) && !Down(Keys.RWin);
     internal static bool Ready(char key) => !Down((Keys)key) && !Down(Keys.ControlKey) && !Down(Keys.ShiftKey) && !Down(Keys.Menu)

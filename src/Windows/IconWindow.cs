@@ -26,6 +26,8 @@ sealed class IconWindow : Form
     PriceLayer? layer;
     bool busy;
     bool registered;
+    internal bool OwnsUnitKey => registered;
+    internal Func<bool>? CycleInventoryUnit;
 
     readonly string preferredLeague;
     readonly Func<Rectangle,CancellationToken,Task<SKBitmap>> captureScreen;
@@ -282,7 +284,7 @@ sealed class IconWindow : Form
         if (m.Msg == 0x0312 && registered && !busy)
         {
             if (m.WParam.ToInt32() == ScanId) _ = ScanScreen(false);
-            if (m.WParam.ToInt32() == UnitId) unit.SelectedIndex = (unit.SelectedIndex + 1) % unit.Items.Count;
+            if (m.WParam.ToInt32() == UnitId && CycleInventoryUnit?.Invoke() != true) unit.SelectedIndex = (unit.SelectedIndex + 1) % unit.Items.Count;
         }
         base.WndProc(ref m);
     }
@@ -302,8 +304,10 @@ sealed class PriceLayer : Form
     readonly Hit[] hits;
     string unit;
     readonly System.Windows.Forms.Timer expiry = new() { Interval = 30000 };
-    public PriceLayer(Rectangle bounds, Hit[] hits, string unit)
+    readonly bool listings;
+    public PriceLayer(Rectangle bounds, Hit[] hits, string unit, bool listings=false)
     {
+        this.listings = listings;
         this.hits = hits;
         this.unit = unit;
         AutoScaleMode = AutoScaleMode.None;
@@ -327,7 +331,13 @@ sealed class PriceLayer : Form
             return p;
         }
     }
-    public void UpdateUnit(string value) { unit = value; Invalidate(); }
+    public void UpdateUnit(string value)
+    {
+        unit = value;
+        expiry.Stop();
+        expiry.Start();
+        Invalidate();
+    }
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -339,7 +349,9 @@ sealed class PriceLayer : Form
         {
             var price = Market.Display(hit.Quotes, unit);
             var h = Math.Max(14, hit.Size / 3);
-            var r = new Rectangle(hit.X, hit.Y + hit.Size - h, hit.Size, h);
+            var r = listings ? new Rectangle(hit.X,hit.Y,hit.Size*2,hit.Size/2)
+                : new Rectangle(hit.X, hit.Y + hit.Size - h, hit.Size, h);
+            if (listings) price = price == "—" ? "No rate" : "≈ " + price;
             e.Graphics.FillRectangle(bg, r);
             var width = e.Graphics.MeasureString(price, font).Width;
             if (width > r.Width)

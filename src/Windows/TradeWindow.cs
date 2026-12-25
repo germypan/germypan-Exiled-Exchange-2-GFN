@@ -4,6 +4,7 @@ namespace Gfn;
 
 sealed class TradeWindow : Form
 {
+    readonly bool itemOverlay;
     readonly FilterGrid filters;
     readonly TableLayoutPanel layout;
     readonly Label estimate = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
@@ -20,9 +21,12 @@ sealed class TradeWindow : Form
     bool updating, dirty;
     internal bool HasEdits => dirty;
 
-    internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search)
+    internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search, bool itemOverlay=false)
     {
+        this.itemOverlay = itemOverlay;
         filters = new FilterGrid(query.Mods);
+        foreach (var scroll in filters.Controls.OfType<ScrollBar>()) ThemeScroll(scroll);
+        ThemeScroll(offers);
         Text = "OrbScope · " + label;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10);
@@ -63,6 +67,9 @@ sealed class TradeWindow : Form
         offers.Columns.Add("Currency", 124);
         offers.Columns.Add("Item", 252);
         offers.Columns.Add("Seller", 185);
+        offers.ClientSizeChanged += (_,_)=>FitLastColumn();
+        offers.ColumnWidthChanged += (_,e)=> { if(e.ColumnIndex<3) FitLastColumn(); };
+        Shown += (_,_)=>FitLastColumn();
         layout.Controls.Add(header,0,0);
         layout.Controls.Add(summary,0,1);
         layout.Controls.Add(filters,0,2);
@@ -103,11 +110,48 @@ sealed class TradeWindow : Form
         filters.Restyle();
     }
 
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling=true)]
+    static extern int SetWindowTheme(IntPtr hwnd, string? app, string? classes);
+
+    internal static void ThemeScroll(Control control)
+    {
+        void Apply()
+        {
+            if (control.IsHandleCreated && OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))
+                SetWindowTheme(control.Handle,SystemInformation.HighContrast ? null : "DarkMode_Explorer",null);
+        }
+        control.HandleCreated += (_,_) => Apply();
+        Apply();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyCaption();
+    }
+
+    void ApplyCaption()
+    {
+        if (!IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10,0,22000)) return;
+        // DWM expects COLORREF. Keep the system caption controls and resize frame.
+        void Set(int attribute, int value) =>
+            DwmSetWindowAttribute(Handle,attribute,ref value,sizeof(int));
+        bool contrast = SystemInformation.HighContrast;
+        Set(20,contrast ? 0 : 1); // immersive dark mode
+        Set(34,contrast ? -1 : ColorTranslator.ToWin32(Skin.Edge));
+        Set(35,contrast ? -1 : ColorTranslator.ToWin32(Skin.Ink));
+        Set(36,contrast ? -1 : ColorTranslator.ToWin32(Skin.Gold));
+    }
+
     internal void Restyle(Preferences p)
     {
         Skin.Apply(this);
         filters.Restyle();
-        Opacity = p.Opacity / 100d;
+        Opacity = (itemOverlay ? p.ItemOpacity : p.Opacity) / 100d;
+        ApplyCaption();
     }
 
     internal void ShowOverlay(Point cursor, Rectangle bar)
@@ -124,6 +168,29 @@ sealed class TradeWindow : Form
 
     protected override bool ShowWithoutActivation => true;
     // A unit estimate is not a listing: do not create a seller or a fake trade link.
+    // The native list header paints its unused right edge in the system colour.
+    void FitLastColumn()
+    {
+        if (offers.IsDisposed || !offers.IsHandleCreated || offers.Columns.Count!=4) return;
+        int available=offers.ClientSize.Width;
+        for(int i=0;i<3;i++) available-=offers.Columns[i].Width;
+        int width=Math.Max(85*DeviceDpi/96,available);
+        if(offers.Columns[3].Width!=width) offers.Columns[3].Width=width;
+    }
+
+    internal void ShowCurrencies(string message, string[][] rows, string unit)
+    {
+        summary.Text = message;
+        apply.Visible = reset.Visible = site.Visible = false;
+        offers.Columns.Clear();
+        offers.Columns.Add("Currency", 250);
+        offers.Columns.Add("Stack", 75);
+        offers.Columns.Add("Per unit", 140);
+        offers.Columns.Add("Value (" + unit + ")", 170);
+        foreach (var row in rows) offers.Items.Add(new ListViewItem(row));
+        FitLastColumn();
+    }
+
     internal void UpdateEstimate(string message)
     {
         if (estimate.Parent != null)
@@ -162,10 +229,11 @@ sealed class TradeWindow : Form
         link = dirty ? null : results?.Link;
         site.Enabled = link != null;
         offers.Items.Clear();
-        if (results == null) return;
+        if (results == null) { FitLastColumn(); return; }
         if (!dirty && results.Offers.FirstOrDefault() is { } first)
             summary.Text = $"First listing: {first.Amount:0.########} {first.Currency} · {message}";
         foreach (var offer in results.Offers)
             offers.Items.Add(new ListViewItem(new[]{offer.Amount.ToString("0.########"),offer.Currency,offer.Name,offer.Seller}));
+        FitLastColumn();
     }
 }
