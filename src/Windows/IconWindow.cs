@@ -69,7 +69,7 @@ sealed class IconWindow : Form
         load.Tag=true;
         Skin.Apply(this);
         list.Columns.Add("Oggetto / possibili corrispondenze", 345);
-        list.Columns.Add("Per unità", 145);
+        list.Columns.Add("Stack · /u unità", 145);
         list.Columns.Add("Posizione", 95);
         unit.Items.AddRange(new[] { "Divine Orb", "Exalted Orb", "Chaos Orb" });
         unit.SelectedIndex = defaultUnit;
@@ -173,10 +173,11 @@ sealed class IconWindow : Form
             using var frame = path == null ? await captureScreen(bounds,token) : await Task.Run(()=>ReadFile(path),token);
             var result = await Task.Run(()=>Scanner.Scan(frame, data.Icons, token),token);
             if (token.IsCancellationRequested) return;
-            hits = result.Hits;
+            hits = await Task.Run(()=>StackReader.Read(frame,result.Hits,token),token);
+            if (token.IsCancellationRequested) return;
             state.Text = result.Grids == 0 ? "Griglia non trovata. Verifica monitor, risoluzione e inventario aperto." :
                 hits.Length == 0 ? "Griglia trovata, nessuna icona sufficientemente simile." :
-                $"{hits.Length} celle · prezzi per unità · ? = più candidati · — = dato assente";
+                $"{hits.Length} celle · /u = quantità non verificata · ? = più candidati · — = dato assente";
             if (path == null && hits.Length > 0)
             {
                 layer = new PriceLayer(bounds, hits, Unit);
@@ -241,7 +242,7 @@ sealed class IconWindow : Form
         ShowQuote();
         list.BeginUpdate(); list.Items.Clear();
         foreach (var hit in hits)
-            list.Items.Add(new ListViewItem(new[] { string.Join(" / ", hit.Quotes.Select(q => q.Name)), Market.Display(hit.Quotes, Unit), $"{hit.X}, {hit.Y}" }));
+            list.Items.Add(new ListViewItem(new[] { string.Join(" / ", hit.Quotes.Select(q => q.Name)), Market.Badge(hit, Unit), $"{hit.X}, {hit.Y}" }));
         list.EndUpdate();
         if (layer is { IsDisposed: false }) layer.UpdateUnit(Unit);
     }
@@ -345,9 +346,20 @@ sealed class PriceLayer : Form
         using var text = new SolidBrush(Skin.Gold);
         using var font = new Font("Segoe UI", Math.Clamp(hits[0].Size * .22f, 9, 24), FontStyle.Bold, GraphicsUnit.Pixel);
         using var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        if (!listings)
+        {
+            var title=Market.Summary(hits,unit);
+            using var heading=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel);
+            int width=(int)Math.Ceiling(e.Graphics.MeasureString(title,heading).Width)+32;
+            var panel=new Rectangle((ClientSize.Width-width)/2,ClientSize.Height-52,width,36);
+            if (hits.Any(h=>panel.IntersectsWith(new Rectangle(h.X,h.Y,h.Size,h.Size)))) panel.Y=48;
+            e.Graphics.FillRectangle(bg,panel);
+            e.Graphics.DrawRectangle(Pens.DarkGoldenrod,panel);
+            e.Graphics.DrawString(title,heading,text,panel,align);
+        }
         foreach (var hit in hits)
         {
-            var price = Market.Display(hit.Quotes, unit);
+            var price = listings ? Market.Display(hit.Quotes,unit) : Market.Badge(hit,unit);
             var h = Math.Max(14, hit.Size / 3);
             var r = listings ? new Rectangle(hit.X,hit.Y,hit.Size*2,hit.Size/2)
                 : new Rectangle(hit.X, hit.Y + hit.Size - h, hit.Size, h);

@@ -5,6 +5,61 @@ namespace Gfn;
 sealed class TradeWindow : Form
 {
     readonly bool itemOverlay;
+    internal event Action<ItemPanelSize>? PanelResized;
+    ItemPanelSize? preferred;
+    Size beforeResize;
+    Rectangle overlayBar;
+    bool arranging;
+    int Px(int units) => (int)Math.Round(units*DeviceDpi/96d);
+
+    int FixedHeight => layout.Padding.Vertical+(int)Math.Ceiling(
+        layout.RowStyles[0].Height+layout.RowStyles[1].Height+layout.RowStyles[3].Height);
+    int GridHeight => filters.Rows.Count==0 ? 0 :
+        filters.ColumnHeadersHeight + filters.Margin.Vertical + 4 + filters.Rows.Count*(filters.Font.Height+16);
+
+    void ArrangeRows()
+    {
+        if (!itemOverlay || arranging || WindowState==FormWindowState.Minimized) return;
+        arranging=true;
+        try
+        {
+            // Reserve room for the listings header and several prices. Only compact
+            // the rows when the natural row height would require scrolling.
+            int available=Math.Max(0,ClientSize.Height-FixedHeight-Px(146));
+            int grid=Math.Min(GridHeight,available);
+            if (filters.Rows.Count>0)
+            {
+                int rowHeight=Math.Clamp((grid-filters.ColumnHeadersHeight-filters.Margin.Vertical-4)/filters.Rows.Count,
+                    filters.Font.Height+6,filters.Font.Height+16);
+                if (filters.Rows[0].Height!=rowHeight)
+                    foreach(DataGridViewRow row in filters.Rows) row.Height=rowHeight;
+            }
+            var rowStyle=layout.RowStyles[2];
+            rowStyle.SizeType=SizeType.Absolute;
+            if (rowStyle.Height!=grid) rowStyle.Height=grid;
+        }
+        finally { arranging=false; }
+    }
+
+    void FitItems(Rectangle area)
+    {
+        if (!itemOverlay || WindowState!=FormWindowState.Normal) return;
+        int fixedWidth=layout.Padding.Horizontal+filters.Margin.Horizontal+Px(20)+
+            filters.Columns.Cast<DataGridViewColumn>().Where(c=>c.Index!=1).Sum(c=>c.Width);
+        int longest=current.Mods.Select(m=>TextRenderer.MeasureText(m.Name.Trim(),filters.Font).Width).DefaultIfEmpty().Max();
+        int width=preferred is { Width: >0 and <32768 } p ? Px(p.Width) :
+            Math.Clamp(fixedWidth+longest,Px(825),Px(1080));
+        int h=preferred is { Height: >0 and <32768 } s ? s.Height : 700;
+        int maxWidth=Math.Max(1,area.Width-24), maxHeight=Math.Max(1,area.Height-24);
+        MinimumSize=new Size(Math.Min(Px(690),maxWidth),Math.Min(Px(405),maxHeight));
+        int listings=preferred.HasValue ? 146 : 265;
+        var target=SizeFromClientSize(new Size(width,Math.Max(Px(h),FixedHeight+GridHeight+Px(listings))));
+        target=new Size(Math.Min(target.Width,maxWidth),Math.Min(target.Height,maxHeight));
+        var x=Math.Clamp(Left,area.Left,area.Right-target.Width);
+        var y=Math.Clamp(Top,area.Top,area.Bottom-target.Height);
+        Bounds=BarPosition.Avoid(new Rectangle(x,y,target.Width,target.Height),area,overlayBar);
+        ArrangeRows();
+    }
     readonly FilterGrid filters;
     readonly TableLayoutPanel layout;
     readonly Label estimate = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
@@ -72,8 +127,8 @@ sealed class TradeWindow : Form
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(720, 660);
-        MinimumSize = new Size(600, 405);
+        ClientSize = new Size(825, 700);
+        MinimumSize = new Size(690, 405);
         layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, Padding = new Padding(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 55));
         layout.RowStyles.Add(new(SizeType.Absolute, 40));
@@ -152,6 +207,19 @@ sealed class TradeWindow : Form
         };
         filters.CellBeginEdit += (_,_) => summary.Text = "Min and Max are optional. Leave a field blank for no limit.";
         filters.Restyle();
+        if (itemOverlay)
+        {
+            ClientSizeChanged+=(_,_)=>ArrangeRows();
+            Shown+=(_,_)=>FitItems(Screen.FromControl(this).WorkingArea);
+            ResizeBegin+=(_,_)=>beforeResize=ClientSize;
+            ResizeEnd+=(_,_)=>
+            {
+                if (WindowState!=FormWindowState.Normal || ClientSize==beforeResize) return;
+                preferred=new ItemPanelSize((int)Math.Round(ClientSize.Width*96d/DeviceDpi),
+                    (int)Math.Round(ClientSize.Height*96d/DeviceDpi));
+                PanelResized?.Invoke(preferred.Value);
+            };
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
@@ -194,6 +262,8 @@ sealed class TradeWindow : Form
     {
         Skin.Apply(this);
         filters.Restyle();
+        preferred=p.ItemPanel;
+        if (itemOverlay && Visible) FitItems(Screen.FromControl(this).WorkingArea);
         Opacity = (itemOverlay ? p.ItemOpacity : p.Opacity) / 100d;
         ApplyCaption();
     }
@@ -202,7 +272,9 @@ sealed class TradeWindow : Form
     {
         var area = Screen.FromPoint(cursor).WorkingArea;
         StartPosition = FormStartPosition.Manual;
-        Size = new Size(Math.Min(Width,area.Width-24),Math.Min(Height,area.Height-40));
+        overlayBar=bar;
+        if (itemOverlay) FitItems(area);
+        else Size = new Size(Math.Min(Width,area.Width-24),Math.Min(Height,area.Height-40));
         TopMost = true;
         ShowInTaskbar = false;
         int left = cursor.X < area.Left + area.Width / 2 ? area.Right - Width - 12 : area.Left + 12;
@@ -267,10 +339,11 @@ sealed class TradeWindow : Form
         {
             current=query;
             filters.Visible=query.Mods.Length>0;
-            layout.RowStyles[2].Height=query.Mods.Length>0 ? 55 : 0;
+            if (!itemOverlay) layout.RowStyles[2].Height=query.Mods.Length>0 ? 55 : 0;
             apply.Enabled=query.Mods.Length>0;
             reset.Enabled=apply.Enabled || query.Presets!=null;
             filters.Fill(query.Mods);
+            if (itemOverlay && Visible) FitItems(Screen.FromControl(this).WorkingArea);
             dirty = false;
         }
         updating = false;

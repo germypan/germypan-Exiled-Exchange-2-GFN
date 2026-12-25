@@ -19,7 +19,7 @@ public sealed class Source : IDisposable
     })
     { Timeout = TimeSpan.FromSeconds(18) };
     readonly ConcurrentDictionary<Uri, SKColor[]> cached = new();
-    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.22 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.25 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
 
     async Task<byte[]> Get(Uri uri, int limit, CancellationToken cancel)
     {
@@ -40,6 +40,13 @@ public sealed class Source : IDisposable
     Task<byte[]> Json(string path, CancellationToken cancel) => Get(new Uri(Market.Root + path), 2_000_000, cancel);
     public async Task<string[]> GetLeagues(CancellationToken cancel) =>
         Market.Leagues(Encoding.UTF8.GetString(await Json("data/index-state", cancel)));
+
+    public async Task<Catalog> CurrencyOnly(string league,CancellationToken token)
+    {
+        var path="economy/exchange/current/overview?league="+Uri.EscapeDataString(league)+"&type=Currency";
+        var entries=Market.Parse(Encoding.UTF8.GetString(await Json(path,token)));
+        return new(league,DateTimeOffset.UtcNow,[],0,[],entries.ToArray());
+    }
 
     public async Task<Catalog> Fetch(string league, IProgress<string> progress, CancellationToken token, bool loadIcons = true)
     {

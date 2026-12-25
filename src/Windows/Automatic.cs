@@ -114,14 +114,35 @@ internal sealed partial class BridgeWindow
         return units[(Array.IndexOf(units,current)+1) % units.Length];
     }
 
+    Dictionary<string,string>? nativePrices;
+    void ReleaseUnit()
+    {
+        if (unitRegistered && IsHandleCreated) GameInput.Release(Handle,UnitKey);
+        unitRegistered=unitDown=false;
+    }
+
+    void BindUnit()
+    {
+        bool shared=iconWindow is { IsDisposed:false, OwnsUnitKey:true };
+        if (!unitRegistered && !shared) unitRegistered=RegisterUnitKey(Handle,UnitKey,0x4000,(uint)Keys.F6);
+        SetOcrState(shared || unitRegistered ? "F6 · " + prices.Unit : "F6 busy",Skin.Gold,true);
+    }
+
     bool CycleInventoryUnit()
     {
-        if (inventory is not {Visible:true} || game != GameInput.Active || closing) return false;
+        bool stack=nativePrices!=null && results is {Visible:true,IsDisposed:false};
+        if ((!stack && inventory is not {Visible:true}) || game != GameInput.Active || closing) return false;
         // GFN can deliver both the registered hotkey and the polled key.
-        if (mode == GameClient.Cloud && Environment.TickCount64-lastUnitTrigger < 220) return true;
+        if (Environment.TickCount64-lastUnitTrigger < 220) return true;
         lastUnitTrigger = Environment.TickCount64;
         prices.Unit = NextUnit(prices.Unit);
-        inventory.UpdateUnit(prices.Unit);
+        if (stack)
+        {
+            for(int i=1;i<Icons.Market.Units.Length && !nativePrices!.ContainsKey(prices.Unit);i++)
+                prices.Unit=NextUnit(prices.Unit);
+            results!.UpdateEstimate(nativePrices![prices.Unit]);
+        }
+        else inventory!.UpdateUnit(prices.Unit);
         var saved = SavePreferences(preferences with {Unit=Array.IndexOf(Icons.Market.Units,prices.Unit)});
         SetOcrState(saved ? "F6 · " + prices.Unit : "Not saved",Skin.Gold,true);
         return true;
@@ -133,14 +154,11 @@ internal sealed partial class BridgeWindow
         inventory.FormClosed += (_,_) =>
         {
             inventory = null;
-            if (unitRegistered && IsHandleCreated) GameInput.Release(Handle,UnitKey);
-            unitRegistered = unitDown = false;
+            ReleaseUnit();
             SetOcrState(null,Color.Empty);
         };
         inventory.Show();
-        bool shared = iconWindow is { IsDisposed:false, OwnsUnitKey:true };
-        unitRegistered = !shared && RegisterUnitKey(Handle,UnitKey,0x4000,(uint)Keys.F6);
-        SetOcrState(shared || unitRegistered ? "F6 · " + prices.Unit : "F6 busy",Skin.Gold,true);
+        BindUnit();
     }
 
     static bool IsKeyTitle(string name) =>
@@ -149,7 +167,7 @@ internal sealed partial class BridgeWindow
         name.Contains("Reliquary Key:",StringComparison.OrdinalIgnoreCase) ||
         name.EndsWith(" Fate",StringComparison.OrdinalIgnoreCase);
 
-    async Task<bool> TryInventory(IntPtr window)
+    async Task<bool> TryInventory(IntPtr window,bool native=false)
     {
         if (marketLeague.SelectedIndex < 0) return false;
         var league = marketLeague.Text;
@@ -164,6 +182,7 @@ internal sealed partial class BridgeWindow
             var bounds = IconWindow.PrimaryBounds;
             using var frame = await CaptureScreen(bounds,token);
             if (!Active()) return true;
+            if (!native)
             {
                 ScreenLine[] rows;
                 try { rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token); }
@@ -208,13 +227,16 @@ internal sealed partial class BridgeWindow
             var hits = await prices.Inventory(frame,league,token);
             if (!Active()) return true;
             if (hits.Length == 0) return false;
+            SetOcrState("Reading stacks",Skin.Gold,true);
+            hits=await Task.Run(()=>StackReader.Read(frame,hits,token),token);
+            if (!Active()) return true;
             ShowInventory(bounds,hits);
             return true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return true; }
         catch (Exception)
         {
-            if (Active()) Present("Icon prices unavailable. Trying the tooltip.",Cursor.Position);
+            if (!native && Active()) Present("Icon prices unavailable. Trying the tooltip.",Cursor.Position);
             return !Active();
         }
         finally
@@ -228,6 +250,7 @@ internal sealed partial class BridgeWindow
     void UnregisterShortcut()
     {
         inventory?.Close();
+        if (nativePrices!=null) ReleaseUnit();
         if (probingInventory) activeSearch?.Cancel();
         if (itemsRegistered && IsHandleCreated) GameInput.Release(Handle,GameInput.ItemShortcut);
         if (currencyRegistered && IsHandleCreated) GameInput.Release(Handle,GameInput.CurrencyShortcut);
@@ -359,7 +382,11 @@ internal sealed partial class BridgeWindow
             inventory.Close();
             if (target == ScanTarget.Currency) return;
         }
-        if (mode != GameClient.Local && target == ScanTarget.Currency && await TryInventory(window)) return;
+        if (target == ScanTarget.Currency)
+        {
+            if (await TryInventory(window,native:mode==GameClient.Local)) return;
+            if (closing || !automatic.Checked || game!=window || GameInput.Active!=window) return;
+        }
         if (mode != GameClient.Local)
         {
             await ScanTooltip(window,target: target);
@@ -381,7 +408,7 @@ internal sealed partial class BridgeWindow
             }
             CancelSearch();
             Current.Clear(); RefreshItem();
-            SetOcrState("Reading item",Skin.Gold);
+            SetOcrState(target==ScanTarget.Currency ? "Reading currency" : "Reading item",Skin.Gold);
             for (int i = 0; i < 32 && copying && !closing && automatic.Checked && stamp == copyTime; i++)
             {
                 await Task.Delay(45);
@@ -546,6 +573,7 @@ internal sealed partial class BridgeWindow
     void CancelSearch(bool keepWindow = false)
     {
         inventory?.Close();
+        if (nativePrices!=null) { nativePrices=null; ReleaseUnit(); }
         if (stateUntil==long.MaxValue) SetOcrState(null,Color.Empty);
         activeSearch?.Cancel();
         activeSearch?.Dispose();
@@ -618,7 +646,28 @@ internal sealed partial class BridgeWindow
             if (market)
             {
                 string? price = null;
-                try { price = await prices.Exact(item.Name, league, token); }
+                try
+                {
+                    if (mode==GameClient.Local && !item.FromScreen && item.IsCommodity)
+                    {
+                        var values=await prices.Native(item,league,token);
+                        if (!Fresh()) return;
+                        if (values.TryGetValue(prices.Unit,out price) && results is {IsDisposed:false} panel)
+                        {
+                            nativePrices=values;
+                            void SyncUnit()
+                            {
+                                if (nativePrices!=values || results!=panel) return;
+                                if (!closing && panel.Visible && game==GameInput.Active && mode==GameClient.Local && values.Count>1)
+                                    BindUnit();
+                                else ReleaseUnit();
+                            }
+                            panel.VisibleChanged+=(_,_)=>SyncUnit();
+                            SyncUnit();
+                        }
+                    }
+                    else price=await prices.Exact(item.Name,league,token);
+                }
                 catch (Exception) when (!token.IsCancellationRequested) { }
                 if (!Fresh()) return;
                 if (price != null)
@@ -636,8 +685,15 @@ internal sealed partial class BridgeWindow
             if (!Fresh()) return;
             if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",Hotkey(ScanTarget.Items)));
             if (results == null || results.IsDisposed)
+            {
                 results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true, options:results?.Options),
                     itemOverlay: AutoLookup.Route(item) != LookupKind.Market);
+                results.PanelResized += size =>
+                {
+                    if (!SavePreferences(preferences with { ItemPanel=size }))
+                        notice.Text="Could not save the item window size.";
+                };
+            }
             results.Restyle(preferences);
             results.UpdateResults(query,null,"Looking up listings in " + league + "…");
             ShowPanel();

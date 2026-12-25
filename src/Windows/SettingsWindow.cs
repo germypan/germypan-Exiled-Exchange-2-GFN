@@ -23,13 +23,14 @@ sealed class SettingsWindow : Form
     readonly Label error = new() { Tag="accent", TextAlign=ContentAlignment.MiddleLeft };
     readonly string league;
     BarPosition? barLocation;
+    ItemPanelSize? itemPanel;
     internal Preferences Value => new()
     {
         Key = Preferences.Keys[key.SelectedIndex].ToString(),
         CurrencyKey = Preferences.Keys[currencyKey.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked,
         LocalItemKey = Preferences.LocalKeys[localItems.SelectedIndex], LocalCurrencyKey = Preferences.LocalKeys[localCurrency.SelectedIndex],
         LocalOcr = local.SelectedIndex == 1, CloudOcr = cloud.Checked,
-        BrowserOcr = browser.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation,
+        BrowserOcr = browser.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation, ItemPanel = itemPanel,
         Theme = palette.SelectedIndex switch { 1 => "Ember", 2 => "Slate", _ => "Obsidian" },
         FullResults = results.SelectedIndex == 0, IconFallback = icons.Checked,
         ItemOpacity = (int)itemOpacity.Value, Opacity = (int)opacity.Value, Seconds = (int)seconds.Value, Unit = unit.SelectedIndex, League = league
@@ -55,7 +56,7 @@ sealed class SettingsWindow : Form
         cloud.Checked = p.CloudOcr;
         browser.Checked = p.BrowserOcr;
         extra.Checked = p.ExtraOcrWindows;
-        bar.Checked = p.FloatingBar; barLocation = p.BarLocation;
+        bar.Checked = p.FloatingBar; barLocation = p.BarLocation; itemPanel = p.ItemPanel;
         top.Checked = p.Pin; hot.Checked = p.Shortcut; icons.Checked = p.IconFallback;
         itemOpacity.Value = p.ItemOpacity;
         opacity.Value = p.Opacity; seconds.Value = p.Seconds;

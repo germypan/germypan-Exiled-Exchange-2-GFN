@@ -89,7 +89,7 @@ export async function run({text, league, enabled, edits, crops, lines, raw, posi
     body:createTradeRequest(filters,stats,item),
     presets:presets.map(p=>p.id), active:preset.id, listing:filters.trade.listingType,
     mods:stats.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,editable:editable(s),
-      affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()})),
+      tag:s.tag,affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()})),
     screenText:screen?.text,apsCorrected:screen?.apsCorrected,
     unknown:item.unknownModifiers.length+(screen?.missed??0)
   }

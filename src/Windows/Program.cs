@@ -426,6 +426,11 @@ internal sealed partial class BridgeWindow : Form
         var mock = new Icons.Catalog("Standard",DateTimeOffset.UtcNow,[],0,[],[
             new("Exalted Orb",iconUri,new() { ["exalted"]=1m, ["chaos"]=0.5m }),
             new("Chaos Orb",iconUri,new() { ["exalted"]=3m })]);
+        var stackItem=Item.Parse("Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 12/20\n")!;
+        var native=QuickPrices.StackPrices(mock,stackItem);
+        if (!native["exalted"].Contains("×12 = 12 Ex") || !native["chaos"].Contains("×12 = 6 C") ||
+            native.ContainsKey("divine") || QuickPrices.StackPrices(mock,stackItem with {Name="Unknown"}).Count!=0)
+            throw new InvalidOperationException("Native currency totals failed.");
         using (var layer = new PriceLayer(new Rectangle(0,0,320,180),
             [new Icons.Hit(30,30,54,1,[mock.Entries[0]])],"exalted"))
         {
@@ -458,9 +463,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default,new SearchOptions(All:true)).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812)},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150)})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812)})
             throw new InvalidOperationException("Settings mismatch.");
         using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
         estimateTest.UpdateEstimate("Looking up Standard…");
@@ -480,6 +485,9 @@ internal sealed partial class BridgeWindow : Form
             throw new InvalidOperationException("Independent opacity settings failed.");
         resultsTest.Restyle(new Preferences());
         _ = resultsTest.Handle;
+        estimateTest.UpdateEstimate(native["exalted"]);
+        estimateTest.UpdateEstimate(native["chaos"]);
+        if (estimateTest.EstimateText!=native["chaos"]) throw new InvalidOperationException("Native unit refresh failed.");
         var grid = resultsTest.Controls[0].Controls.OfType<FilterGrid>().Single();
         // Switching EE2 presets changes the available rows, even for one item.
         foreach (var id in query.Presets ?? [])
@@ -490,6 +498,13 @@ internal sealed partial class BridgeWindow : Form
                 grid.Read(out _)?.Length!=preset.Mods.Length) throw new InvalidOperationException("EE2 preset grid mismatch.");
         }
         resultsTest.UpdateResults(query,null,"Reset filters");
+        var sources=new[]{"corrupted","rune","variant","explicit"};
+        var example=query.Mods[0];
+        grid.Fill(sources.Select((tag,i)=>example with {Index=i,Tag=tag,Affix=null}).ToArray());
+        if (!grid.Rows.Cast<DataGridViewRow>().Select(r=>r.Cells[5].Value?.ToString())
+            .SequenceEqual(new[]{"Corrupted","Augment","Variant","Explicit"}))
+            throw new InvalidOperationException("EE2 source labels missing.");
+        grid.Fill(query.Mods);
         var life = query.Mods.Single(m=>m.Affix=="prefix");
         grid.VerifyHandles(life.Index);
         var cells = grid.Rows[life.Index].Cells;

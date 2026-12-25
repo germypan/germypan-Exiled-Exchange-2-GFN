@@ -59,6 +59,45 @@ sealed class QuickPrices : IDisposable
         return ($"{label}: {sum} · poe.ninja · {data.League}", rows.ToArray());
     }
 
+    Catalog? coins;
+    internal async Task<Dictionary<string,string>> Native(Item item,string league,CancellationToken token)
+    {
+        // A clipboard quote needs neither the icon downloads nor the other six markets.
+        if (!item.IsFragmentOrKey)
+        {
+            try
+            {
+                if (coins == null || coins.League!=league || DateTimeOffset.UtcNow-coins.Updated>=TimeSpan.FromMinutes(10))
+                    coins=await source.CurrencyOnly(league,token);
+                var fast=StackPrices(coins,item);
+                if (fast.ContainsKey(Unit)) return fast;
+            }
+            catch (Exception) when (!token.IsCancellationRequested) { }
+        }
+        return StackPrices(await Fetch(league,false,token),item);
+    }
+
+    internal static Dictionary<string,string> StackPrices(Catalog data,Item item)
+    {
+        var values=new Dictionary<string,string>();
+        var matches=data.Lookup(item.Name);
+        var count=item.StackCount;
+        foreach (var unit in Market.Units)
+        {
+            var prices=matches.Where(q=>q.Prices.TryGetValue(unit,out var p) && p>0)
+                .DistinctBy(q=>q.Prices[unit]).ToArray();
+            if (prices.Length==0) continue;
+            var line=Market.Display(prices,unit)+" per unit";
+            if (count is >0)
+            {
+                var totals=prices.Select(q=>q with { Prices=new() { [unit]=q.Prices[unit]*count.Value } });
+                line+=$"   ·   ×{count} = {Market.Display(totals,unit)}";
+            }
+            values[unit]=$"{item.Name} · poe.ninja\n{line}\n{data.League}";
+        }
+        return values;
+    }
+
     internal async Task<string?> Exact(string name, string league, CancellationToken token)
     {
         var data = await Fetch(league, false, token);

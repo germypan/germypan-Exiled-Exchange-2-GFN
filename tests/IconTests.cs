@@ -24,6 +24,13 @@ public static class IconTests
          "lines":[{"id":"a","primaryValue":0.125},{"id":"b","primaryValue":0},{"id":"c","primaryValue":0.25}]}
         """;
         var entries = Market.Parse(data);
+        var pile=new Hit(5,5,64,1,[entries[0]],5);
+        var unread=pile with {Count=null};
+        var ambiguous=pile with {Quotes=[entries[0],entries[2]]};
+        check(Market.Badge(pile,"chaos")=="15 C" && Market.Badge(pile,"exalted")=="187,5 Ex","stack prices recalculate with F6");
+        check(Market.Badge(unread,"chaos")=="3 C/u" && Market.StackValue(ambiguous,"chaos")==null,"unknown stacks are unit prices only");
+        check(Market.Summary([pile,unread,ambiguous],"chaos").StartsWith("Subtotal · 1/3 stacks    15 chaos"),"exclude unverified stacks");
+        check(Market.Summary([pile,pile],"chaos").StartsWith("Total · 2/2 stacks    30 chaos"),"include repeated stacks");
         check(entries.Count == 3, "solo CDN previsto");
         check(Market.Display([entries[0]], "exalted") == "37,5 Ex", "cambio Ex");
         check(Market.Display([entries[0]], "chaos") == "3 C", "cambio Chaos");

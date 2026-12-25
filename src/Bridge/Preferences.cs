@@ -2,6 +2,9 @@ using System.Text.Json;
 
 namespace Gfn;
 
+// Client dimensions in 96-DPI units. Monitor limits are applied only for display.
+public readonly record struct ItemPanelSize(int Width,int Height);
+
 public sealed record Preferences
 {
     public const string Keys = "ABDEFGHIJKLMNOPQRSTUVWXYZ"; // C is reserved for the local copy.
@@ -20,6 +23,7 @@ public sealed record Preferences
     public bool ExtraOcrWindows { get; init; }
     public bool Pin { get; init; }
     public bool FloatingBar { get; init; } = true;
+    public ItemPanelSize? ItemPanel { get; init; }
     public BarPosition? BarLocation { get; init; }
     public bool FullResults { get; init; } = true;
     public bool IconFallback { get; init; } = true;

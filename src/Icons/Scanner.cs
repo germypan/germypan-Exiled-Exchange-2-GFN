@@ -1,7 +1,7 @@
 using SkiaSharp;
 
 namespace Gfn.Icons;
-public record Hit(int X, int Y, int Size, double Score, Quote[] Quotes);
+public record Hit(int X, int Y, int Size, double Score, Quote[] Quotes, int? Count=null);
 public record Result(int Grids, Hit[] Hits);
 public static class Scanner
 {

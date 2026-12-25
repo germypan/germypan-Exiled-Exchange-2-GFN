@@ -64,6 +64,31 @@ public static class Market
         return result;
     }
 
+    public static decimal? StackValue(Hit hit,string unit)
+    {
+        if (hit.Count is not >0 || hit.Quotes.Length==0) return null;
+        var first=hit.Quotes[0];
+        if (!first.Prices.TryGetValue(unit,out var price) || price<=0 ||
+            hit.Quotes.Any(q=>q.Name!=first.Name || q.Prices.GetValueOrDefault(unit)!=price)) return null;
+        return price*hit.Count.Value;
+    }
+
+    public static string Badge(Hit hit,string unit)
+    {
+        if (StackValue(hit,unit) is decimal amount)
+            return Display([hit.Quotes[0] with {Prices=new(){[unit]=amount}}],unit);
+        var value=Display(hit.Quotes,unit);
+        return value=="—" ? value : value+"/u";
+    }
+
+    public static string Summary(Hit[] hits,string unit)
+    {
+        var values=hits.Select(h=>StackValue(h,unit)).OfType<decimal>().ToArray();
+        var label=values.Length==hits.Length ? "Total" : "Subtotal";
+        var value=values.Length==0 ? "—" : values.Sum().ToString("0.####",System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
+        return $"{label} · {values.Length}/{hits.Length} stacks    {value} {unit}    ·    F6";
+    }
+
     public static string Display(IEnumerable<Quote> candidates, string unit)
     {
         var items = candidates.ToArray();

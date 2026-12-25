@@ -12,7 +12,7 @@ internal sealed record ScreenLine(string Text, double X, double Y, double W, dou
 
 internal static class MaxOverlayOcr
 {
-    internal static async Task<ScreenLine[]> Read(SKBitmap frame, CancellationToken token)
+    internal static async Task<ScreenLine[]> Read(SKBitmap frame, CancellationToken token,bool separateWords=false)
     {
         token.ThrowIfCancellationRequested();
         // PoE2 is in English even if the user's Windows profile is Italian.
@@ -41,7 +41,7 @@ internal static class MaxOverlayOcr
                 var r = word.BoundingRect;
                 return new ScreenLine(word.Text,r.X/scale,r.Y/scale,r.Width/scale,r.Height/scale);
             });
-            lines.AddRange(SplitLine(words));
+            lines.AddRange(separateWords ? words : SplitLine(words));
         }
         return lines.ToArray();
     }

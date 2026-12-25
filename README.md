@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.22
+# OrbScope · Prezzi PoE2 — 0.6.25
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -30,7 +30,9 @@ In Settings, PoE2 local / Steam usa Native · Ctrl+C per entrambi i comandi: una
 
 Nel browser, **Ctrl+Alt+S** converte anche i prezzi degli annunci in inglese (Asking Price) sul monitor principale. Ogni etichetta riporta il valore della quantità richiesta, escluse le commissioni. **F6** cambia unità. Ripeti la scansione dopo aver fatto scorrere la pagina.
 
-Apri una griglia di inventario sul monitor principale e premi **Ctrl+Alt+S** (o il tasto Currency configurato). Lascia ferma la griglia durante il primo caricamento. Ogni icona riconosciuta mostra la stima poe.ninja per singola unità. Il simbolo ? indica candidati multipli, — un prezzo assente. **F6** cambia e salva la valuta di riferimento (Exalted → Chaos → Divine → Exalted) senza una nuova scansione. Ripeti la scorciatoia Currency per chiudere. Le etichette scadono dopo 30 secondi e non seguono gli spostamenti delle icone. Senza icone riconosciute resta disponibile la lettura del tooltip.
+Apri una griglia di inventario sul monitor principale e premi **Ctrl+Alt+S** (o il tasto Currency configurato). Lascia ferma la griglia durante il primo caricamento. Il riconoscimento delle icone e la lettura OCR delle quantità sono attivi anche sul client nativo. Il subtotale include solo gli stack con quantità e prezzo riconosciuti. /u indica il prezzo unitario. Il simbolo ? indica candidati multipli, — un prezzo assente. **F6** cambia e salva la valuta di riferimento (Exalted → Chaos → Divine → Exalted) senza una nuova scansione. Ripeti la scorciatoia Currency per chiudere. Le etichette scadono dopo 30 secondi e non seguono gli spostamenti delle icone. Senza icone riconosciute resta disponibile la lettura del tooltip.
+
+La finestra degli oggetti adatta lo spazio ai modificatori e salva le dimensioni manuali. La colonna **Source** distingue le rune (Augment), le varianti (Variant) e la corruzione (Corrupted).
 
 ## Barra flottante
 

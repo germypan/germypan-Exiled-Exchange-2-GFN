@@ -36,12 +36,12 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.22**
+**Novità della 0.6.25**
 
-- **Ricerca degli oggetti** — Instant è la modalità iniziale. Nel menu EE2 puoi selezionare anche Available, Online e Any.
-- **Filtri** — scegli Pseudo o Base Item quando disponibili, regola la tolleranza e decidi se raggruppare gli annunci per venditore.
-- **Rari e unici** — quando la ricerca è vuota, i filtri rimangono invariati. Per attivare tutti i modificatori visibili scegli EE2 → All visible mods.
-- **Correzioni** — conteggio degli affissi sulle Waystone e posizione del cursore con entrambi i limiti impostati.
+- **Finestra degli oggetti** — si adatta ai modificatori e ricorda le dimensioni scelte manualmente. Se lo spazio è limitato, compatta le righe prima di attivare lo scorrimento.
+- **Origine dei modificatori** — la colonna Source distingue Augment, Corrupted, Variant e gli altri tipi di EE2. Ogni riga ha un filtro indipendente.
+- **Currency** — Ctrl+Alt+S riconosce le icone e legge le quantità tramite OCR anche sul client nativo. F6 aggiorna i valori senza ripetere la scansione. Le stime per unità contrassegnate da /u sono escluse dal subtotale.
+- **Client nativo** — se la scansione non trova icone, OrbScope prova a copiare lo stack sotto il puntatore. La ricerca degli equipaggiamenti continua a usare gli appunti in modalità nativa.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

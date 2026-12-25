@@ -6,6 +6,12 @@ public static class AutomaticTests
     {
         const string text = "Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n+98 to maximum Life\n+37% to Cold Resistance\n";
         var ring = Item.Parse(text)!;
+        var stack=Item.Parse("Item Class: Stackable Currency\r\nRarity: Currency\r\nChaos Orb\r\n--------\r\nStack Size: 1,234/5,000\r\n")!;
+        check(stack.StackCount==1234 && AutoLookup.Matches(ScanTarget.Currency,stack) &&
+              AutoLookup.Route(stack)==LookupKind.Market && !stack.FromScreen,"native stack clipboard without OCR");
+        check((stack with {Text=stack.Text.Replace("1,234","0")}).StackCount==null &&
+              (stack with {Text=stack.Text.Replace("1,234","1,2")}).StackCount==null &&
+              ring.StackCount==null,"missing or malformed stack count never creates a total");
         var coin = ring with { Rarity = "Currency", Label = "Chaos Orb", Name = "Chaos Orb" };
         check(AutoLookup.Matches(ScanTarget.Items,ring) && !AutoLookup.Matches(ScanTarget.Currency,ring), "shortcuts: item only");
         check(AutoLookup.Matches(ScanTarget.Currency,coin) && !AutoLookup.Matches(ScanTarget.Items,coin), "shortcuts: currency only");

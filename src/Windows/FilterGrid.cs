@@ -26,20 +26,42 @@ sealed class FilterGrid : DataGridView
             Columns.Add(new DataGridViewTextBoxColumn { HeaderText=header, MaxInputLength=20, Width=66,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment=DataGridViewContentAlignment.MiddleRight } });
         Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Range", ReadOnly=true, Width=164 });
+        // Keep the edit and slider column indices stable across presets.
+        Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Source", ReadOnly=true, Width=106 });
+        Columns[5].DisplayIndex=1;
         foreach (DataGridViewColumn c in Columns) c.SortMode=DataGridViewColumnSortMode.NotSortable;
         Populate();
         WireEvents();
     }
+
+    internal static (string Label,Color Ink) Source(Mod m) => m.Tag switch
+    {
+        "rune" or "added-rune" => ("Augment",Color.FromArgb(95,210,255)),
+        "corrupted" => ("Corrupted",Color.FromArgb(255,123,110)),
+        "variant" => ("Variant",Color.FromArgb(255,195,70)),
+        "pseudo" => ("Pseudo",Color.FromArgb(161,205,255)),
+        "implicit" => ("Implicit",Color.FromArgb(194,164,255)),
+        "property" => ("Property",Skin.Muted),
+        "explicit" or null when m.Affix=="prefix" => ("Prefix",Skin.Gold),
+        "explicit" or null when m.Affix=="suffix" => ("Suffix",Skin.Gold),
+        null or "" => ("—",Skin.Muted),
+        var t => (char.ToUpperInvariant(t[0])+t[1..],Skin.Text)
+    };
 
     void Populate()
     {
         foreach (var m in mods)
         {
             string tag = m.Affix switch { "prefix"=>"Prefix   ·   ", "suffix"=>"Suffix   ·   ", _=>"" };
-            var row = Rows[Rows.Add(m.Enabled,tag+m.Name.Trim(),m.Editable ? m.Min : "—",m.Editable ? m.Max : "—")];
+            var row = Rows[Rows.Add(m.Enabled,m.Name.Trim(),m.Editable ? m.Min : "—",m.Editable ? m.Max : "—")];
             row.Cells[4].ToolTipText = m.Editable ? "Drag either end. Move to the edge to clear the limit." : "No numeric range";
             row.Cells[1].ToolTipText = tag + m.Name.Trim();
             row.Cells[1].Style.Padding = new Padding(6,0,0,0);
+            var source=Source(m);
+            row.Cells[5].Value=source.Label;
+            row.Cells[5].ToolTipText=source.Label+" · "+tag+m.Name.Trim();
+            row.Cells[5].Style.Padding=new Padding(5,0,0,0);
+            row.Cells[5].Style.ForeColor=row.Cells[5].Style.SelectionForeColor=source.Ink;
             for (int i=2;i<=3;i++)
             {
                 row.Cells[i].ReadOnly = !m.Editable;

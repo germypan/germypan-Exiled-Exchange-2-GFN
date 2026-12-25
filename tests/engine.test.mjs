@@ -112,6 +112,38 @@ Has 2 Charm Slots (implicit)
       if(preset===q.active) assert.deepEqual(chosen.body,q.body)
     }
   }
+  const regalia=`Item Class: Body Armours
+Rarity: Unique
+Morior Invictus
+Grand Regalia
+--------
+Item Level: 80
+--------
+{ Corruption Enhancement }
+17(10-20)% of Damage taken Recouped as Life (enchant)
+--------
++30 to Armour (rune)
++30 to Evasion Rating (rune)
++10 to maximum Energy Shield (rune)
++165 to maximum Life (rune)
+5% increased maximum Life (rune)
+--------
+{ Unique Modifier }
+381% increased Armour, Evasion and Energy Shield
+10% increased Global Armour, Evasion and Energy Shield per Socket filled
++13% to Chaos Resistance per Socket filled
++53 to maximum Life per Socket filled
+--------
+Corrupted
+`
+  const unique=await check(regalia)
+  assert.deepEqual(unique.mods.map(m=>m.tag),['corrupted','rune','rune','rune','rune','rune','explicit','variant','variant','variant'])
+  assert.equal(unique.body.query.name,'Morior Invictus')
+  for(const index of [0,4,9]){
+    const single=await check(regalia,[index])
+    assert.deepEqual(single.mods.filter(m=>m.enabled).map(m=>m.index),[index])
+    assert.equal(filters(single).length,1)
+  }
   const startup=readFileSync('src/Windows/Engine.cs','utf8').split('"""')[1]
   const input=JSON.stringify({text:ring,league:'Standard',options:{all:true}})+'\n'+readFileSync('src/Windows/Generated/engine.js','utf8')
   const run=spawnSync(process.execPath,['--no-addons','--eval',startup],{input,encoding:'utf8',timeout:12000})

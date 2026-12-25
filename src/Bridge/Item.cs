@@ -18,6 +18,20 @@ public sealed record Item(string Text, string Name, string Class, string Rarity,
         (Class is "Map Fragments" or "Vault Keys" or "VaultKeys" or "Pinnacle Keys" or "PinnacleKeys" ||
         Name.EndsWith(" Crisis Fragment",StringComparison.Ordinal) || Name.EndsWith(" Calamity Fragment",StringComparison.Ordinal) ||
         Name.EndsWith(" Reliquary Key",StringComparison.Ordinal) || Name is "Cryptic Key" or "Cowardly Fate" or "Deadly Fate" or "Victorious Fate");
+    public int? StackCount
+    {
+        get
+        {
+            foreach (var line in Text.Split('\n'))
+            {
+                if (!line.StartsWith("Stack Size: ",StringComparison.Ordinal)) continue;
+                var count=line[12..].Split('/')[0].Trim();
+                if (!System.Text.RegularExpressions.Regex.IsMatch(count,@"^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$")) return null;
+                return int.TryParse(count.Replace(",",""),out var n) && n>0 ? n : null;
+            }
+            return null;
+        }
+    }
     public bool IsCommodity => Language == "en" && (Rarity == "Currency" || IsFragmentOrKey) && Name == Label;
 
     public static Item? Parse(string raw)
