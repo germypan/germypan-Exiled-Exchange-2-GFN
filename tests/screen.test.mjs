@@ -61,6 +61,26 @@ try {
   assert.ok(bottom.screenText.includes('GALE BARB\nMolten Shortsword'))
   assert.equal(top.unknown,0)
   assert.equal(bottom.unknown,0)
+  // The trade site shows a second column with the currency asked for the weapon.
+  const site=first.map(l=>({...l,text:l.text.toUpperCase()}))
+  const price=[pos('CHAOS ORB',917,306,86,13),pos('FEE: 66.111',889,348,104,13),
+    pos('Listed 21 hours ago',908,385,146,13)]
+  const tradeCard=await target(240,[...site,...price])
+  assert.ok(tradeCard.screenText.includes('HONOUR IMPALER\nMolten Shortsword'))
+  assert.ok(tradeCard.screenText.includes('Requires: Level 79, 82 Str, 102 Dex'))
+  assert.deepEqual(tradeCard.body,top.body)
+  assert.ok((await scan(...price)).error)
+  assert.ok((await scan(pos('1× Chaos Orb',917,306,86,13))).error)
+  assert.ok((await scan(pos('1x Chaos Orb',917,306,86,13))).error)
+  assert.ok((await scan(pos('CHAOS ORB',917,306,86,13),pos('Unit estimate',880,362,99,13))).error)
+  assert.ok((await target(240,[...site.slice(0,4),price[0]])).error)
+  const partialReq=await target(240,[...site.map(l=>({...l,text:l.text.replace('82 STR','8Z STP')})),...price])
+  assert.equal(partialReq.unknown,1)
+  assert.deepEqual(partialReq.body,top.body)
+  const other=await target(240,[...site.slice(0,4),...currency])
+  assert.ok(other.error)
+  assert.equal((await scan(pos('CHAOS ORB',917,306,86,13),pos('Stack Size: 1/20',900,335,116,13))).body.query.type,'Chaos Orb')
+  console.log('Trade OCR: uppercase requirements, missing properties, price column, genuine currency OK')
   const equipment = r=>r.body.query.filters.equipment_filters?.filters ?? {}
   const changeSpeed = speed=>target(240,first.map(l=>({...l,text:l.text.replace('1.45',speed)})))
   assert.equal(equipment(top).aps.min,1.45)

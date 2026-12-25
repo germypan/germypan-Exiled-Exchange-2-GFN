@@ -36,13 +36,44 @@ internal static class MaxOverlayOcr
         foreach (var line in result.Lines)
         {
             if (line.Words.Count==0 || string.IsNullOrWhiteSpace(line.Text)) continue;
-            var rects = line.Words.Select(word=>word.BoundingRect).ToArray();
-            var x = rects.Min(r=>r.X);
-            var y = rects.Min(r=>r.Y);
-            var w = rects.Max(r=>r.X+r.Width)-x;
-            var h = rects.Max(r=>r.Y+r.Height)-y;
-            if (w>0 && h>0) lines.Add(new(line.Text,x/scale,y/scale,w/scale,h/scale));
+            var words = line.Words.Select(word =>
+            {
+                var r = word.BoundingRect;
+                return new ScreenLine(word.Text,r.X/scale,r.Y/scale,r.Width/scale,r.Height/scale);
+            });
+            lines.AddRange(SplitLine(words));
         }
         return lines.ToArray();
+    }
+
+    // WinRT sometimes combines an item title and the price in the next column.
+    // Keep word geometry so a wide empty gap can't move the item's centre.
+    internal static IEnumerable<ScreenLine> SplitLine(IEnumerable<ScreenLine> words)
+    {
+        var group = new List<ScreenLine>();
+        foreach (var word in words.OrderBy(w=>w.X))
+        {
+            if (word.W<=0 || word.H<=0 || string.IsNullOrWhiteSpace(word.Text)) continue;
+            if (group.Count>0)
+            {
+                var prev = group[^1];
+                var gap = word.X-prev.X-prev.W;
+                if (gap>Math.Max(34,2.4*Math.Max(prev.H,word.H)))
+                {
+                    yield return Bounds(group);
+                    group.Clear();
+                }
+            }
+            group.Add(word);
+        }
+        if (group.Count>0) yield return Bounds(group);
+    }
+
+    static ScreenLine Bounds(List<ScreenLine> group)
+    {
+        var x = group[0].X;
+        var y = group.Min(w=>w.Y);
+        return new ScreenLine(string.Join(" ",group.Select(w=>w.Text)),x,y,
+            group.Max(w=>w.X+w.W)-x,group.Max(w=>w.Y+w.H)-y);
     }
 }

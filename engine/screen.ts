@@ -7,6 +7,9 @@ import { parseClipboard } from '@/parser'
 // The game renders all caps and omits the clipboard's headers. Match against EE2's
 // local vocabulary, retaining the numbers from the image, never guessing a roll.
 const listingNote=(s:string)=>/^(?:[-–—~(]*\s*(?:b\s*[/|]\s*[o0]|price|note)\b|[-–—~]?\s*\d+(?:[.,]\d+)?\s+(?:chaos|exalted|divine|alch|regal)(?:\s+orbs?)?\b)/i.test(s)
+// A trade listing can put the currency on its own line, next to a fee or seller.
+const listingUI=(s:string)=>/^(?:fee\s*:|(?:.*\s)?listed\s+\d+\s+\w+\s+ago\b|(?:.*\s)?(?:travel to hideout|ignore player)\b|(?:poe\.ninja|unit estimate)\b)/i.test(s)
+const pricedAmount=(s:string)=>/^(?:[~≈-]?\s*)?\d+(?:[.,]\d+)?\s*(?:[x×*]|[|:])?\s*(?:[a-z]+\s+){1,4}orbs?$/i.test(s)
 const key=(s:string)=>s.toLowerCase().replace(/[^a-z0-9%]/g,'')
 const norm=(s:string)=>s.toLowerCase().replace(/[+-]?\d+(?:\.\d+)?/g,'#').replace(/[^a-z%#]/g,'')
 const clean=(s:string)=>s.trim().replace(/\s+/g,' ').replace(/([+\-])\s+(?=\d)/g,'$1').replace(/\s+%/g,'%').replace(/[.,;]+$/,'')
@@ -81,7 +84,7 @@ function canonical(line:string) {
 }
 function splitTitle(line:string) {
   const s=clean(line)
-  if(listingNote(s) || dictionary(s).length || s.length>110) return [s]
+  if(listingNote(s) || pricedAmount(s) || dictionary(s).length || s.length>110) return [s]
   const currency=s.match(/^(.+?)\s+(Stack Size\s*:\s*\d+\s*\/\s*\d+)$/i)
   if(currency && dictionary(currency[1]).some(x=>x.craftable?.category==='Currency'||x.tradeTag))
     return [currency[1],currency[2]]
@@ -135,9 +138,13 @@ export function fromScreen(input:string[]) {
   const base=entries[0]
   const category=base.craftable?.category||base.namespace
   const currency=category==='Currency'||!!base.tradeTag&&!base.map&&category!=='UncutSkillGem'
+  if(currency && (lines.some(listingUI) || pricedAmount(lines[i]))) return
   const gem=base.namespace==='GEM'||category.startsWith('Uncut')
   let rarity=unique?'Unique':currency?'Currency':gem?'Gem':i===0?'Normal':'Rare'
-  const label=unique?.name || (rarity==='Rare' ? lines[i-1].replace(/[^a-zA-Z '-]/g,'').trim():'')
+  // The trade card's ornament can produce short stray characters after the
+  // two uppercase name words. Never trim a normally capitalized name.
+  const title=rarity==='Rare' ? lines[i-1].replace(/^([A-Z][A-Z'\-]{2,}(?: [A-Z][A-Z'\-]{2,}){1,3}) [a-z]{1,3}(?: [A-Z]{1,2})?$/,'$1') : ''
+  const label=unique?.name || (rarity==='Rare' ? title.replace(/[^a-zA-Z '-]/g,'').trim():'')
   if(rarity==='Rare' && (!label||label.length>65||label===base.name)) return
   if(!unique && candidates.some(x=>x.i>i && x.entries[0].namespace==='ITEM' && x.entries[0].name!==base.name)) return
   const raw:string[]=[]
@@ -155,7 +162,12 @@ export function fromScreen(input:string[]) {
     const pair = line.match(/^([^:]{1,42}):\s*(.+)$/)
     if(pair && properties.has(key(pair[1].split('(')[0]))) {
       const field=properties.get(key(pair[1].split('(')[0]))
-      let value=pair[2].replace(/\b(level|strength|dexterity|intelligence)\b/gi,w=>w[0].toUpperCase()+w.slice(1).toLowerCase())
+      let value=pair[2].replace(/\b(level|strength|dexterity|intelligence|str|dex|int)\b/gi,w=>w[0].toUpperCase()+w.slice(1).toLowerCase())
+      if(field==='Requires' && !/^(?:Level\s+\d+)?(?:[ ,]*\d+\s*(?:Str|Strength))?(?:[ ,]*\d+\s*(?:Dex|Dexterity))?(?:[ ,]*\d+\s*(?:Int|Intelligence))?$/i.test(value)) {
+        // A malformed requirement is not a trade filter; don't invalidate the weapon.
+        missed++
+        continue
+      }
       if(field==='Attacks per Second') {
         // A dropped separator is common on small tooltips: 1.45 becomes 145.
         // Never reinterpret a valid decimal, nor invent a rate for ambiguous OCR.
@@ -216,7 +228,9 @@ export function fromScreen(input:string[]) {
   if(parts.length<2 && currency) parts.push(['Stack Size: 1/1'])
   if(parts.length<2) return
   const text=parts.map(x=>x.join('\n')).join('\n--------\n')+'\n'
-  const parsed=parseClipboard(text)
+  // A single malformed OCR candidate must never abort the other tooltip columns.
+  let parsed
+  try { parsed=parseClipboard(text) } catch { return }
   if(!parsed.isOk()) return
   const item=parsed._unsafeUnwrap()
   if(affixes.length && !item.statsByType.length) return
@@ -232,7 +246,7 @@ export type Pointer = {x:number,y:number}
 export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[][] {
   index()
   const rows=input.slice(0,2000).filter(l=>l.h>0 && l.w>0 && l.text.length<180)
-    .map(l=>({...l,cx:l.x+l.w/2,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
+    .map(l=>({...l,cx:l.x+l.w/2,cy:l.y+l.h/2,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
   // Pair adjacent lines in the same column, not neighboring search results.
   for(let i=0;i<rows.length;i++) {
     const a=rows[i]
@@ -251,13 +265,18 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[
       break
     }
   }
-  const anchors=rows.filter(l=>!listingNote(l.text) && splitTitle(l.text).some(s=>dictionary(s).length))
+  const anchors=rows.filter(l=>!listingNote(l.text) && !pricedAmount(l.text) && splitTitle(l.text).some(s=>dictionary(s).length))
+  const priceHints=rows.filter(l=>listingUI(l.text))
+  const hasEquipment=anchors.some(l=>splitTitle(l.text).some(s=>dictionary(s).some(e=>
+    e.namespace==='UNIQUE' || (e.namespace==='ITEM' && !e.tradeTag && e.craftable?.category!=='Currency'))))
   if(anchors.length>32) return []
   const result:string[][]=[]
   const pointed:string[][]=[]
   const visited = new Set<typeof rows[number]>()
   for(const name of anchors) {
     if (visited.has(name)) continue
+    const isCoin=dictionary(name.text).some(e=>e.craftable?.category==='Currency'||e.tradeTag)
+    if(isCoin && priceHints.some(l=>Math.abs(l.cy-name.cy)<170 && Math.abs(l.cx-name.cx)<Math.max(180,l.w/2+45))) continue
     const near=rows.filter(l=>l.y>=name.y-name.h && l.y<=name.y+820 && Math.abs(l.cx-name.cx)<360)
     const previous=rows.filter(l=>l.y<name.y && Math.abs(l.cx-name.cx)<Math.max(28,name.w/2)
       && Math.abs(l.y+l.h-name.y)<l.h*1.8 && l.text.length<65 && !/[0-9%:]/.test(l.text)).pop()
@@ -279,10 +298,13 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer):string[
       if(tip.length===100) break
     }
     if (tip.length>0) {
+      // A naked currency label alongside a weapon is not proof of a currency tooltip.
+      if(isCoin && hasEquipment && !tip.some(l=>/^stack size\s*:\s*\d+/i.test(l))) continue
       result.push(tip)
       if(pointer && pointer.x>=left-12 && pointer.x<=right+12 && pointer.y>=top-12 && pointer.y<=bottom!+12)
         pointed.push(tip)
     }
   }
-  return pointed.length===1 && fromScreen(pointed[0]) ? pointed : result
+  // Never substitute a different column if the pointed tooltip is incomplete.
+  return pointed.length ? pointed : result
 }

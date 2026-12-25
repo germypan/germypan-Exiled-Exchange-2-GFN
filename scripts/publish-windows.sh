@@ -36,6 +36,8 @@ Apri **Settings** per scegliere tema, scorciatoia, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
+**OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
+
 **Armi rare:** l’OCR recupera il separatore mancante in valori come 145 → 1.45 attacchi al secondo. Se la prima ricerca ufficiale non trova annunci, OrbScope può cercare una sola volta armi simili per DPS totale nella stessa categoria. **Similar items** indica un confronto, non il prezzo esatto dell’oggetto. Le ricerche manuali rispettano i filtri selezionati.
 
 **Prova nel browser:** apri l’immagine di un tooltip PoE2 in inglese sul monitor principale e premi Ctrl+Alt+D sul testo. Il supporto per Chrome, Edge, Firefox, Brave, Opera, Vivaldi e Chromium è attivo di default. In **Settings** puoi disattivare **Allow OCR in browsers (no clipboard)**. L’OCR confronta i nomi su una o due righe con il dizionario locale, tollerando piccoli errori di lettura. Se compaiono più oggetti, punta il testo di uno solo o ingrandisci l’immagine. Nessun accesso agli appunti nel browser.

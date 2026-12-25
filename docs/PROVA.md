@@ -4,7 +4,7 @@
 
     Get-FileHash .\OrbScope.exe -Algorithm SHA256
 
-## Ricerca automatica 0.6.6
+## Ricerca automatica 0.6.7
 
 1. Avvia OrbScope. Verifica che **Ctrl+Alt+D in game** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+D. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In programmi non riconosciuti, diversi dai browser abilitati, Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.
@@ -16,6 +16,8 @@ Se Ctrl+Alt+D non avvia la scansione, verifica **Awaiting game**, **Hotkey busy*
 Per una spada con 1.45 attacchi al secondo verifica che il filtro non sia 145. Se la ricerca iniziale è vuota, verifica che **Similar items** mostri il solo DPS totale tra i modificatori attivi e che **Open trade** apra la ricerca corrispondente. **Apply filters** non deve avviare un secondo confronto automatico.
 
 ## Prova nel browser
+
+Con un annuncio che mostra il prezzo in Chaos Orb a destra e un’arma con requisiti STR e DEX a sinistra, punta il nome dell’arma. Verifica che il pannello mostri la base, i modificatori e il pulsante **Open trade**, non la stima di una valuta. Ripeti con il riquadro dei requisiti parzialmente coperto. Verifica separatamente che un vero tooltip di Chaos Orb con **Stack Size** produca una stima.
 
 1. Apri nel browser un’immagine con un solo tooltip inglese di PoE2 sul monitor principale. Verifica **Browser OCR** e premi **Ctrl+Alt+D**. Controlla che l’oggetto e gli affissi corrispondano all’immagine e che gli appunti non cambino.
 2. Prova con due immagini affiancate e punta il testo di una sola. Se la selezione è ambigua deve comparire **Multiple items**. Verifica che il solo testo di una ricerca non generi un prezzo per un raro.

@@ -376,6 +376,12 @@ internal sealed partial class BridgeWindow : Form
         var byPosition = engine.ReadPositions(positioned,"Standard",default).GetAwaiter().GetResult();
         if (byPosition.ScreenText != recognized.ScreenText)
             throw new InvalidOperationException("Positioned OCR did not select the same tooltip.");
+        var separated = MaxOverlayOcr.SplitLine(new[] {
+            new ScreenLine("Molten",280,200,76,15), new ScreenLine("Shortsword",364,200,104,15),
+            new ScreenLine("Chaos",917,203,48,13), new ScreenLine("Orb",971,203,24,13)
+        }).ToArray();
+        if (separated.Length!=2 || separated[0].Text!="Molten Shortsword" || separated[0].W!=188 ||
+            separated[1].Text!="Chaos Orb") throw new InvalidOperationException("OCR word separation failed.");
         var twoItems = positioned.Concat(new[] { new ScreenLine("Exalted Orh",880,180,185,30),
             new ScreenLine("Stack Size: 1/20",880,225,185,30) }).ToArray();
         if (!engine.ReadPositions(twoItems,"Standard",default).GetAwaiter().GetResult().Ambiguous ||
