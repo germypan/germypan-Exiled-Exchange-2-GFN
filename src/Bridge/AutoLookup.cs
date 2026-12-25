@@ -33,6 +33,10 @@ public static class AutoLookup
     }
 
     public static bool IsFresh(uint before, uint after) => before != after && after != 0;
+    // Some Windows clipboard writes have no owner HWND. Reject a known foreign owner.
+    public static bool CanReadCopy(uint before,uint current,uint gamePid,uint? ownerPid) =>
+        before!=0 && IsFresh(before,current) && gamePid!=0 && (ownerPid==null || ownerPid==gamePid);
+
     public static bool Current(Receipt receipt, Inbox inbox, CancellationToken token) =>
         !token.IsCancellationRequested && ReferenceEquals(inbox.Snapshot(), receipt);
 

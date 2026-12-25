@@ -49,9 +49,9 @@ internal sealed class FloatingBar : Form
 
     internal void UpdateBar(Preferences p, string selectedLeague, string state, Color indicator, Rectangle work, bool local=false)
     {
-        var items = local ? "F"+p.LocalItemKey : p.Hotkey;
-        var currency = local ? "F"+p.LocalCurrencyKey : p.CurrencyHotkey;
-        var key = !p.Shortcut ? "Hotkey off" : local ? $"{items} / {currency}" : $"{items} / {p.CurrencyKey}";
+        var items = local ? Preferences.LocalLabel(p.LocalItemKey,false) : p.Hotkey;
+        var currency = local ? Preferences.LocalLabel(p.LocalCurrencyKey,true) : p.CurrencyHotkey;
+        var key = !p.Shortcut ? "Hotkey off" : local ? $"{items} / {(p.LocalItemKey==0 && p.LocalCurrencyKey==0 ? "S" : currency)}" : $"{items} / {p.CurrencyKey}";
         if (theme != p.Theme || selectedLeague != league || status != state || dot != indicator || shortcut != key)
         {
             theme = p.Theme; league = selectedLeague; status = state; dot = indicator; shortcut = key;

@@ -14,6 +14,7 @@ internal sealed partial class BridgeWindow
     IntPtr game;
     GameClient mode;
     uint sequence;
+    string copyStatus = "No copy";
     bool itemsRegistered, currencyRegistered, copying, itemsDown, currencyDown, scanning;
     ScanTarget copyTarget;
     long lastItemTrigger, lastCurrencyTrigger;
@@ -90,7 +91,7 @@ internal sealed partial class BridgeWindow
     bool localClient;
     Keys Binding(ScanTarget target) => GameInput.Binding(preferences,target,localClient);
     string ShortcutHint() => $"Items: {Hotkey(ScanTarget.Items)}   ·   Currency: {Hotkey(ScanTarget.Currency)}";
-    string Hotkey(ScanTarget target) => localClient ? Binding(target).ToString() : target == ScanTarget.Currency ? preferences.CurrencyHotkey : preferences.Hotkey;
+    string Hotkey(ScanTarget target) => localClient ? Preferences.LocalLabel(target==ScanTarget.Currency ? preferences.LocalCurrencyKey : preferences.LocalItemKey,target==ScanTarget.Currency) : target == ScanTarget.Currency ? preferences.CurrencyHotkey : preferences.Hotkey;
     bool Registered(ScanTarget target) => target == ScanTarget.Currency ? currencyRegistered : itemsRegistered;
     void WrongTarget(ScanTarget target, Point cursor)
     {
@@ -286,38 +287,45 @@ internal sealed partial class BridgeWindow
             bool cycle = unitRegistered && GameInput.UnitPressed();
             if (cycle && !unitDown) CycleInventoryUnit();
             unitDown = cycle;
-            bool items = itemsRegistered && (localClient ? GameInput.FunctionPressed(Binding(ScanTarget.Items)) : GameInput.CloudChord(preferences.Key[0]));
-            bool currency = currencyRegistered && (localClient ? GameInput.FunctionPressed(Binding(ScanTarget.Currency)) : GameInput.CloudChord(preferences.CurrencyKey[0]));
+            bool items = itemsRegistered && (localClient ? GameInput.Pressed(Binding(ScanTarget.Items)) : GameInput.CloudChord(preferences.Key[0]));
+            bool currency = currencyRegistered && (localClient ? GameInput.Pressed(Binding(ScanTarget.Currency)) : GameInput.CloudChord(preferences.CurrencyKey[0]));
             if (items && !itemsDown) Shortcut(ScanTarget.Items);
             if (currency && !currencyDown) Shortcut(ScanTarget.Currency);
             itemsDown = items;
             currencyDown = currency;
         }
-        if (!copying || !AutoLookup.IsFresh(sequence, latest)) return;
-        if (mode == GameClient.Local && GameInput.Active == active &&
-            GameInput.Owner(GameInput.GetClipboardOwner()) == GameInput.Owner(active))
+        if (!copying || mode!=GameClient.Local || !AutoLookup.IsFresh(sequence,latest) ||
+            GameInput.Active!=active) return;
+
+        // Keep the original sequence until a complete item arrives. A busy clipboard
+        // or a format rendered on demand may become readable without another write.
+        var owner=GameInput.GetClipboardOwner();
+        uint? ownerPid=owner==IntPtr.Zero ? null : GameInput.Owner(owner);
+        if (!AutoLookup.CanReadCopy(sequence,latest,GameInput.Owner(active),ownerPid))
         {
-            try
-            {
-                if (GameInput.Active != active) return;
-                var text = Clipboard.GetText(TextDataFormat.UnicodeText);
-                if (latest != GameInput.GetClipboardSequenceNumber()) return;
-                var item = Item.Parse(text);
-                if (item != null)
-                {
-                    copying = false;
-                    if (!AutoLookup.Matches(copyTarget,item))
-                    {
-                        WrongTarget(copyTarget,Cursor.Position);
-                        return;
-                    }
-                    Current.Add(item);
-                    RefreshItem();
-                }
-            }
-            catch (ExternalException) { return; }
+            copyStatus="Other clipboard";
+            return;
         }
-        sequence = latest;
+        try
+        {
+            if (GameInput.Active!=active || latest!=GameInput.GetClipboardSequenceNumber()) return;
+            var text=Clipboard.GetText(TextDataFormat.UnicodeText);
+            if (latest!=GameInput.GetClipboardSequenceNumber() || GameInput.Active!=active ||
+                GameInput.GetClipboardOwner()!=owner) return;
+            if (string.IsNullOrWhiteSpace(text)) { copyStatus="Empty copy"; return; }
+            var item=Item.Parse(text);
+            if (item==null) { copyStatus="Invalid item"; return; }
+            copying=false;
+            if (!AutoLookup.Matches(copyTarget,item))
+            {
+                WrongTarget(copyTarget,Cursor.Position);
+                return;
+            }
+            SetOcrState("Item received",Skin.Gold);
+            Current.Add(item);
+            RefreshItem();
+        }
+        catch (ExternalException) { copyStatus="Clipboard busy"; }
     }
 
     protected override void WndProc(ref Message m)
@@ -335,7 +343,7 @@ internal sealed partial class BridgeWindow
     async void Shortcut(ScanTarget target)
     {
         if (!ocrButton.Enabled || copying || scanning) return;
-        if (game != GameInput.Active) MonitorGame();
+        if (game != GameInput.Active) { MonitorGame(); return; }
         if (!Registered(target) || game != GameInput.Active || mode == GameClient.None) return;
         var key = Binding(target);
         var window = game;
@@ -362,21 +370,36 @@ internal sealed partial class BridgeWindow
         var stamp = ++copyTime;
         try
         {
-            SetOcrState("Release "+key,Skin.Gold);
-            for (int i = 0; i < 100 && !GameInput.Ready(key); i++) await Task.Delay(20);
             if (closing || !automatic.Checked || game != window || !copying || stamp != copyTime) return;
+            sequence = GameInput.GetClipboardSequenceNumber();
+            copyStatus = "No copy";
+            if (sequence==0 || !GameInput.CopyOnce(window,key))
+            {
+                SetOcrState(sequence==0 ? "Clipboard busy" : "Input blocked",Color.OrangeRed);
+                Present("Could not send Ctrl+C. Release other keys and run both apps at the same privilege level.",cursor);
+                return;
+            }
             CancelSearch();
             Current.Clear(); RefreshItem();
             SetOcrState("Reading item",Skin.Gold);
-            sequence = GameInput.GetClipboardSequenceNumber();
-            if (!GameInput.CopyOnce(window,key)) { Present($"Could not read the item. Try {Hotkey(target)} again.", cursor); return; }
             for (int i = 0; i < 32 && copying && !closing && automatic.Checked && stamp == copyTime; i++)
             {
                 await Task.Delay(45);
                 MonitorGame();
             }
             if (copying && !closing && automatic.Checked && stamp == copyTime)
-                Present($"No match. Hover over the tooltip and press {Hotkey(target)} again.", cursor);
+            {
+                SetOcrState(copyStatus,Color.OrangeRed);
+                var reason=copyStatus switch
+                {
+                    "Other clipboard"=>"Another process owns the clipboard. Check other overlays.",
+                    "Invalid item"=>"The copied text was not a supported PoE2 item.",
+                    "Clipboard busy"=>"Windows could not read the clipboard.",
+                    "Empty copy"=>"The game returned no item text.",
+                    _=>"No new clipboard data after Ctrl+C. Hover over an item and check the game copy shortcut."
+                };
+                Present(reason,cursor);
+            }
         }
         finally { if (stamp == copyTime) copying = false; }
     }

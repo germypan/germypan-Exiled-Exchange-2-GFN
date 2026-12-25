@@ -36,12 +36,13 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.17**
+**Novità della 0.6.19**
 
-- **PoE2 locale e Steam** — F2 per gli oggetti e F3 per le valute. I nuovi tasti predefiniti evitano le lettere di movimento WASD. Punta il tooltip e rilascia il tasto per avviare la lettura.
-- **GeForce NOW e browser** — restano Ctrl+Alt+D e Ctrl+Alt+S. Con i prezzi sulle icone, F6 cambia la valuta.
-- **Settings** — scegli separatamente i tasti nelle righe Local / Steam e GFN / Browser. La barra mostra i tasti del client attivo. Se compare “busy”, scegli un altro tasto libero.
-- Verificata la registrazione di F2 e F3 su Windows. Resta da confermare il comportamento durante una partita locale.
+- **PoE2 locale e Steam** — Ctrl+Alt+D per gli oggetti e Ctrl+Alt+S per le valute. OrbScope rilascia la combinazione prima di inviare Ctrl+C e attende brevemente prima di rilasciare Ctrl.
+- **Settings → Local / Steam** — F2 e F3 restano disponibili se i comandi interferiscono con il movimento. I tasti funzione già salvati restano attivi.
+- **Lettura nativa** — OrbScope riprova la lettura quando gli appunti non sono ancora pronti e accetta una nuova copia anche se Windows non indica una finestra proprietaria. La barra distingue i problemi di invio, copia e formato.
+- **GeForce NOW e browser** — restano attivi i comandi OCR configurati. Con i prezzi sulle icone, F6 cambia la valuta.
+- La correzione per il client nativo ha superato i test automatici. Resta da confermare in partita.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

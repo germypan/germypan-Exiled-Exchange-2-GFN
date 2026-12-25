@@ -27,6 +27,11 @@ public static class AutomaticTests
         check(AutoLookup.Route(ring with { Rarity = "Currency", Label = ring.Name }) == LookupKind.Market, "valuta per nome");
         check(AutoLookup.Route(ring with { Language = "fr" }) == LookupKind.Equipment, "lingua non inglese: parser");
         check(!AutoLookup.IsFresh(5, 5) && AutoLookup.IsFresh(5, 6) && !AutoLookup.IsFresh(5, 0), "solo copia nuova");
+        check(AutoLookup.CanReadCopy(20,21,34,34),"copia del client locale");
+        check(AutoLookup.CanReadCopy(20,21,34,null),"nuova copia senza finestra proprietaria");
+        check(!AutoLookup.CanReadCopy(20,21,34,56) && !AutoLookup.CanReadCopy(20,21,34,0),"altra app o processo non identificato");
+        check(!AutoLookup.CanReadCopy(20,20,34,null) && !AutoLookup.CanReadCopy(0,21,34,null)
+            && !AutoLookup.CanReadCopy(20,21,0,null),"copia vecchia o contesto non valido");
         var box = new Inbox();
         box.Add(ring);
         var first = box.Snapshot()!;

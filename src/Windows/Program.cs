@@ -362,6 +362,7 @@ internal sealed partial class BridgeWindow : Form
                 GameInput.ProcessClient(browser,false)!=GameClient.None)
                 throw new InvalidOperationException("Browser OCR preference failed.");
         if (GameInput.ProcessClient("PathOfExileSteam",true)!=GameClient.Local ||
+            GameInput.ProcessClient("PathOfExile_x64Steam",true)!=GameClient.Local ||
             GameInput.ProcessClient("GeForceNOW",true)!=GameClient.Cloud ||
             GameInput.ProcessClient("explorer",true)!=GameClient.None)
             throw new InvalidOperationException("Shortcut routing failed.");
@@ -385,12 +386,21 @@ internal sealed partial class BridgeWindow : Form
         if (separated.Length!=2 || separated[0].Text!="Molten Shortsword" || separated[0].W!=188 ||
             separated[1].Text!="Chaos Orb") throw new InvalidOperationException("OCR word separation failed.");
         var keys = new Preferences();
-        if (GameInput.Target(855,(int)Keys.F2,keys,true,true,true)!=ScanTarget.Items ||
-            GameInput.Target(856,(int)Keys.F3,keys,true,true,true)!=ScanTarget.Currency ||
-            GameInput.Target(855,'D',keys,true,true,true)!=ScanTarget.Any ||
-            GameInput.Target(856,'S',keys,true,true,true)!=ScanTarget.Any ||
+        var functions = keys with { LocalItemKey=2,LocalCurrencyKey=3 };
+        foreach (var trigger in new[]{Keys.D,Keys.S})
+        {
+            var sequence=GameInput.CopySequence(trigger);
+            if (!sequence.SequenceEqual(new[]{(trigger,true),(Keys.Menu,true),(Keys.ControlKey,true),
+                (Keys.ControlKey,false),(Keys.C,false),(Keys.C,true),(Keys.ControlKey,true)}))
+                throw new InvalidOperationException("Native release and copy sequence failed.");
+        }
+        if (!keys.Valid() || GameInput.CopySequence(Keys.F2).Length!=5 ||
+            GameInput.Target(855,(int)Keys.F2,functions,true,true,true)!=ScanTarget.Items ||
+            GameInput.Target(856,(int)Keys.F3,functions,true,true,true)!=ScanTarget.Currency ||
+            GameInput.Target(855,'D',keys,true,true,true)!=ScanTarget.Items ||
+            GameInput.Target(856,'S',keys,true,true,true)!=ScanTarget.Currency ||
             GameInput.Target(855,(int)Keys.F2,keys,true,true)!=ScanTarget.Any ||
-            (keys with {LocalItemKey=3}).Valid() || (keys with {LocalItemKey=6}).Valid())
+            (functions with {LocalItemKey=3}).Valid() || (keys with {LocalItemKey=6}).Valid())
             throw new InvalidOperationException("Local function key routing failed.");
         if (GameInput.Target(855,'D',keys,true,true)!=ScanTarget.Items ||
             GameInput.Target(856,'S',keys,true,true)!=ScanTarget.Currency ||

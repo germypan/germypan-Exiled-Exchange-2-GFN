@@ -6,7 +6,9 @@
 
 ## Ricerca automatica
 
-In locale e su Steam usa F2 al posto di Ctrl+Alt+D e F3 al posto di Ctrl+Alt+S. Controlla che la barra cambi tasti passando dal browser al gioco e che una pressione produca una sola ricerca senza muovere il personaggio.
+In modalità Native verifica la barra. **Input blocked** indica che OrbScope non ha completato la sequenza di tasti. **No copy** indica che gli appunti non sono cambiati. **Other clipboard** indica un proprietario diverso dal gioco o non identificabile. **Invalid item** indica che il formato ricevuto non è riconosciuto. **Item received** conferma che il testo ha superato la lettura. Non condividere il contenuto degli appunti.
+
+In locale e su Steam verifica Ctrl+Alt+D e Ctrl+Alt+S, poi F2 e F3 come alternative. Controlla che una pressione produca una sola ricerca senza spostare il personaggio e che Ctrl e Alt non rimangano attivi.
 
 1. Avvia OrbScope. Verifica che **In-game shortcuts** sia attivo e che la lega sia corretta. In PoE2 in inglese punta una valuta e premi Ctrl+Alt+S. Verifica il prezzo senza azioni sugli appunti. Verifica che Ctrl+D da solo non attivi OrbScope. In programmi non riconosciuti, diversi dai browser abilitati, Ctrl+Alt+D non deve interferire.
 2. Punta un raro e premi Ctrl+Alt+D. Prova anche Ctrl+Alt+S sul raro e Ctrl+Alt+D sulla valuta: il messaggio deve proporre l’altro tasto senza quotare un oggetto diverso. Confronta gli affissi in **Results**. Trascina i due cursori della barra Range, verifica che il filtro si attivi, poi inserisci Min 80 e Max 100 e premi **Apply filters**. Controlla i valori in **Open trade**. Prova a svuotare Max, poi a impostare Min maggiore di Max: la ricerca non deve partire. **Reset** ripristina i valori iniziali. Prova un altro oggetto e verifica che la ricerca precedente non sovrascriva il nuovo risultato.

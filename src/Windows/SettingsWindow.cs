@@ -2,8 +2,8 @@ namespace Gfn;
 
 sealed class SettingsWindow : Form
 {
-    readonly ComboBox localItems = Choose(Preferences.LocalKeys.Select(n=>"F"+n).ToArray());
-    readonly ComboBox localCurrency = Choose(Preferences.LocalKeys.Select(n=>"F"+n).ToArray());
+    readonly ComboBox localItems = Choose(Preferences.LocalKeys.Select(n=>Preferences.LocalLabel(n,false)).ToArray());
+    readonly ComboBox localCurrency = Choose(Preferences.LocalKeys.Select(n=>Preferences.LocalLabel(n,true)).ToArray());
     readonly ComboBox key = Choose(Preferences.Keys.Select(c=>"Ctrl+Alt+"+c).ToArray());
     readonly ComboBox currencyKey = Choose(Preferences.Keys.Select(c=>"Ctrl+Alt+"+c).ToArray());
     readonly ComboBox palette = Choose(["Obsidian · Gold", "Ember · Copper", "Slate · Silver"]);
@@ -129,7 +129,7 @@ sealed class SettingsWindow : Form
         reset.Click += (_,_)=>Fill(new());
         apply.Click += (_,_) =>
         {
-            if (localItems.SelectedIndex == localCurrency.SelectedIndex || key.SelectedIndex == currencyKey.SelectedIndex)
+            if ((localItems.SelectedIndex > 0 && localItems.SelectedIndex == localCurrency.SelectedIndex) || key.SelectedIndex == currencyKey.SelectedIndex)
             {
                 error.Text = "Choose different shortcuts for Items and Currency.";
                 return;

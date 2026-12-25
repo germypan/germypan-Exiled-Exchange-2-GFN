@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.17
+# OrbScope · Prezzi PoE2 — 0.6.19
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -20,7 +20,7 @@ Al primo avvio scegli PoE2 locale / Steam oppure GeForce NOW. I profili già sal
 
 ## Metodo di lettura
 
-Per il client locale e Steam usa F2 per gli oggetti e F3 per le valute. In Settings puoi scegliere altri tasti funzione nella riga Local / Steam. Le combinazioni Ctrl+Alt sono riservate a GFN, browser e altre finestre OCR.
+Per il client locale e Steam usa Ctrl+Alt+D per gli oggetti e Ctrl+Alt+S per le valute. In modalità nativa OrbScope invia il rilascio della scorciatoia prima di Ctrl+C. In Settings → Local / Steam puoi selezionare F2 e F3 come alternativa. I tasti funzione già salvati restano attivi.
 
 In Settings, PoE2 local / Steam usa Native · Ctrl+C per entrambi i comandi: una copia dal gioco per l’oggetto puntato. Screen OCR è facoltativo per vedere i prezzi sulle icone locali. GeForce NOW e browser hanno interruttori OCR separati e non usano gli appunti.
 
@@ -59,10 +59,10 @@ Le etichette **Prefix** e **Suffix** compaiono solo se le fonti del modificatore
 Su GFN e browser usa **Ctrl+Alt+D** per gli oggetti (anche gemme, carte e Waystone), **Ctrl+Alt+S** per le valute. Le due scorciatoie controllano la categoria del riquadro puntato prima di cercare. Se il tipo non è riconosciuto non viene usato il prezzo di un’icona. **OCR · 3 s** e il clic destro sulla barra restano generici, come l’incolla manuale. Un profilo precedente con S assegnata agli oggetti passa a D per gli oggetti e S per le valute.
 
 1. Avvia **OrbScope.exe**, controlla la lega (l’app sceglie in automatico una lega non Hardcore, se disponibile) e imposta PoE2 in inglese. **In-game shortcuts** è attivo per impostazione predefinita. OrbScope non registra più Ctrl+D. Non avviare le app come amministratore.
-2. **PoE2 locale:** punta l’oggetto e premi **F2** (oppure **F3** per una valuta). OrbScope richiede una sola copia al gioco, legge il nuovo testo e avvia la ricerca. Non legge gli appunti in continuo e non ripristina il contenuto precedente.
+2. **PoE2 locale:** punta l’oggetto e premi **Ctrl+Alt+D** (oppure **Ctrl+Alt+S** per una valuta). OrbScope richiede una sola copia al gioco, legge il nuovo testo e avvia la ricerca. Non legge gli appunti in continuo e non ripristina il contenuto precedente.
 3. **GeForce NOW:** usa la finestra senza bordi. Quando il tooltip è visibile, premi **Ctrl+Alt+D** (oppure **Ctrl+Alt+S** per una valuta). OrbScope cattura **solo il monitor principale di Windows** una volta e cerca nel tooltip nome, base e modificatori con OCR in inglese. Prova prima Windows OCR con il metodo di MaxOverlay (inglese, altrimenti lingua del profilo Windows), poi Tesseract integrato sulla stessa immagine se il primo tentativo non riconosce l’oggetto. Il motore usato compare accanto al nome. I nomi delle basi sono riconosciuti anche se l’icona è assente. Le righe di prezzo, ad esempio B/O 1 Chaos, non sono un oggetto. Non richiede Steam, tunnel o pacchetto OCR di Windows. Le immagini non sono salvate né inviate a un server. Se il testo non è leggibile, tenta una stima per icona solo per voci univoche del catalogo. Non viene stimato un raro sulla sola base.
 4. **Results** mostra fino a 10 annunci. Verifica gli affissi riconosciuti, soprattutto su GFN: l’OCR può perdere righe o interpretare male un valore. Usa **Apply filters** per rifare la ricerca. Una stima per unità da poe.ninja non è un prezzo di vendita garantito.
-5. Se l’overlay non compare, prova la modalità senza bordi, verifica che il client nativo sia in primo piano e che nessun altro programma usi F2 o F3. Se il tooltip è piccolo, aumenta la scala dell’interfaccia. La scheda Steam è una modalità di riserva facoltativa.
+5. Se l’overlay non compare, prova la modalità senza bordi, verifica che il client nativo sia in primo piano e che nessun altro programma usi le scorciatoie scelte. Se il tooltip è piccolo, aumenta la scala dell’interfaccia. La scheda Steam è una modalità di riserva facoltativa.
 
 **OCR · 3 s** avvia la lettura anche se il client non è identificato. Punta l’oggetto sul monitor principale entro tre secondi. Controlla in Impostazioni di Windows → Sistema → Schermo quale display è principale. Se il puntatore è altrove, OrbScope cerca il tooltip sul principale senza acquisire gli altri schermi. La scansione di icone F7 è separata e continua a usare il display sotto il mouse.
 

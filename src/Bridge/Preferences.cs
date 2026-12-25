@@ -7,9 +7,12 @@ public sealed record Preferences
     public const string Keys = "ABDEFGHIJKLMNOPQRSTUVWXYZ"; // C is reserved for the local copy.
     public string Key { get; init; } = "D";
     public string CurrencyKey { get; init; } = "S";
-    public static readonly int[] LocalKeys = [2,3,4,5,8,9,10];
-    public int LocalItemKey { get; init; } = 2;
-    public int LocalCurrencyKey { get; init; } = 3;
+    // Zero selects the command's Ctrl+Alt chord. Existing function-key choices remain valid.
+    public static readonly int[] LocalKeys = [0,2,3,4,5,8,9,10];
+    public static string LocalLabel(int n, bool currency) =>
+        n==0 ? (currency ? "Ctrl+Alt+S" : "Ctrl+Alt+D") : "F"+n;
+    public int LocalItemKey { get; init; }
+    public int LocalCurrencyKey { get; init; }
     public bool Shortcut { get; init; } = true;
     public bool LocalOcr { get; init; }
     public bool CloudOcr { get; init; } = true;
@@ -33,7 +36,7 @@ public sealed record Preferences
     public string CurrencyHotkey => "Ctrl+Alt+" + CurrencyKey;
     public bool Valid() => Key is { Length: 1 } && Keys.Contains(Key[0]) &&
         CurrencyKey is { Length: 1 } && Keys.Contains(CurrencyKey[0]) && Key != CurrencyKey &&
-        LocalKeys.Contains(LocalItemKey) && LocalKeys.Contains(LocalCurrencyKey) && LocalItemKey!=LocalCurrencyKey &&
+        LocalKeys.Contains(LocalItemKey) && LocalKeys.Contains(LocalCurrencyKey) && (LocalItemKey==0 || LocalItemKey!=LocalCurrencyKey) &&
         Theme is "Obsidian" or "Ember" or "Slate" && Opacity is >= 65 and <= 100 &&
         ItemOpacity is >= 65 and <= 100 && Seconds is >= 2 and <= 20 && Unit is >= 0 and <= 2 &&
         BarLocation is not { Valid: false } && League is { Length: <= 100 } && !League.Any(char.IsControl);

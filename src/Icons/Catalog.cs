@@ -19,7 +19,7 @@ public sealed class Source : IDisposable
     })
     { Timeout = TimeSpan.FromSeconds(18) };
     readonly ConcurrentDictionary<Uri, SKColor[]> cached = new();
-    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.17 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.19 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
 
     async Task<byte[]> Get(Uri uri, int limit, CancellationToken cancel)
     {
