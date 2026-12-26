@@ -253,16 +253,29 @@ function partialLabel(text:string) {
 }
 // Keep Alt roll metadata separate from the reconstructed clipboard and query.
 function tierHeader(line:string) {
-  return line.match(/^\s*\{?\s*(?:(?:prefix|suffix|explicit|fractured|desecrated)\b.*?\b)?tier\s*:?\s*(\d{1,2})\b/i)
+  return line.match(/^\s*[{[(]?\s*(?:[PST]|tier\s*:?)\s*([1-9]\d?)\s*[\])}]?\s*$/i)
+    ?? line.match(/^\s*\{?\s*(?:prefix|suffix|explicit|fractured|desecrated)\b.*?\btier\s*:?\s*([1-9]\d?)\b/i)
+}
+function splitTier(line:string) {
+  const left=line.match(/^\s*[\[(]?(?:[PST]|tier\s*:?)\s*([1-9]\d?)[\])]?\s+(.+)$/i)
+  const right=line.match(/^(.+?)\s+[\[(]?(?:[PST]|tier\s*:?)\s*([1-9]\d?)[\])]?\s*$/i)
+  const stat=left?.[2]??right?.[1]
+  return stat && mod(clean(stat),true) ? ['T'+(left?.[1]??right?.[2]),stat] : [line]
+}
+function observedTiers(input:string[]) {
+  const tiers:{name:string,value:number,tier:number}[]=[]
+  for(let i=1;i<input.length;i++) {
+    const header=tierHeader(input[i-1])
+    if(!header) continue
+    const stat=mod(clean(input[i]),true)
+    const nums=stat?.match(/[+-]?\d+(?:\.\d+)?/g)
+    if(stat && nums?.length) tiers.push({name:norm(stat),value:nums.reduce((a,b)=>a+Number(b),0)/nums.length,tier:Number(header[1])})
+  }
+  return tiers
 }
 function observedRolls(input:string[]) {
   const ranges:{name:string,value:number,min:number,max:number,tier?:number}[]=[]
-  let pending:number|undefined
   for(const line of input) {
-    const header=tierHeader(line)
-    if(header) {pending=Number(header[1]);continue}
-    const tier=pending
-    pending=undefined
     const matches=[...line.matchAll(/([+-]?\d+(?:\.\d+)?)\s*\(\s*([+-]?\d+(?:[.,]\d+)?)%?\s*[-–—]\s*([+-]?\d+(?:[.,]\d+)?)%?\s*\)/g)]
     if(!matches.length) continue
     const stat=mod(clean(line).replace(/\s*\((?:rune|augment|implicit|enchant)\)$/i,''),true)
@@ -270,12 +283,13 @@ function observedRolls(input:string[]) {
     const mean=(i:number)=>matches.reduce((v,m)=>v+Number(m[i].replace(',','.')),0)/matches.length
     const value=mean(1), min=mean(2), max=mean(3)
     if(min<max && min<=value && value<=max)
-      ranges.push({name:norm(stat),value,min,max,tier})
+      ranges.push({name:norm(stat),value,min,max})
   }
   return ranges
 }
 export function fromScreen(input:string[]) {
   index()
+  input=input.flatMap(splitTier)
   const magic=magicTitle(input[0]??'')
   if(magic) input=[magic.base,...input.slice(1)]
   const lines=input.filter(l=>!tierHeader(l)).map(clean).filter(x=>x.length>0&&x.length<180)
@@ -518,7 +532,7 @@ export function fromScreen(input:string[]) {
   if(affixes.length && !parsed?._unsafeUnwrap().statsByType.length) return
   const stack=lines.slice(i+1).map(l=>l.match(/^Stack Size\s*:\s*(\d+)\s*\/\s*(\d+)$/i)).filter(Boolean)
   const count=stack.length===1 && +stack[0]![1]>0 && +stack[0]![1]<=+stack[0]![2] && +stack[0]![2]<=99999 ? +stack[0]![1] : null
-  return {text,blocks,rarity,missed,unread,ranges:observedRolls(input),affixes:affixes.length,apsCorrected,name:base.name,count}
+  return {text,blocks,rarity,missed,unread,ranges:observedRolls(input),tiers:observedTiers(input),affixes:affixes.length,apsCorrected,name:base.name,count}
 }
 
 type ScreenItem=NonNullable<ReturnType<typeof fromScreen>>
@@ -551,10 +565,10 @@ export function mergeInspection(main:ScreenItem,alt:ScreenItem) {
     if(parsed._unsafeUnwrap().statsByType.length<original.statsByType.length) return
   } catch { return }
   main.text=text
+  main.tiers.push(...alt.tiers)
   for(const range of alt.ranges) {
     const prior=main.ranges.find(r=>r.name===range.name && r.value===range.value)
     if(!prior) main.ranges.push(range)
-    else if(prior.min===range.min && prior.max===range.max) prior.tier??=range.tier
   }
 }
 
@@ -622,6 +636,15 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:
   if(extra?.length) input=recoverRows(input,extra)
   const rows=input.filter(l=>l.h>0 && l.w>0 && l.text.length<180)
     .map(l=>({...l,cx:l.x+l.w/2,cy:l.y+l.h/2,original:l.text,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
+  // The tier can be a separate OCR box far from the centred tooltip text.
+  for(const marker of rows.filter(r=>tierHeader(r.original) && r.w<r.h*6)) {
+    const same=rows.filter(r=>r!==marker && Math.abs(r.cy-marker.cy)<r.h*.55 &&
+      Math.abs(r.cx-marker.cx)<r.w/2+r.h*20 && mod(r.text,true))
+    if(same.length!==1) continue
+    const row=same[0]
+    row.original='T'+tierHeader(marker.original)![1]+' '+row.original
+    rows.splice(rows.indexOf(marker),1)
+  }
   // A property label and its coloured value can be separate WinRT lines.
   for(const a of rows.filter(r=>r.text.endsWith(':') && properties.has(key(r.text)) &&
     !/^(Elemental Damage|Requires|Stack Size):$/i.test(r.text))) {
@@ -691,7 +714,7 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:
       if (l!==name && l!==previous && Math.abs(l.cx-name.cx)>Math.max(74,l.w/2+24,name.w/2)) continue
       if (l!==name && l!==previous && l.y>name.y && dictionary(l.text).length &&
         !(dictionary(name.text).some(x=>x.namespace==='UNIQUE') && l.y<=name.y+name.h*2.8)) break
-      const rawLine=/\d\s*\(\s*[+-]?\d/.test(l.original) ? l.original : l.text
+      const rawLine=/\d\s*\(\s*[+-]?\d|^T\d+\s/i.test(l.original) ? l.original : l.text
       const isAugment=!explicitSeen && l.augment && !l.text.includes(':') && /\d/.test(l.text)
       tip.push(isAugment ? rawLine+' (rune)' : rawLine)
       if(!isAugment && !l.text.includes(':') && /\d/.test(l.text) && mod(l.text)) explicitSeen=true

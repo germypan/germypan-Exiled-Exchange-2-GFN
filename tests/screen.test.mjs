@@ -218,6 +218,11 @@ try {
   const alt=await from(advanced)
   const tiered=await from(advanced.flatMap(line=>line.startsWith('+29(')?['Suffix Modifier (Tier: 3)',line]:[line]))
   assert.equal(tiered.mods.find(m=>m.name==='#% to Lightning Resistance').tiers,'T3')
+  const side=advanced.map((text,i)=>({text:text.replace('+29(26-30)','+29'),x:150,y:i*22,w:200,h:16}))
+  side.push({text:'S3',x:52,y:side.find(r=>r.text.startsWith('+29')).y,w:22,h:16})
+  const sideQuery=await globalThis.orbQuery({league,positioned:side})
+  assert.equal(sideQuery.mods.find(m=>m.name==='#% to Lightning Resistance').tiers,'T3')
+  assert.equal(sideQuery.mods.find(m=>m.name==='#% to Fire Resistance').tiers,undefined)
   assert.equal(alt.unknown,0)
   const boundsOf=(q,name)=>{const m=q.mods.find(m=>m.name===name);return [m.roll,m.low,m.high]}
   const gaze=await globalThis.orbQuery({league,grouped:true,text:`Item Class: Amulets

@@ -305,6 +305,7 @@ sealed class IconWindow : Form
 
 sealed class PriceLayer : Form
 {
+    internal IntPtr GameWindow { get; init; }
     OverlayInput? outside;
     // The form spans the screen. Only the painted badges and total are inside.
     readonly List<Rectangle> labels = new();
@@ -318,7 +319,7 @@ sealed class PriceLayer : Form
     {
         base.OnVisibleChanged(e);
         outside?.Dispose();
-        outside=Visible ? OverlayInput.Outside(this,InsideOverlay,Close) : null;
+        outside=Visible ? OverlayInput.Outside(this,InsideOverlay,Close,GameWindow) : null;
     }
     readonly Hit[] hits;
     string unit;
@@ -340,13 +341,13 @@ sealed class PriceLayer : Form
         expiry.Tick += (_, _) => Close();
         expiry.Start();
     }
-    protected override bool ShowWithoutActivation => true;
+    protected override bool ShowWithoutActivation => GameWindow==IntPtr.Zero || GameInput.Active!=GameWindow;
     protected override CreateParams CreateParams
     {
         get
         {
             var p = base.CreateParams;
-            p.ExStyle |= 0x08000000 | 0x20 | 0x80 | 0x80000;
+            p.ExStyle |= 0x80 | 0x80000;
             return p;
         }
     }

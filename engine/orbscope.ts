@@ -47,13 +47,17 @@ function damageLabel(s:StatFilter,text:string) {
     l.replace(/\d+/g,'#').toLowerCase()===s.text.toLowerCase())
   if(matches.length===1) return matches[0]
 }
-function tierLabel(s:StatFilter,ranges?:{name:string,value:number,tier?:number}[]) {
-  const tiers=(s.sources??[]).map(x=>x.modifier.info.tier).filter((t):t is number=>!!t && Number.isInteger(t) && t>0)
-  if(!tiers.length && s.roll && s.tag==='explicit') {
-    const name=s.text.toLowerCase().replace(/[^a-z%#]/g,'')
-    const match=ranges?.filter(r=>r.name===name && Math.abs(r.value-s.roll!.value)<.00001)
-    if(match?.length===1 && match[0].tier) tiers.push(match[0].tier)
+function tierLabel(s:StatFilter,observed?:{name:string,value:number,tier:number}[]) {
+  function lookup(label:string,value?:number) {
+    if(value==null) return
+    const name=label.toLowerCase().replace(/[^a-z%#]/g,'')
+    const matches=new Set(observed?.filter(r=>r.name===name && Math.abs(r.value-value)<.00001).map(r=>r.tier))
+    if(matches.size===1) return [...matches][0]
   }
+  const tiers=(s.sources??[]).map(x=>x.modifier.info.tier ??
+    lookup(x.stat.translation.string,x.stat.roll?.value)).filter((t):t is number=>!!t && Number.isInteger(t) && t>0)
+  const direct=lookup(s.text,s.roll?.value)
+  if(!tiers.length && direct && s.tag==='explicit') tiers.push(direct)
   return tiers.length ? tiers.sort((a,b)=>a-b).map(t=>'T'+t).join(' + ') : undefined
 }
 function rollInfo(s:StatFilter, ranges?:{name:string,value:number,min:number,max:number}[]) {
@@ -245,7 +249,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
     body,switches,
     presets:presets.map(p=>p.id), active:preset.id, listing:filters.trade.listingType,
     mods:stats.map((s,i)=>({index:i,name:s.text,display:damageLabel(s,text),enabled:!s.disabled,editable:editable(s),
-      ...rollInfo(s,screen?.ranges),tiers:tierLabel(s,screen?.ranges),tag:s.tag,affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()})),
+      ...rollInfo(s,screen?.ranges),tiers:tierLabel(s,screen?.tiers),tag:s.tag,affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()})),
     totalDps:grouped ? weaponDps(text) : undefined,screenText:screen?.text,unread:screen?.unread,apsCorrected:screen?.apsCorrected,
     unknown:item.unknownModifiers.length+(screen?.missed??0)
   }

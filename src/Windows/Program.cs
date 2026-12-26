@@ -412,6 +412,18 @@ internal sealed partial class BridgeWindow : Form
         var keys = new Preferences();
         var functions = keys with { LocalItemKey=2,LocalCurrencyKey=3 };
         var guard=new OverlayInput.Chord();
+        var clicks=new OverlayInput.ClickGuard();
+        foreach(var (down,up,data) in new[]{(0x201,0x202,0),(0x204,0x205,0),(0x207,0x208,0),
+            (0x20B,0x20C,1<<16),(0x20B,0x20C,2<<16)})
+        {
+            int button=OverlayInput.Button(down,data);
+            if(button==0 || !clicks.Press(button,true) || !clicks.Pending ||
+               !clicks.Release(OverlayInput.Button(up,data)) || clicks.Pending ||
+               clicks.Press(button,false) || clicks.Release(button))
+                throw new InvalidOperationException("Overlay mouse down/up pairing failed.");
+        }
+        if(OverlayInput.Button(0x200,0)!=0 || OverlayInput.Button(0x20A,0)!=0)
+            throw new InvalidOperationException("Unexpected mouse motion or wheel interception.");
         if(guard.Take(false,false,out _) || guard.Take(true,false,out _) ||
            !guard.Take(false,true,out var firstPress) || !firstPress ||
            !guard.Take(false,false,out var repeated) || repeated ||
@@ -560,8 +572,13 @@ internal sealed partial class BridgeWindow : Form
         var life = query.Mods.Single(m=>m.Affix=="prefix" && m.Tag=="pseudo");
         grid.VerifyHandles(life.Index);
         var cells = grid.Rows[life.Index].Cells;
-        if(life.Tiers!="T2" || !(cells[5].Value+" "+cells[1].Value).Contains("T2"))
+        if(life.Tiers!="T2" || cells[6].Value?.ToString()!="T2")
             throw new InvalidOperationException("EE2 tier missing from grid.");
+        cells[2].Value="90"; cells[3].Value=null;
+        grid.Adjust(life.Index,2,-1,false);
+        grid.Adjust(life.Index,3,1,true);
+        if(grid.Read(out _)?[life.Index] is not {Min:89,Max:108})
+            throw new InvalidOperationException("Wheel thresholds failed.");
         cells[2].Value = "85"; cells[3].Value = "100";
         var edits = grid.Read(out _) ?? throw new InvalidOperationException("Invalid grid.");
         var edited = engine.Parse(ring,"Standard",edits,default,new SearchOptions(All:true)).GetAwaiter().GetResult();

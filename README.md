@@ -1,4 +1,6 @@
-# OrbScope · Prezzi PoE2 — 0.6.33
+# OrbScope · Prezzi PoE2 — 0.6.34
+
+Usa la rotella su **Min** e **Max** per regolare i filtri. Con **Shift** il passo è 10. La colonna **Tier** mostra i livelli disponibili.
 
 Puoi digitare **Min** e **Max** anche fuori dai limiti della barra. I tier disponibili compaiono accanto alle mod.
 

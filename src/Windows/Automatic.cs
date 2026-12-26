@@ -136,10 +136,14 @@ internal sealed partial class BridgeWindow
         SetOcrState(shared || unitRegistered ? "Currency prices" : "F6 busy",Skin.Gold,true);
     }
 
+    bool OverlayActive(IntPtr active) => active!=IntPtr.Zero &&
+        (results is {IsDisposed:false,Visible:true,IsHandleCreated:true} && active==results.Handle ||
+         inventory is {IsDisposed:false,Visible:true,IsHandleCreated:true} && active==inventory.Handle);
+
     bool CycleInventoryUnit()
     {
         bool stack=nativePrices!=null && results is {Visible:true,IsDisposed:false};
-        if ((!stack && inventory is not {Visible:true}) || game != GameInput.Active || closing) return false;
+        if ((!stack && inventory is not {Visible:true}) || (game != GameInput.Active && !OverlayActive(GameInput.Active)) || closing) return false;
         // GFN can deliver both the registered hotkey and the polled key.
         if (Environment.TickCount64-lastUnitTrigger < 220) return true;
         lastUnitTrigger = Environment.TickCount64;
@@ -158,7 +162,7 @@ internal sealed partial class BridgeWindow
 
     void ShowInventory(Rectangle bounds, Icons.Hit[] hits, bool listings=false)
     {
-        inventory = new PriceLayer(bounds,hits,prices.Unit,listings);
+        inventory = new PriceLayer(bounds,hits,prices.Unit,listings) { GameWindow=OverlayGame };
         inventory.FormClosed += (_,_) =>
         {
             inventory = null;
@@ -166,6 +170,7 @@ internal sealed partial class BridgeWindow
             SetOcrState(null,Color.Empty);
         };
         inventory.Show();
+        OverlayInput.FocusPanel(inventory,OverlayGame);
         BindUnit();
     }
 
@@ -273,6 +278,8 @@ internal sealed partial class BridgeWindow
     {
         if (closing || !automatic.Checked) return;
         var active = GameInput.Active;
+        // Keep the game association and F6 while our own overlay owns input.
+        if(OverlayActive(active)) return;
         var latest = copying ? GameInput.GetClipboardSequenceNumber() : 0;
         if (active != game || (mode == GameClient.None && Environment.TickCount64-lastDetection >= 1500))
         {
@@ -389,6 +396,12 @@ internal sealed partial class BridgeWindow
     async void Shortcut(ScanTarget target)
     {
         if (!ocrButton.Enabled || copying || scanning) return;
+        if(OverlayActive(GameInput.Active))
+        {
+            if(inventory is {Visible:true}) inventory.Close();
+            else results?.Hide();
+            return;
+        }
         if (game != GameInput.Active) { MonitorGame(); return; }
         if (!Registered(target) || game != GameInput.Active || mode == GameClient.None) return;
         var key = Binding(target);
@@ -548,7 +561,7 @@ internal sealed partial class BridgeWindow
                 results.ShowCurrencies(batch.Summary,batch.Rows,prices.Unit);
                 showResults.Enabled = true;
                 SetOcrState("Currency matched",Color.FromArgb(128,197,143));
-                if (preferences.FullResults) results.ShowOverlay(cursor,BarBounds);
+                if (preferences.FullResults) results.ShowOverlay(cursor,BarBounds,OverlayGame);
                 else Present(batch.Summary,cursor);
                 return;
             }
@@ -646,13 +659,14 @@ internal sealed partial class BridgeWindow
         activeSearch = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
         return activeSearch.Token;
     }
+    IntPtr OverlayGame => localClient || mode is GameClient.Cloud or GameClient.Browser ? game : IntPtr.Zero;
     void Present(string message, Point cursor, bool show = true)
     {
         notice.Text = message;
         toast?.Close();
         if (show && (WindowState == FormWindowState.Minimized || !ContainsFocus))
         {
-            toast = new PriceToast(message, cursor, preferences, BarBounds);
+            toast = new PriceToast(message, cursor, preferences, BarBounds) { GameWindow=OverlayGame };
             toast.Show();
         }
     }
@@ -678,7 +692,7 @@ internal sealed partial class BridgeWindow
             if (!automaticOverlay && (ContainsFocus || relay != null && mode == GameClient.None))
                 OpenResults();
             else if (preferences.FullResults)
-                results.ShowOverlay(cursor,BarBounds);
+                results.ShowOverlay(cursor,BarBounds,OverlayGame);
         }
         try
         {
@@ -715,7 +729,7 @@ internal sealed partial class BridgeWindow
                             void SyncUnit()
                             {
                                 if (nativePrices!=values || results!=panel) return;
-                                if (!closing && panel.Visible && game==GameInput.Active && mode==GameClient.Local && values.Count>1)
+                                if (!closing && panel.Visible && (game==GameInput.Active || OverlayActive(GameInput.Active)) && mode==GameClient.Local && values.Count>1)
                                     BindUnit();
                                 else ReleaseUnit();
                             }

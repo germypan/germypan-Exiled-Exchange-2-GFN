@@ -8,6 +8,7 @@ sealed class TradeWindow : Form
     OverlayInput? outside;
     ContextMenuStrip? openMenu;
     bool overlay;
+    IntPtr overlayGame;
     internal bool Dismissed {get;private set;}
     internal bool InsideOverlay(Point point) => Bounds.Contains(point) ||
         openMenu is {Visible:true} menu && (menu.Bounds.Contains(point) || menu.Items.OfType<ToolStripMenuItem>().Any(i=>i.HasDropDownItems && i.DropDown.Visible && i.DropDown.Bounds.Contains(point)));
@@ -20,7 +21,7 @@ sealed class TradeWindow : Form
         outside=null;
         if(!overlay) return;
         Dismissed=!Visible;
-        if(Visible) outside=OverlayInput.Outside(this);
+        if(Visible) outside=OverlayInput.Outside(this,overlayGame);
     }
     protected override void Dispose(bool disposing)
     {
@@ -390,11 +391,12 @@ sealed class TradeWindow : Form
         ApplyCaption();
     }
 
-    internal void ShowOverlay(Point cursor, Rectangle bar)
+    internal void ShowOverlay(Point cursor, Rectangle bar,IntPtr game=default)
     {
         var area = Screen.FromPoint(cursor).WorkingArea;
         StartPosition = FormStartPosition.Manual;
         overlay=true;
+        overlayGame=game;
         overlayBar=bar;
         if (itemOverlay) FitItems(area);
         else Size = new Size(Math.Min(Width,area.Width-24),Math.Min(Height,area.Height-40));
@@ -403,9 +405,10 @@ sealed class TradeWindow : Form
         int left = cursor.X < area.Left + area.Width / 2 ? area.Right - Width - 12 : area.Left + 12;
         Bounds = BarPosition.Avoid(new Rectangle(Math.Max(area.Left,left), area.Top+20, Width, Height),area,bar);
         Show();
+        OverlayInput.FocusPanel(this,overlayGame);
     }
 
-    protected override bool ShowWithoutActivation => true;
+    protected override bool ShowWithoutActivation => !overlay || overlayGame==IntPtr.Zero || GameInput.Active!=overlayGame;
     // A unit estimate is not a listing: do not create a seller or a fake trade link.
     // The native list header paints its unused right edge in the system colour.
     void FitLastColumn()

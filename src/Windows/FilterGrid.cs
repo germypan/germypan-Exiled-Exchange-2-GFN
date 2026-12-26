@@ -1,6 +1,6 @@
 namespace Gfn;
 
-sealed class FilterGrid : DataGridView
+sealed class FilterGrid : DataGridView, IMessageFilter
 {
     Mod[] mods;
     internal FilterGrid(Mod[] modifiers)
@@ -27,8 +27,10 @@ sealed class FilterGrid : DataGridView
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment=DataGridViewContentAlignment.MiddleRight } });
         Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Range", ReadOnly=true, Width=190 });
         // Keep the edit and slider column indices stable across presets.
-        Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Source", ReadOnly=true, Width=106 });
+        Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Source", ReadOnly=true, Width=91 });
         Columns[5].DisplayIndex=1;
+        Columns.Add(new DataGridViewTextBoxColumn { HeaderText="Tier", ReadOnly=true, Width=65 });
+        Columns[6].DisplayIndex=2;
         foreach (DataGridViewColumn c in Columns) c.SortMode=DataGridViewColumnSortMode.NotSortable;
         Populate();
         WireEvents();
@@ -71,21 +73,67 @@ sealed class FilterGrid : DataGridView
             row.Cells[1].Style.Padding = new Padding(6,0,0,0);
             var source=Source(m);
             var label=string.IsNullOrEmpty(m.Tiers) ? source.Label : source.Label+" · "+m.Tiers;
-            if(m.Tiers!=null && TextRenderer.MeasureText(label,Font).Width>Columns[5].Width-10)
-            {
-                row.Cells[1].Value=m.Tiers+" · "+title;
-                row.Cells[5].Value=source.Label;
-            }
-            else row.Cells[5].Value=label;
+            row.Cells[5].Value=source.Label;
+            var tier=row.Cells[6];
+            tier.Value=m.Tiers?.Replace(" + ","+") ?? "—";
+            tier.ToolTipText=m.Tiers??"No tier supplied. For OCR, show advanced modifier details before scanning.";
+            tier.Style.ForeColor=tier.Style.SelectionForeColor=m.Tiers switch {
+                "T1"=>Color.Gold, "T2"=>Color.LightSkyBlue, null=>Skin.Muted, _=>Skin.Text };
             row.Cells[5].ToolTipText=label+" · "+tag+m.Name.Trim();
             row.Cells[5].Style.Padding=new Padding(5,0,0,0);
             row.Cells[5].Style.ForeColor=row.Cells[5].Style.SelectionForeColor=source.Ink;
             for (int i=2;i<=3;i++)
             {
                 row.Cells[i].ReadOnly = !m.Editable;
-                row.Cells[i].ToolTipText = m.Editable ? "Type any search threshold, even outside the item's roll range. Leave blank for no limit." : "No numeric range";
+                row.Cells[i].ToolTipText = m.Editable ? "Type or scroll to adjust. Shift for steps of 10. Leave blank for no limit." : "No numeric range";
             }
         }
+    }
+
+    int wheelDelta;
+    (int Row,int Column) wheelCell;
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Application.AddMessageFilter(this);
+    }
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        Application.RemoveMessageFilter(this);
+        base.OnHandleDestroyed(e);
+    }
+    public bool PreFilterMessage(ref Message message)
+    {
+        if(message.Msg!=0x20A || !Visible || !Enabled || !IsHandleCreated ||
+            Control.FromChildHandle(message.HWnd)?.FindForm()!=FindForm()) return false;
+        long packed=message.LParam.ToInt64();
+        var point=PointToClient(new Point(unchecked((short)packed),unchecked((short)(packed>>16))));
+        var hit=HitTest(point.X,point.Y);
+        if(hit.Type!=DataGridViewHitTestType.Cell || hit.ColumnIndex is not (2 or 3) ||
+            hit.RowIndex<0 || Rows[hit.RowIndex].Cells[hit.ColumnIndex].ReadOnly) return false;
+        if(wheelCell!=(hit.RowIndex,hit.ColumnIndex)) {wheelCell=(hit.RowIndex,hit.ColumnIndex);wheelDelta=0;}
+        wheelDelta+=unchecked((short)(message.WParam.ToInt64()>>16));
+        int ticks=wheelDelta/120;
+        wheelDelta%=120;
+        if(ticks!=0) Adjust(hit.RowIndex,hit.ColumnIndex,ticks,(ModifierKeys&Keys.Shift)!=0);
+        return true;
+    }
+    internal void Adjust(int row,int column,int ticks,bool coarse)
+    {
+        if(!EndEdit()) return;
+        var m=mods[row];
+        var cells=Rows[row].Cells;
+        if(!m.Editable || !FilterEdit.TryCreate(m,true,cells[2].Value?.ToString(),
+            cells[3].Value?.ToString(),out var edit,out _)) return;
+        bool upper=column==3;
+        decimal value=(upper?edit.Max:edit.Min)??m.Roll??(upper?edit.Min:edit.Max)??0;
+        decimal step=coarse?10m:value*10%1!=0?.01m:m.DecimalRoll || value%1!=0?.1m:1m;
+        value+=ticks*step;
+        if(upper && edit.Min is decimal min) value=Math.Max(value,min);
+        if(!upper && edit.Max is decimal max) value=Math.Min(value,max);
+        cells[column].Value=value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        cells[0].Value=true;
+        InvalidateCell(4,row);
     }
 
     void WireEvents()
