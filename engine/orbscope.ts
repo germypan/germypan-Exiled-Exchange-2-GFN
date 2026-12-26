@@ -63,7 +63,7 @@ function rollInfo(s:StatFilter, ranges?:{name:string,value:number,min:number,max
     }
   }
   if(bounds && bounds.min<bounds.max && bounds.min<=value && value<=bounds.max)
-    return {roll:value,low:bounds.min,high:bounds.max}
+    return {roll:value,low:bounds.min,high:bounds.max,decimalRoll:!!s.roll.dp}
   return {roll:value}
 }
 let ready: Promise<void>

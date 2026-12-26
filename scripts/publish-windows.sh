@@ -28,7 +28,7 @@ echo "$DIGEST  $zip" > "$zip.sha256"
 cat > notes.md <<END
 **OrbScope $tag per Windows 11 x64** · Scarica **$zip** da Assets, estrai tutti i file e avvia OrbScope.exe. Per l'installazione facoltativa consulta INSTALLAZIONE.md.
 
-In **Results** trascina le maniglie di **Range** o modifica **Min** e **Max** dei filtri numerici e premi **Apply filters**. Un campo vuoto rimuove il limite, **Reset** ripristina i valori iniziali. Le etichette Prefix e Suffix compaiono quando il tipo è noto.
+In **Results** attiva **Use** e imposta **Min** e **Max**. Se è impostato un solo limite e la barra è disponibile, puoi trascinarla per modificarlo. Per rimuovere un limite cancella il valore. Premi **Apply filters** per aggiornare i risultati oppure **Reset** per ripristinare i filtri iniziali.
 
 La barra flottante mostra lega, stato OCR e scorciatoie sul monitor principale, anche a risultati chiusi. Trascinala per spostarla. Clic sinistro per riaprire l’app, clic destro per avviare l’OCR: punta l’oggetto entro tre secondi. Per disattivarla, togli la spunta a **Settings → Show floating status bar** e salva.
 
@@ -36,12 +36,11 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.29**
+**Novità della 0.6.30**
 
-- **Settings** — Le modifiche valide vengono applicate e salvate subito. **Save** mantiene aperto il pannello e **Save and close** lo chiude.
-- **Interfaccia** — Nuovi colori per pulsanti e barra del titolo su Windows 11. Dimensioni e opacità della barra di stato sono indipendenti. La valuta attiva è sempre visibile.
-- **Currency** — Scegli sigle o icone integrate per Divine, Exalted e Chaos. F6 cambia valuta durante la valutazione. Un clic fuori dai prezzi chiude l’overlay.
-- **OCR** — La seconda lettura con Alt recupera proprietà e modificatori compatibili con la prima lettura. I filtri utilizzano il parser di EE2.
+- **Open trade** usa il link generato da EE2 per aprire la ricerca sul sito ufficiale con lega e filtri correnti. Maiusc + clic sul pulsante copia il link.
+- **Listed** mostra da quanto tempo ogni annuncio è indicizzato. Un trattino indica che il mercato non ha fornito la data.
+- **Range** mostra gli estremi disponibili della mod e una tacca sul valore del tuo oggetto. Quando manca un intervallo attendibile la barra resta vuota.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

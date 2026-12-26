@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.29
+# OrbScope · Prezzi PoE2 — 0.6.30
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 
@@ -56,7 +56,9 @@ Apri **Settings** in alto a destra. Scegli due lettere diverse per Items e Curre
 
 ## Intervalli dei modificatori
 
-In **Results** attiva **Use** sulla riga che vuoi cercare. Trascina le due maniglie di **Range** o scrivi **Min** e **Max**, poi premi **Apply filters**. Spostare una maniglia attiva il filtro; trascinarla fino al bordo esterno rimuove quel limite. Entrambi i limiti sono inclusivi. Lascia un campo vuoto per non imporre quel limite, oppure entrambi vuoti per cercare la presenza del modificatore. Sono accettati punto e virgola decimale. **Reset** ripristina i filtri iniziali e ripete la ricerca. Un trattino indica un filtro senza intervallo modificabile.
+In **Results** attiva **Use** e imposta **Min** e **Max**. Se è impostato un solo limite e la barra è disponibile, puoi trascinarla per modificarlo. Per rimuovere un limite cancella il valore. Premi **Apply filters** per aggiornare i risultati oppure **Reset** per ripristinare i filtri iniziali.
+
+**Open trade** apre la ricerca con i filtri correnti. Maiusc + clic copia il link. **Listed** mostra il tempo trascorso dall’indicizzazione.
 
 Le etichette **Prefix** e **Suffix** compaiono solo se le fonti del modificatore concordano. Un totale aggregato di EE2 filtra il totale, non il singolo affisso. Su GFN le informazioni sul tipo di affisso possono mancare: puoi comunque impostare i limiti numerici.
 

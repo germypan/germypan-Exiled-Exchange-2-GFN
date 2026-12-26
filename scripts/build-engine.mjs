@@ -28,6 +28,11 @@ const modules = {
   '@/web/background/Prices': `export const CoreCurrency = {}, DivCurrency = {}, displayRounding = () => {}, usePoeninja = () => {}`
 }
 const sources = files.map((name,i)=>`import data${i} from ${JSON.stringify(join(data,name))}`).join('\n')
+// Reuse the pinned EE2 component's link builder with the already serialized
+// trade request. No Vue runtime or unrelated component state is needed.
+const tradeSource=readFileSync(join(renderer,'src/web/price-check/trade/TradeListing.vue'),'utf8').replaceAll('\r\n','\n')
+const makeTradeLink=tradeSource.match(/function makeTradeLink\(\) \{[\s\S]*?\n    \}/)?.[0]
+if(!makeTradeLink?.includes('createTradeRequest(')) throw new Error('Unsupported EE2 trade link builder')
 const bundle = await require('esbuild').build({
   stdin: { contents: sources + '\n' + `import { run } from './engine/orbscope.ts'
     const assets = {${files.map((name,i)=>JSON.stringify('/data/'+name)+':data'+i).join(',')}}
@@ -36,7 +41,19 @@ const bundle = await require('esbuild').build({
       if (!file) throw new Error('No network in parser')
       return {text:async()=>file,json:async()=>file,arrayBuffer:async()=>file.buffer}
     }
-    globalThis.orbQuery = run`, resolveDir: process.cwd(), loader:'ts' },
+    import {getTradeEndpoint} from '@/web/price-check/trade/common'
+    import {DateTime} from 'luxon'
+    globalThis.orbQuery = async request=>{
+      if(!request.tradeView) return run(request)
+      const props={filters:{trade:{league:encodeURIComponent(request.league)}}}
+      const searchResult={value:request.id?{id:request.id}:null}
+      const createTradeRequest=()=>request.body
+      ${makeTradeLink}
+      const url=makeTradeLink()
+      const q=url.indexOf('?q=')
+      return {url:q<0?url:url.slice(0,q+3)+encodeURIComponent(url.slice(q+3)),
+        listed:request.indexed.map(stamp=>stamp ? DateTime.fromISO(stamp).setLocale('en').toRelative({style:'short'})??'—' : '—')}
+    }`, resolveDir: process.cwd(), loader:'ts' },
   bundle: true, outfile: join(out,'engine.js'), format: 'iife', platform:'node', target:'node24',
   minify:true, legalComments:'external', metafile:true,
   define:{'import.meta.env.BASE_URL':'"/"','process.env.NODE_ENV':'"production"','import.meta.vitest':'undefined'},

@@ -218,6 +218,26 @@ try {
   const alt=await from(advanced)
   assert.equal(alt.unknown,0)
   const boundsOf=(q,name)=>{const m=q.mods.find(m=>m.name===name);return [m.roll,m.low,m.high]}
+  const gaze=await globalThis.orbQuery({league,grouped:true,text:`Item Class: Amulets
+Rarity: Unique
+The Everlasting Gaze
+Azure Amulet
+--------
+Item Level: 83
+--------
+28(20-30)% increased Mana Regeneration Rate (implicit)
+--------
+5.6(4-6) Life Regeneration per second
+53(40-60)% increased Mana Regeneration Rate
+Gain 4(4-6)% of maximum Mana as Extra maximum Energy Shield
+Zealot's Oath
++46(40-60) to maximum Mana
+`})
+  assert.deepEqual(gaze.mods.filter(m=>m.name.includes('Mana Regeneration')).map(m=>[m.tag,m.roll,m.low,m.high]),
+    [['implicit',28,20,30],['explicit',53,40,60]])
+  assert.deepEqual(boundsOf(gaze,'# Life Regeneration per second'),[5.6,4,6])
+  assert.equal(gaze.mods.find(m=>m.name.includes('Life Regeneration')).decimalRoll,true)
+  assert.deepEqual(boundsOf(gaze,'Item Level: #'),[83,undefined,undefined])
   assert.deepEqual(boundsOf(alt,'#% to Lightning Resistance'),[29,26,30])
   assert.deepEqual(boundsOf(alt,'# Life Regeneration per second'),[11.1,9.1,13])
   assert.deepEqual(boundsOf(alt,'# to Armour'),[295,267,316])

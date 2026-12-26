@@ -14,6 +14,8 @@ sealed class TradeWindow : Form
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
+        ages.Enabled=Visible && offers.Columns.Count==5;
+        if(ages.Enabled) RefreshAges();
         outside?.Dispose();
         outside=null;
         if(!overlay) return;
@@ -22,7 +24,7 @@ sealed class TradeWindow : Form
     }
     protected override void Dispose(bool disposing)
     {
-        if(disposing) {outside?.Dispose(); outside=null;}
+        if(disposing) {outside?.Dispose(); outside=null; ages.Dispose();}
         base.Dispose(disposing);
     }
     internal event Action<ItemPanelSize>? PanelResized;
@@ -93,6 +95,16 @@ sealed class TradeWindow : Form
     readonly Button site = new() { Text = "Open trade", AutoSize = true };
     readonly Button reset = new() { Text = "Reset", AutoSize = true };
     string? link;
+    internal Func<Query,FilterEdit[]?,SearchOptions,Task<string>>? TradeLink;
+    readonly System.Windows.Forms.Timer ages=new() { Interval=15000 };
+    void RefreshAges()
+    {
+        var now=DateTimeOffset.UtcNow;
+        foreach(ListViewItem row in offers.Items)
+            if(row.Tag is Offer offer) row.SubItems[2].Text=offer.Listed(now);
+    }
+    int revision;
+    bool opening;
     bool updating, dirty;
     internal SearchOptions Options { get; private set; } = new();
     readonly Button ee2 = new() { Text="EE2 ▾", AutoSize=true };
@@ -231,9 +243,11 @@ sealed class TradeWindow : Form
             TextRenderer.DrawText(e.Graphics,e.SubItem!.Text,Font,e.Bounds,e.ColumnIndex<2 ? Skin.Gold : Skin.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         };
-        offers.Columns.Add("Price", 88);
-        offers.Columns.Add("Currency", 124);
-        offers.Columns.Add("Item", 252);
+        ages.Tick+=(_,_)=>RefreshAges();
+        offers.Columns.Add("Price", 72);
+        offers.Columns.Add("Currency", 96);
+        offers.Columns.Add("Listed", 106);
+        offers.Columns.Add("Item", 218);
         offers.Columns.Add("Seller", 185);
         offers.ClientSizeChanged += (_,_)=>FitLastColumn();
         offers.ColumnWidthChanged += (_,e)=> { if(e.ColumnIndex<3) FitLastColumn(); };
@@ -261,18 +275,56 @@ sealed class TradeWindow : Form
             search(changes);
         };
         reset.Click += (_,_) => { Options=defaults??new(); search(null); };
-        site.Click += (_,_) =>
+        site.Click += async (_,_) =>
         {
-            if (link == null) return;
-            try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); }
-            catch (System.ComponentModel.Win32Exception) { summary.Text = "Could not open the browser."; }
+            if(opening || (filters.IsCurrentCellInEditMode && !filters.EndEdit())) return;
+            var copyOnly=ModifierKeys.HasFlag(Keys.Shift);
+            opening=true;
+            try
+            {
+                var url=link;
+                if(url==null && TradeLink!=null)
+                {
+                    FilterEdit[]? changes=null;
+                    if(dirty)
+                    {
+                        changes=filters.Read(out var error);
+                        if(changes==null) {summary.Text=error;return;}
+                    }
+                    var version=revision;
+                    url=await TradeLink(current,changes,Options);
+                    if(IsDisposed || !Visible || version!=revision) return;
+                }
+                if(url==null) return;
+                if(!Uri.TryCreate(url,UriKind.Absolute,out var uri) || uri.Scheme!="https" ||
+                    uri.Host!="www.pathofexile.com" || !uri.AbsolutePath.StartsWith("/trade2/search/poe2/"))
+                    throw new TradeError("Invalid trade URL.");
+                if(copyOnly)
+                {
+                    Clipboard.SetText(url);
+                    summary.Text="Trade link copied.";
+                    return;
+                }
+                bool launched=false;
+                try { launched=await Windows.System.Launcher.LaunchUriAsync(uri); }
+                catch(Exception) { /* Fall back to the default desktop URL handler. */ }
+                if(!launched) Process.Start(new ProcessStartInfo(url) { UseShellExecute=true,Verb="open" });
+                if(!IsDisposed && overlay) Hide();
+            }
+            catch(Exception ex)
+            {
+                if(!IsDisposed) summary.Text=ex is TradeError ? ex.Message : "Could not open the browser. Shift + Open trade copies the link.";
+            }
+            finally {opening=false;}
         };
         filters.CellValueChanged += (_,_) =>
         {
             if (updating) return;
+            revision++;
             dirty = true;
+            link=null;
             summary.Text = "Filters changed. Click Apply filters to refresh.";
-            site.Enabled = false;
+            site.Enabled = TradeLink!=null;
         };
         filters.CellBeginEdit += (_,_) => summary.Text = "Min and Max are optional. Leave a field blank for no limit.";
         filters.Restyle();
@@ -358,11 +410,12 @@ sealed class TradeWindow : Form
     // The native list header paints its unused right edge in the system colour.
     void FitLastColumn()
     {
-        if (offers.IsDisposed || !offers.IsHandleCreated || offers.Columns.Count!=4) return;
+        if (offers.IsDisposed || !offers.IsHandleCreated || offers.Columns.Count is not (4 or 5)) return;
+        int last=offers.Columns.Count-1;
         int available=offers.ClientSize.Width;
-        for(int i=0;i<3;i++) available-=offers.Columns[i].Width;
+        for(int i=0;i<last;i++) available-=offers.Columns[i].Width;
         int width=Math.Max(85*DeviceDpi/96,available);
-        if(offers.Columns[3].Width!=width) offers.Columns[3].Width=width;
+        if(offers.Columns[last].Width!=width) offers.Columns[last].Width=width;
     }
 
     internal void ShowCurrencies(string message, string[][] rows, string unit)
@@ -408,6 +461,7 @@ sealed class TradeWindow : Form
         updating = true;
         if (results == null)
         {
+            revision++;
             current=query;
             filters.Visible=query.Mods.Length>0;
             if (!itemOverlay) layout.RowStyles[2].Height=query.Mods.Length>0 ? 55 : 0;
@@ -419,14 +473,18 @@ sealed class TradeWindow : Form
         }
         updating = false;
         summary.Text = dirty ? "Filters changed. Click Apply filters to refresh." : message;
-        link = dirty ? null : results?.Link;
-        site.Enabled = link != null;
+        link = dirty ? null : results?.PageUrl ?? results?.Link;
+        site.Enabled = link != null || TradeLink!=null;
         offers.Items.Clear();
         if (results == null) { FitLastColumn(); return; }
         if (!dirty && results.Offers.FirstOrDefault() is { } first)
             summary.Text = $"First listing: {first.Amount:0.########} {Icons.Market.Label(first.Currency)} · {message}";
+        var now=DateTimeOffset.UtcNow;
         foreach (var offer in results.Offers)
-            offers.Items.Add(new ListViewItem(new[]{offer.Amount.ToString("0.########"),Icons.Market.Label(offer.Currency),offer.Name,offer.Seller}));
+        {
+            var listed=results.RelativeDates?.ElementAtOrDefault(offers.Items.Count)??offer.Listed(now);
+            offers.Items.Add(new ListViewItem(new[]{offer.Amount.ToString("0.########"),Icons.Market.Label(offer.Currency),listed,offer.Name,offer.Seller}) {Tag=offer});
+        }
         FitLastColumn();
     }
 }

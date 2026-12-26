@@ -557,9 +557,18 @@ internal sealed partial class BridgeWindow : Form
         var edited = engine.Parse(ring,"Standard",edits,default,new SearchOptions(All:true)).GetAwaiter().GetResult();
         var filter = edited.Body.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")
             .EnumerateArray().Single(f=>f.GetProperty("id").GetString()!.EndsWith("total_life"));
-        if (filter.GetProperty("value").GetProperty("min").GetInt32()!=85 ||
+        if (filter.GetProperty("value").GetProperty("min").GetInt32()!=90 ||
             filter.GetProperty("value").GetProperty("max").GetInt32()!=100)
             throw new InvalidOperationException("Edited range not applied.");
+        var direct=engine.BuildTradeView("Test League",edited,null,default).GetAwaiter().GetResult();
+        var linked=engine.BuildTradeView("Test League",edited,new Listings("Test League","test123",1,
+            [new Offer(1,"chaos","seller","Ring",DateTimeOffset.UtcNow.AddMinutes(-14))]),default).GetAwaiter().GetResult();
+        if(linked.Url!="https://www.pathofexile.com/trade2/search/poe2/Test%20League/test123" ||
+            !linked.Listed.Single().Contains("14") ||
+            !direct.Url.StartsWith("https://www.pathofexile.com/trade2/search/poe2/Test%20League?q=") ||
+            !System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(Uri.UnescapeDataString(new Uri(direct.Url).Query[3..])),
+                System.Text.Json.Nodes.JsonNode.Parse(edited.Body.GetRawText())))
+            throw new InvalidOperationException("EE2 trade link or listing failed.");
         cells[2].Value = "110";
         if (grid.Read(out _) != null) throw new InvalidOperationException("Invalid range accepted.");
         resultsTest.UpdateResults(edited,null,"Searching…");
@@ -610,9 +619,9 @@ internal sealed partial class BridgeWindow : Form
         showResults.Enabled = true;
         notice.Text = "3 priced listings in Standard.";
         tradeWindow.UpdateResults(query,new Listings("Standard","sample",3,[
-            new Offer(4,"exalted","Sample A","Doom Loop"),
-            new Offer(5,"exalted","Sample B","Gloom Band"),
-            new Offer(6,"exalted","Sample C","Stone Coil")
+            new Offer(4,"exalted","Sample A","Doom Loop",DateTimeOffset.UtcNow.AddMinutes(-14)),
+            new Offer(5,"exalted","Sample B","Gloom Band",DateTimeOffset.UtcNow.AddHours(-3)),
+            new Offer(6,"exalted","Sample C","Stone Coil",DateTimeOffset.UtcNow.AddDays(-2))
         ]),"3 priced listings in Standard.");
         using var sampleBar = new FloatingBar(()=>{},_=>{});
         var barArea=Screen.PrimaryScreen!.WorkingArea;

@@ -32,7 +32,19 @@ public sealed class TradeTests : HttpMessageHandler
         var found = await trade.Search("Test League",query,default);
         check(mock.requests==2 && found.Total==2 && found.Offers.Length==1,"trade: solo annunci disponibili con prezzo");
         check(found.Offers[0]==new Offer(1.5m,"divine","seller","Ring Ruby Ring"),"trade: valuta, decimali, venditore");
-        check(found.Link=="https://www.pathofexile2.com/trade/Test%20League/" + QueryId,"trade: link con lega");
+        check(found.Link=="https://www.pathofexile.com/trade2/search/poe2/Test%20League/" + QueryId,"trade: link con lega");
+        var filters=query with { Body=JsonSerializer.Deserialize<JsonElement>("""{"query":{"name":"A & B #1","stats":[{"type":"and","filters":[{"id":"explicit.stat_1","value":{"min":51,"max":62}}]}]},"sort":{"price":"asc"}}""") };
+        var url=Trade.FilterLink("Test League",filters);
+        check(url.StartsWith("https://www.pathofexile.com/trade2/search/poe2/Test%20League?q=") &&
+            Uri.UnescapeDataString(new Uri(url).Query[3..])==filters.Body.GetRawText(),"trade: link con filtri, limiti e ordinamento");
+        var dated=new TradeTests();
+        dated.results=dated.results.Replace("\"account\":","\"indexed\":\"2026-02-01T10:00:00Z\",\"account\":");
+        using var datedTrade=new Trade(dated);
+        var offer=(await datedTrade.Search("Test League",query,default)).Offers.Single();
+        var now=new DateTimeOffset(2026,2,1,10,0,0,TimeSpan.Zero);
+        check(offer.Listed(now)=="Just now" && offer.Listed(now.AddMinutes(17))=="17 min ago" &&
+            offer.Listed(now.AddHours(3))=="3 h ago" && offer.Listed(now.AddDays(2))=="2 d ago" &&
+            found.Offers[0].Listed(now)=="—","trade: età annuncio e data mancante");
         try { await trade.Search("Test League",query,new CancellationToken(true)); throw new Exception(); }
         catch (OperationCanceledException) { check(mock.requests==2,"trade: annullamento senza nuove richieste"); }
         var empty = new TradeTests { search = """{"total":0,"id":"None","result":[]}""" };

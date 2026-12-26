@@ -8,6 +8,10 @@ namespace Gfn;
 // The helper only runs the bundled program. Clipboard data is separate JSON, never JS or command-line arguments.
 sealed class Engine : IDisposable
 {
+    internal sealed record TradeView(string Url,string[] Listed);
+    internal Task<TradeView> BuildTradeView(string league,Query query,Listings? found,CancellationToken token) =>
+        Execute<TradeView>(new {tradeView=true,league,body=query.Body,id=found?.Id,
+            indexed=found?.Offers.Select(o=>o.Indexed).ToArray()??[]},token);
     const string Bootstrap = """
         const input = require('node:fs').readFileSync(0,'utf8');
         const at = input.indexOf('\n');

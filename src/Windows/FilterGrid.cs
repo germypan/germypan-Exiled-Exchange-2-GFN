@@ -62,9 +62,9 @@ sealed class FilterGrid : DataGridView
                 row.Cells[0].ReadOnly=true;
                 row.Cells[0].ToolTipText="Unconfirmed OCR. Excluded from trade.";
             }
-            row.Cells[4].ToolTipText = m.Editable ? "Drag either end. Move to the edge to clear the limit." : "No numeric range";
+            row.Cells[4].ToolTipText = "No numeric range";
             if (m.Roll is decimal roll)
-                row.Cells[4].ToolTipText=m.Low is decimal lo && m.High is decimal hi
+                row.Cells[4].ToolTipText=m.Low is decimal lo && m.High is decimal hi && lo<hi
                     ? $"Item: {roll:0.#####}   ·   {lo:0.#####} – {hi:0.#####}   ·   {(roll-lo)/(hi-lo):P0}"
                     : $"Item: {roll:0.#####}   ·   Roll bounds unavailable";
             row.Cells[1].ToolTipText = tag + title;
@@ -84,6 +84,15 @@ sealed class FilterGrid : DataGridView
 
     void WireEvents()
     {
+        CellEndEdit+=(_,e)=>{
+            if(e.RowIndex<0 || e.ColumnIndex is not (2 or 3)) return;
+            var m=mods[e.RowIndex];
+            var cell=Rows[e.RowIndex].Cells[e.ColumnIndex];
+            if(m.Low is decimal lo && m.High is decimal hi && lo<hi &&
+               decimal.TryParse(cell.Value?.ToString()?.Replace(',','.'),System.Globalization.NumberStyles.Float,
+                   System.Globalization.CultureInfo.InvariantCulture,out var number) && (number<lo || number>hi))
+                cell.Value=Math.Clamp(number,lo,hi).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        };
         CellValueChanged += (_,e) =>
         {
             if (e.RowIndex>=0 && e.ColumnIndex is >=0 and <=3) InvalidateCell(4,e.RowIndex);
@@ -125,90 +134,69 @@ sealed class FilterGrid : DataGridView
             }
         Invalidate();
     }
-    // The track is a convenience scale, not a limit on the values typed in the grid.
-    readonly record struct TrackScale(decimal Low, decimal High, decimal Step, int Start, int Span, bool Bounded=false)
+    // Same geometry as EE2 StatRollSlider. A search threshold is never a roll bound.
+    readonly record struct TrackScale(decimal Low,decimal High,bool DecimalRoll,int Start,int Span)
     {
-        internal int X(decimal? value, bool upper) => value == null ? Start + (upper ? Span : 0) :
-            Start + (int)Math.Round((Math.Clamp(value.Value,Low,High)-Low)*Span/(High-Low));
-        internal decimal? Value(int x, bool upper)
+        internal int X(decimal? value,bool upper) =>
+            Start+(int)Math.Round((Math.Clamp(value??(upper?High:Low),Low,High)-Low)*Span/(High-Low));
+        internal decimal Value(int x,bool upper)
         {
-            if (!Bounded && (upper ? x>=Start+Span : x<=Start)) return null;
-            if (x<=Start) return Low;
-            if (x>=Start+Span) return High;
-            decimal raw = Low+Math.Clamp(x-Start,0,Span)*(High-Low)/Span;
-            return Math.Clamp(Math.Round(raw/Step,MidpointRounding.AwayFromZero)*Step,Low,High);
+            if(x<=Start) return Low;
+            if(x>=Start+Span) return High;
+            var raw=Low+(x-Start)*(High-Low)/Span;
+            var factor=!DecimalRoll || Math.Abs(raw)>=10 ? 1m : Math.Abs(raw)<2.3m ? 100m : 10m;
+            return Math.Clamp((upper?Math.Ceiling(raw*factor):Math.Floor(raw*factor))/factor,Low,High);
         }
     }
     (int Row, bool Upper, TrackScale Track)? drag;
-    bool Track(int row, int width, out TrackScale scale, out FilterEdit edit)
+    bool Track(int row,int width,out TrackScale scale,out FilterEdit edit)
     {
-        scale = default;
-        var mod = mods[row];
-        var cells = Rows[row].Cells;
-        if (!FilterEdit.TryCreate(mod, cells[0].Value is true, cells[2].Value?.ToString(), cells[3].Value?.ToString(),
-            out edit, out _) || !mod.Editable) return false;
-        FilterEdit.TryCreate(mod,true,mod.Min,mod.Max,out var initial,out _);
-        decimal[] values = [0m,initial.Min??0,initial.Max??0,edit.Min??0,edit.Max??0];
-        var step = values.Any(v=>v!=Math.Round(v,1)) ? 0.01m : values.Any(v=>v!=Math.Round(v)) ? 0.1m : 1m;
-        var low = Math.Floor(values.Min()*1.25m/step)*step;
-        var high = Math.Max(10*step,Math.Ceiling(values.Max()*1.25m/step)*step);
-        int inset = 10*DeviceDpi/96;
-        if (mod.Low is decimal min && mod.High is decimal max && min<max && mod.Roll is decimal actual)
-        {
-            low=min;
-            high=max;
-            step=new[]{min,max,actual}.Any(v=>v!=Math.Round(v,1)) ? 0.01m :
-                new[]{min,max,actual}.Any(v=>v!=Math.Round(v)) ? 0.1m : 1m;
-            inset=Math.Min(width/3,Math.Max(TextRenderer.MeasureText(min.ToString("0.#####"),Font).Width,
-                TextRenderer.MeasureText(max.ToString("0.#####"),Font).Width)+7*DeviceDpi/96);
-        }
-        scale = new(low,high,step,inset,Math.Max(1,width-2*inset),mod.Low!=null && mod.High!=null && mod.Roll!=null);
-        if (drag is { } d && d.Row==row) scale=d.Track;
+        scale=default;
+        var mod=mods[row];
+        var cells=Rows[row].Cells;
+        if(!FilterEdit.TryCreate(mod,cells[0].Value is true,cells[2].Value?.ToString(),cells[3].Value?.ToString(),
+            out edit,out _) || !mod.Editable || mod.Low is not decimal lo || mod.High is not decimal hi ||
+            mod.Roll is not decimal actual || lo>=hi || actual<lo || actual>hi) return false;
+        int inset=Math.Max(2,3*DeviceDpi/96);
+        scale=new(lo,hi,mod.DecimalRoll || lo%1!=0 || hi%1!=0 || actual%1!=0,inset,Math.Max(1,width-2*inset));
         return true;
     }
 
     protected override void OnCellPainting(DataGridViewCellPaintingEventArgs e)
     {
         base.OnCellPainting(e);
-        if (e.RowIndex<0 || e.ColumnIndex!=4 || e.Graphics==null) return;
+        if(e.RowIndex<0 || e.ColumnIndex!=4 || e.Graphics==null) return;
         e.Paint(e.ClipBounds,DataGridViewPaintParts.Background|DataGridViewPaintParts.Border);
         e.Handled=true;
-        if (!Track(e.RowIndex,e.CellBounds.Width,out var scale,out var edit)) return;
-        int left=e.CellBounds.Left, y=e.CellBounds.Top+e.CellBounds.Height/2;
-        int a=left+scale.X(edit.Min,false), b=left+scale.X(edit.Max,true);
-        float zoom=DeviceDpi/96f;
-        using var rail = new Pen(Skin.Edge,2*zoom);
-        using var fill = new Pen(edit.Enabled ? Skin.Accent : Skin.Muted,4*zoom);
-        using var handle = new SolidBrush(edit.Enabled ? Skin.Gold : Skin.Muted);
-        var graphics=e.Graphics;
-        var old=graphics.SmoothingMode;
-        graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        graphics.DrawLine(rail,left+scale.Start,y,left+scale.Start+scale.Span,y);
-        graphics.DrawLine(fill,a,y,b,y);
-        foreach (var x in new[]{a,b})
+        if(!Track(e.RowIndex,e.CellBounds.Width,out var scale,out var edit)) return;
+        var g=e.Graphics;
+        int px=Math.Max(1,DeviceDpi/96);
+        int height=Math.Min(e.CellBounds.Height-2,20*DeviceDpi/96);
+        var box=new Rectangle(e.CellBounds.Left+scale.Start,e.CellBounds.Top+(e.CellBounds.Height-height)/2,scale.Span,height);
+        using var rail=new SolidBrush(Color.FromArgb(72,83,101));
+        g.FillRectangle(rail,box);
+        int a=box.Left+scale.X(edit.Min,false)-scale.Start,b=box.Left+scale.X(edit.Max,true)-scale.Start;
+        if(edit.Min!=null || edit.Max!=null)
         {
-            var r=6*zoom;
-            graphics.FillEllipse(handle,x-r,y-r,2*r,2*r);
-            if (x==a ? edit.Min==null : edit.Max==null)
-                graphics.FillEllipse(Brushes.Black,x-r/2,y-r/2,r,r);
+            int w=Math.Min(box.Width,Math.Max(10*px,b-a));
+            var selected=new Rectangle(Math.Min(a,box.Right-w),box.Top+px,w,height-2*px);
+            var bright=Color.FromArgb(210,222,235);
+            var dim=Color.FromArgb(141,155,177);
+            using var fill=new System.Drawing.Drawing2D.LinearGradientBrush(selected,
+                edit.Min==null?bright:dim,edit.Max==null?bright:dim,0f);
+            g.FillRectangle(fill,selected);
         }
-        var mod=mods[e.RowIndex];
-        if (mod.Low is decimal low && mod.High is decimal high && mod.Roll is decimal roll && low<high)
-        {
-            int start=left+scale.Start, end=start+scale.Span;
-            int tick=left+scale.X(roll,false);
-            var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.NoPadding;
-            TextRenderer.DrawText(graphics,low.ToString("0.#####"),Font,
-                new Rectangle(left,e.CellBounds.Top,scale.Start-4,e.CellBounds.Height),Skin.Text,flags);
-            TextRenderer.DrawText(graphics,high.ToString("0.#####"),Font,
-                new Rectangle(end+4,e.CellBounds.Top,scale.Start-4,e.CellBounds.Height),Skin.Text,flags);
-            int half=Math.Min(e.CellBounds.Height/2-2,(int)(10*zoom));
-            using var border=new Pen(Skin.Ink,5*zoom);
-            using var marker=new Pen(Color.FromArgb(141,236,255),2*zoom);
-            graphics.DrawLine(border,tick,y-half,tick,y+half);
-            graphics.DrawLine(marker,tick,y-half,tick,y+half);
-        }
-        graphics.SmoothingMode=old;
+        int tick=Math.Clamp(e.CellBounds.Left+scale.X(mods[e.RowIndex].Roll,false),box.Left+2*px,box.Right-2*px);
+        using var marker=new Pen(Color.Black,2*px);
+        g.DrawLine(marker,tick,box.Top,tick,box.Top+height/4);
+        g.DrawLine(marker,tick,box.Bottom-height/4,tick,box.Bottom);
+        var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine;
+        var text=Rectangle.Inflate(box,-5*px,0);
+        bool hasLimit=edit.Min!=null || edit.Max!=null;
+        TextRenderer.DrawText(g,scale.Low.ToString("0.#####"),Font,text,hasLimit && (edit.Min??scale.Low)<=scale.Low?Color.Black:Color.White,flags);
+        TextRenderer.DrawText(g,scale.High.ToString("0.#####"),Font,text,hasLimit && (edit.Max??scale.High)>=scale.High?Color.Black:Color.White,flags|TextFormatFlags.Right);
+        if(drag is { } d && d.Row==e.RowIndex)
+            TextRenderer.DrawText(g,(d.Upper?edit.Max:edit.Min)?.ToString("0.#####"),Font,text,Color.Gold,flags|TextFormatFlags.HorizontalCenter);
     }
 
     protected override void OnCellMouseDown(DataGridViewCellMouseEventArgs e)
@@ -216,8 +204,8 @@ sealed class FilterGrid : DataGridView
         base.OnCellMouseDown(e);
         if (e.Button!=MouseButtons.Left || e.RowIndex<0 || e.ColumnIndex!=4 || !EndEdit()) return;
         if (!Track(e.RowIndex,Columns[4].Width,out var track,out var edit)) return;
-        int a=track.X(edit.Min,false), b=track.X(edit.Max,true);
-        drag = (e.RowIndex, a==b ? e.X>=a : Math.Abs(e.X-a)>Math.Abs(e.X-b), track);
+        if(edit.Min.HasValue==edit.Max.HasValue) return;
+        drag = (e.RowIndex,edit.Max.HasValue,track);
         Capture = true;
         MoveHandle(e.X);
     }
@@ -251,7 +239,6 @@ sealed class FilterGrid : DataGridView
         decimal? value=d.Track.Value(x,d.Upper);
         if (d.Upper && value<edit.Min) value=edit.Min;
         if (!d.Upper && value>edit.Max) value=edit.Max;
-        if (d.Track.Bounded && value.HasValue) value=Math.Clamp(value.Value,d.Track.Low,d.Track.High);
         var cells=Rows[d.Row].Cells;
         cells[d.Upper?3:2].Value=value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
         cells[0].Value=true;
@@ -263,11 +250,11 @@ sealed class FilterGrid : DataGridView
         if (!Track(row,Columns[4].Width,out var track,out var edit) || edit.Min==null)
             throw new InvalidOperationException("No numeric handles.");
         drag=(row,true,track);
-        MoveHandle(track.X(edit.Min,false));
-        if (Read(out _)?[row].Max != edit.Min) throw new InvalidOperationException("Max handle failed.");
+        MoveHandle(track.Start+track.Span+20);
+        if (Read(out _)?[row].Max != track.High) throw new InvalidOperationException("Max handle failed.");
         drag=(row,false,track);
         MoveHandle(track.Start);
-        if (Read(out _)?[row].Min != (track.Bounded ? track.Low : (decimal?)null)) throw new InvalidOperationException("Min handle failed.");
+        if (Read(out _)?[row].Min != track.Low) throw new InvalidOperationException("Min handle failed.");
         drag=null;
         Fill(mods);
     }
@@ -298,7 +285,7 @@ sealed class FilterGrid : DataGridView
             if(m.Low!=null || m.Roll==null) return m;
             var prior=mods.FirstOrDefault(p=>p.Name==m.Name && p.Tag==m.Tag && p.Low!=null &&
                 p.Roll!=null && Math.Abs(p.Roll.Value-m.Roll.Value)<=0.5m);
-            return prior==null ? m : m with {Roll=prior.Roll,Low=prior.Low,High=prior.High};
+            return prior==null ? m : m with {Roll=prior.Roll,Low=prior.Low,High=prior.High,DecimalRoll=prior.DecimalRoll};
         }).ToArray();
         if (!mods.SequenceEqual(values))
         {

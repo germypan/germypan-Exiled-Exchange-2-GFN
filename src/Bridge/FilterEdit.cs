@@ -25,7 +25,14 @@ public sealed record FilterEdit(int Index, bool Enabled, decimal? Min, decimal? 
         else if (min > max)
             error = "Min cannot be greater than Max.";
         else
+        {
+            if(mod.Low is decimal lo && mod.High is decimal hi && lo<hi)
+            {
+                if(min.HasValue) min=Math.Clamp(min.Value,lo,hi);
+                if(max.HasValue) max=Math.Clamp(max.Value,lo,hi);
+            }
             edit = new(mod.Index, enabled, min, max);
+        }
         return error == null;
     }
 }

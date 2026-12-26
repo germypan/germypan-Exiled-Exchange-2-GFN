@@ -726,6 +726,13 @@ internal sealed partial class BridgeWindow
             {
                 results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true, options:results?.Options),
                     itemOverlay: AutoLookup.Route(item) != LookupKind.Market, defaults:engine.Defaults);
+                results.TradeLink = async (snapshot,changes,options) =>
+                {
+                    var selected=changes==null ? snapshot : await engine.Parse(item,league,changes,cancel.Token,options);
+                    var fallback=Trade.FilterLink(league,selected);
+                    try { return (await engine.BuildTradeView(league,selected,null,cancel.Token)).Url; }
+                    catch(Exception) when(!closing) { return fallback; }
+                };
                 results.PanelResized += size =>
                 {
                     if (!SavePreferences(preferences with { ItemPanel=size }))
@@ -745,6 +752,13 @@ internal sealed partial class BridgeWindow
                 return;
             }
             var found = await trade.Search(league,query,token);
+            if (!Fresh()) return;
+            try
+            {
+                var view=await engine.BuildTradeView(league,query,found,token);
+                found=found with {PageUrl=view.Url,RelativeDates=view.Listed};
+            }
+            catch(Exception) when(!token.IsCancellationRequested) { /* Keep the original API listing on engine failure. */ }
             if (!Fresh()) return;
             var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} unrecognized lines";
             if (item.FromScreen) warning += query.ApsCorrected ? " · OCR: APS corrected" : " · OCR";
