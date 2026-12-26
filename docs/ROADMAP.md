@@ -27,6 +27,7 @@
 | 0.6.8 | Scorciatoie | Due tasti distinti per oggetti e valute con controllo della categoria prima della ricerca. |
 | 0.6.16 | Overlay e profili di gioco | Prezzi sulle icone, conversione F6, guida, configurazione iniziale e lettura dei frammenti. |
 | 0.6.17 | Tasti locali separati | F2 e F3 configurabili per PoE2 e Steam. Verifica in partita da completare. |
+| 0.6.28 | Aggiornamenti automatici | Download da GitHub, miglioramenti OCR e filtri configurabili. |
 | 0.6.27 | Icone e OCR | Valute con icone opzionali e riconoscimento dei titoli magici su GeForce NOW. |
 | 0.6.26 | Prezzi | Sigle uniformi e testo adattivo sulle icone delle valute. |
 | 0.6.25 | Overlay e currency | Dimensioni salvate, origine dei modificatori e calcolo degli stack con OCR. |

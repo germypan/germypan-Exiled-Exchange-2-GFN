@@ -54,8 +54,8 @@ sealed class FilterGrid : DataGridView
         foreach (var m in mods)
         {
             string tag = m.Affix switch { "prefix"=>"Prefix   ·   ", "suffix"=>"Suffix   ·   ", _=>"" };
-            var title=m.Name.Trim();
-            if (m.Roll is decimal actual)
+            var title=m.Display??m.Name.Trim();
+            if (m.Display==null && m.Roll is decimal actual)
                 title=title.Count(c=>c=='#')==1 ? title.Replace("#",actual.ToString("0.#####")) : $"{title}  ·  {actual:0.#####}";
             var row = Rows[Rows.Add(m.Enabled,title,m.Editable ? m.Min : "—",m.Editable ? m.Max : "—")];
             if(m.Tag=="unread") {
@@ -126,13 +126,15 @@ sealed class FilterGrid : DataGridView
         Invalidate();
     }
     // The track is a convenience scale, not a limit on the values typed in the grid.
-    readonly record struct TrackScale(decimal Low, decimal High, decimal Step, int Start, int Span)
+    readonly record struct TrackScale(decimal Low, decimal High, decimal Step, int Start, int Span, bool Bounded=false)
     {
         internal int X(decimal? value, bool upper) => value == null ? Start + (upper ? Span : 0) :
             Start + (int)Math.Round((Math.Clamp(value.Value,Low,High)-Low)*Span/(High-Low));
         internal decimal? Value(int x, bool upper)
         {
-            if (upper ? x>=Start+Span : x<=Start) return null;
+            if (!Bounded && (upper ? x>=Start+Span : x<=Start)) return null;
+            if (x<=Start) return Low;
+            if (x>=Start+Span) return High;
             decimal raw = Low+Math.Clamp(x-Start,0,Span)*(High-Low)/Span;
             return Math.Clamp(Math.Round(raw/Step,MidpointRounding.AwayFromZero)*Step,Low,High);
         }
@@ -160,7 +162,7 @@ sealed class FilterGrid : DataGridView
             inset=Math.Min(width/3,Math.Max(TextRenderer.MeasureText(min.ToString("0.#####"),Font).Width,
                 TextRenderer.MeasureText(max.ToString("0.#####"),Font).Width)+7*DeviceDpi/96);
         }
-        scale = new(low,high,step,inset,Math.Max(1,width-2*inset));
+        scale = new(low,high,step,inset,Math.Max(1,width-2*inset),mod.Low!=null && mod.High!=null && mod.Roll!=null);
         if (drag is { } d && d.Row==row) scale=d.Track;
         return true;
     }
@@ -249,6 +251,7 @@ sealed class FilterGrid : DataGridView
         decimal? value=d.Track.Value(x,d.Upper);
         if (d.Upper && value<edit.Min) value=edit.Min;
         if (!d.Upper && value>edit.Max) value=edit.Max;
+        if (d.Track.Bounded && value.HasValue) value=Math.Clamp(value.Value,d.Track.Low,d.Track.High);
         var cells=Rows[d.Row].Cells;
         cells[d.Upper?3:2].Value=value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
         cells[0].Value=true;
@@ -264,7 +267,7 @@ sealed class FilterGrid : DataGridView
         if (Read(out _)?[row].Max != edit.Min) throw new InvalidOperationException("Max handle failed.");
         drag=(row,false,track);
         MoveHandle(track.Start);
-        if (Read(out _)?[row].Min != null) throw new InvalidOperationException("Min handle failed.");
+        if (Read(out _)?[row].Min != (track.Bounded ? track.Low : (decimal?)null)) throw new InvalidOperationException("Min handle failed.");
         drag=null;
         Fill(mods);
     }

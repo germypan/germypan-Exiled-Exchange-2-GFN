@@ -476,11 +476,16 @@ internal sealed partial class BridgeWindow
         SetOcrState(manualScan ? "OCR in 3 s" : reading,Skin.Accent,true);
         try
         {
-            // The cloud stream may still show Alt roll ranges or Ctrl hints
-            // for several frames after a shortcut. Keep a bounded fallback.
-            if (!manualScan && target!=ScanTarget.Currency)
+            // Sample the inspect view before waiting for modifier release.
+            // Keep the clean second frame as the authoritative item.
+            var bounds = IconWindow.PrimaryBounds;
+            bool inspect=!manualScan && target!=ScanTarget.Currency;
+            if(inspect) await Task.Delay(minimize ? 160 : 50,token);
+            if(!Active()) return;
+            using var early=inspect ? await CaptureScreen(bounds,token) : null;
+            if (!Active()) return;
+            if (inspect)
             {
-                // Hold Alt through the shortcut for advanced roll bounds.
                 var until=Environment.TickCount64+400;
                 while (GameInput.InspectPressed() && Environment.TickCount64<until)
                 {
@@ -491,7 +496,6 @@ internal sealed partial class BridgeWindow
             }
             else await Task.Delay(manualScan ? 3000 : minimize ? 220 : 90,token);
             if (!Active()) return;
-            var bounds = IconWindow.PrimaryBounds;
             if (manualScan) cursor = Cursor.Position;
             onPrimary = bounds.Contains(cursor);
             SetOcrState(reading,Skin.Accent,true);
@@ -504,7 +508,7 @@ internal sealed partial class BridgeWindow
                 Present("Blank screen capture. Use borderless mode on the primary monitor.",bounds.Location);
                 return;
             }
-            var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token,target);
+            var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token,target,early);
             if (!Active()) return;
             if (target == ScanTarget.Currency && query.Currencies is {Length: > 0} stacks)
             {
@@ -721,7 +725,7 @@ internal sealed partial class BridgeWindow
             if (results == null || results.IsDisposed)
             {
                 results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true, options:results?.Options),
-                    itemOverlay: AutoLookup.Route(item) != LookupKind.Market);
+                    itemOverlay: AutoLookup.Route(item) != LookupKind.Market, defaults:engine.Defaults);
                 results.PanelResized += size =>
                 {
                     if (!SavePreferences(preferences with { ItemPanel=size }))
@@ -732,7 +736,7 @@ internal sealed partial class BridgeWindow
             results.UpdateResults(query,null,"Looking up listings in " + league + "…");
             ShowPanel();
             // A category alone is not a useful automatic quote for a rolled rare.
-            if (!refine && item.Rarity=="Rare" && query.Active=="filters.preset_pseudo" &&
+            if (!refine && !engine.Defaults.None && item.Rarity=="Rare" && query.Active=="filters.preset_pseudo" &&
                 query.Mods.Length>0 && !query.Mods.Any(m=>m.Enabled))
             {
                 const string hint="Select modifiers and apply filters, or choose EE2 → All visible mods.";

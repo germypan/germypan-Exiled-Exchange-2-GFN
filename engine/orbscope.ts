@@ -38,13 +38,22 @@ function weaponDps(text:string) {
   }
   return Math.round(sum*Number(rate[1])*50)/100
 }
+function damageLabel(s:StatFilter,text:string) {
+  if(!/^Adds # to # /i.test(s.text) || !s.roll) return
+  const lines=text.split('\n').filter(l=>/^Adds \d+ to \d+ /i.test(l) &&
+    /\(rune\)$/i.test(l)===(s.tag==='rune'||s.tag==='added-rune'))
+  const matches=lines.map(l=>l.replace(/\s*\([a-z-]+\)$/i,'')).filter(l=>
+    l.replace(/\d+/g,'#').toLowerCase()===s.text.toLowerCase())
+  if(matches.length===1) return matches[0]
+}
 function rollInfo(s:StatFilter, ranges?:{name:string,value:number,min:number,max:number}[]) {
   if(!s.roll || !Number.isFinite(s.roll.value)) return {}
   let value=s.roll.value
   const name=s.text.toLowerCase().replace(/[^a-z%#]/g,'')
   const observed=ranges?.filter(r=>r.name===name)??[]
   const native=s.sources?.map(x=>x.contributes).filter(r=>r && r.min<r.max)??[]
-  const parts=observed.length ? observed : native
+  const matching=observed.filter(r=>Math.abs(r.value-value)<=0.500001)
+  const parts=matching.length===1 && s.sources?.length===1 ? matching : observed.length ? observed : native
   let bounds=s.roll.bounds
   if(!bounds && parts.length && parts.length===s.sources?.length) {
     const total=parts.reduce((sum,r)=>({min:sum.min+r!.min,max:sum.max+r!.max,value:sum.value+r!.value}),{min:0,max:0,value:0})
@@ -58,7 +67,7 @@ function rollInfo(s:StatFilter, ranges?:{name:string,value:number,min:number,max
   return {roll:value}
 }
 let ready: Promise<void>
-export async function run({grouped,enhanced,fromScreenItem,text, league, enabled, edits, crops, lines, raw, positioned, pointer, target, options}: {grouped?:boolean,enhanced?:PositionedLine[],fromScreenItem?:boolean,options?:{preset?:string,listing?:string,all?:boolean,range?:number,collapse?:boolean},target?:"Any"|"Items"|"Currency",pointer?:Pointer,positioned?:PositionedLine[],raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
+export async function run({inspection,grouped,enhanced,fromScreenItem,text, league, enabled, edits, crops, lines, raw, positioned, pointer, target, options}: {inspection?:PositionedLine[],grouped?:boolean,enhanced?:PositionedLine[],fromScreenItem?:boolean,options?:{switches?:Record<string,boolean>,none?:boolean,preset?:string,listing?:string,all?:boolean,range?:number,collapse?:boolean},target?:"Any"|"Items"|"Currency",pointer?:Pointer,positioned?:PositionedLine[],raw?:boolean, text:string, league:string, enabled?:number[], edits?:Edit[], crops?:Crop[], lines?:string[][]}) {
   if (raw) return (await readCrops(crops ?? [])).flat()
   await (ready ??= init('en'))
   let screen
@@ -85,6 +94,27 @@ export async function run({grouped,enhanced,fromScreenItem,text, league, enabled
     const currency = screen.rarity==='Currency'
     if ((target==='Items' && currency) || (target==='Currency' && !currency))
       return {error:'Wrong shortcut for this tooltip.',wrongTarget:true}
+    // Never combine adjacent items. Require the exact parsed title, base,
+    // rarity, and agreement on the visible rolls before using Alt metadata.
+    if(!currency && inspection?.length) {
+      const header=(s:string)=>s.split('--------')[0].trim().toLowerCase()
+      const other=tooltipColumns(inspection,pointer).map(fromScreen)
+        .filter(c=>c && header(c.text)===header(screen!.text))
+      if(other.length===1 && other[0]) {
+        const alt=other[0]
+        const fields=['Quality','Item Level','Physical Damage','Elemental Damage','Attacks per Second','Critical Hit Chance']
+        const read=(str:string,k:string)=>str.split('\n').find(l=>l.startsWith(k+': '))
+        if(!fields.some(k=>read(alt.text,k) && read(screen!.text,k) && read(alt.text,k)!==read(screen!.text,k))) {
+          if(alt.ranges.length>screen.ranges.length) screen.ranges=alt.ranges
+          for(const label of fields) {
+            const field=alt.text.split('\n').find(l=>l.startsWith(label+': '))
+            if(!field || screen.text.includes('\n'+label+': ')) continue
+            if(label==='Item Level') screen.text+= '--------\n'+field+'\n'
+            else screen.text=screen.text.replace('--------\n','--------\n'+field+'\n')
+          }
+        }
+      }
+    }
     text=screen.text
   }
   if (!text.startsWith("Item Class: ") || !text.includes("\nRarity: ")) return {error:"Incomplete item text."}
@@ -102,27 +132,78 @@ export async function run({grouped,enhanced,fromScreenItem,text, league, enabled
   const preset=presets.find(p=>p.id===(options?.preset ?? active))
   if(!preset) return {error:'Preset unavailable. Reset the search.'}
   const {filters, stats}=preset
+  // Expose the switches supported by this particular EE2 preset. Keep
+  // non-applicable fields absent and let its request builder resolve conflicts.
+  const switches:Record<string,boolean>={}
+  if(grouped) {
+    for(const key of ['searchRelaxed','rarity','foil','unidentified','veiled','ultimatumHint','mirrored','sanctified','awardedAscendancyPoints'] as const) {
+      const field=filters[key]
+      if(!field) continue
+      const choice=options?.switches?.[key]
+      if(typeof choice==='boolean') field.disabled=!choice
+      switches[key]=!field.disabled
+    }
+    if(filters.corrupted) {
+      const key=filters.corrupted.value?'corrupted':'uncorrupted'
+      switches[key]=options?.switches?.[key]??(!filters.corrupted.value || !!filters.corrupted.exact)
+      if(switches[key]) filters.corrupted.exact=true
+      else if(options?.switches?.[key]===false) delete filters.corrupted
+    }
+    if(filters.fractured?.value===false) {
+      switches.notFractured=options?.switches?.notFractured??true
+      if(!switches.notFractured) delete filters.fractured
+    }
+  }
+  // EE2's duplicate counter requires a Legacy entry. A missing OCR line
+  // must not abort the unique name search.
+  if(item.info.refName==='Mageblood' && !stats.some(s=>s.statRef.startsWith('Legacy of'))) {
+    const idx=stats.findIndex(s=>s.tradeId[0]==='item.duplicates')
+    if(idx>=0) stats.splice(idx,1)
+  }
   const original=new Set(stats)
   // Keep the EE2 DPS preset intact while exposing individual OCR damage rolls.
-  if((screen || fromScreenItem) && item.statsByType.length) {
+  if((grouped || screen || fromScreenItem) && item.statsByType.length) {
     for(const mod of item.statsByType) {
       const s=calculatedStatToFilter(mod,Math.min(2,range),item)
       if(s.tradeId?.length && !stats.some(x=>x.tradeId[0]===s.tradeId[0]))
         stats.push({...s,disabled:true})
     }
   }
+  // Item-level filters live outside EE2's modifier list. Keep them out of
+  // the trade stat group and map their edits to the corresponding EE2 fields.
+  const fields=new Map<StatFilter,{key:string,group:string,field:string}>()
   if(grouped) {
-    const classes=['property','rune','implicit','explicit','variant','corrupted','pseudo']
+    const details=(key:string,name:string,value:number|undefined,group:string,field:string)=>{
+      const source=(filters as any)[key]
+      const actual=value??source?.value
+      if(!Number.isFinite(actual) || actual<=0) return
+      const row={text:name,statRef:name,tag:'property',tradeId:['meta.'+key],sources:[],
+        disabled:source?.disabled??true,roll:{value:actual,min:source?.value??actual,max:source?.max}} as StatFilter
+      fields.set(row,{key,group,field})
+      stats.push(row)
+    }
+    details('quality','Quality: #%',item.quality,'type_filters','quality')
+    details('itemLevel','Item Level: #',item.itemLevel,'type_filters','ilvl')
+    details('augmentSockets','Augment Sockets: #',item.augmentSockets?.current,'equipment_filters','rune_sockets')
+    details('socketNumber','Gem Sockets: #',item.gemSockets?.number,'misc_filters','gem_sockets')
+    details('unidentifiedTier','Unidentified Tier: #',undefined,'misc_filters','unidentified_tier')
+    details('gemLevel','Gem Level: #',item.gemLevel,'misc_filters','gem_level')
+    details('mapTier','Waystone Tier: #',undefined,'map_filters','map_tier')
+    if(!filters.awardedAscendancyPoints)
+      details('areaLevel','Area Level: #',item.areaLevel,'misc_filters','area_level')
+
+    const classes=['property','rune','enchant','implicit','explicit','variant','corrupted','pseudo']
     const rank=(s:StatFilter)=>{
       const tag=s.tag==='added-rune'?'rune':s.tag??'explicit'
       const index=classes.indexOf(tag)
       return index<0?classes.length:index
     }
     stats.sort((a,b)=>rank(a)-rank(b)||String(a.tag).localeCompare(String(b.tag)))
-    if(options?.all) for(const stat of stats) stat.disabled=false
+    if(options?.none) for(const stat of stats) stat.disabled=true
+    else if(options?.all) for(const stat of stats) stat.disabled=false
   }
   // Match EE2 CheckedItem: Instant listings for equipment, Online for bulk.
-  if(apiToSatisfySearch(item,stats,filters)==='bulk') filters.trade.listingType='online'
+  if(apiToSatisfySearch(item,stats.filter(s=>!fields.has(s)),filters)==='bulk') filters.trade.listingType='online'
   if (enabled) stats.forEach((s,i)=>s.disabled = !enabled.includes(i))
   if (edits) {
     if (!Array.isArray(edits) || edits.length !== stats.length) return {error:'Filters changed. Reset and try again.'}
@@ -140,10 +221,21 @@ export async function run({grouped,enhanced,fromScreenItem,text, league, enabled
   }
   if(screen?.affixes && !stats.length && !item.info.map && !item.info.unique)
     return {error:'No reliable modifiers. Try a larger tooltip.'}
+  const body=createTradeRequest(filters,stats.filter(s=>!fields.has(s) && (original.has(s) || !s.disabled)),item)
+  for(const [row,{group,field}] of fields) {
+    const groups=body.query.filters as any
+    if(row.disabled) {
+      if(groups[group]?.filters) delete groups[group].filters[field]
+      continue
+    }
+    if(!edits && groups[group]?.filters?.[field]) continue
+    const bucket=groups[group]??={filters:{}}
+    bucket.filters[field]={min:row.roll?.min,max:row.roll?.max}
+  }
   return {
-    body:createTradeRequest(filters,stats.filter(s=>original.has(s) || !s.disabled),item),
+    body,switches,
     presets:presets.map(p=>p.id), active:preset.id, listing:filters.trade.listingType,
-    mods:stats.map((s,i)=>({index:i,name:s.text,enabled:!s.disabled,editable:editable(s),
+    mods:stats.map((s,i)=>({index:i,name:s.text,display:damageLabel(s,text),enabled:!s.disabled,editable:editable(s),
       ...rollInfo(s,screen?.ranges),tag:s.tag,affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()})),
     totalDps:grouped ? weaponDps(text) : undefined,screenText:screen?.text,unread:screen?.unread,apsCorrected:screen?.apsCorrected,
     unknown:item.unknownModifiers.length+(screen?.missed??0)

@@ -5,12 +5,12 @@ using System.Text.RegularExpressions;
 
 namespace Gfn;
 
-public sealed record Mod(int Index, string Name, bool Enabled, string? Min, string? Max, bool Editable = false, string? Affix = null, string? Tag = null, decimal? Roll = null, decimal? Low = null, decimal? High = null);
+public sealed record Mod(int Index, string Name, bool Enabled, string? Min, string? Max, bool Editable = false, string? Affix = null, string? Tag = null, decimal? Roll = null, decimal? Low = null, decimal? High = null, string? Display = null);
 public sealed record CurrencyStack(string Name, int? Count);
-public sealed record SearchOptions(string? Preset = null, string Listing = "securable", bool All = true, int Range = 10, bool Collapse = true);
+public sealed record SearchOptions(string? Preset = null, string Listing = "securable", bool All = true, int Range = 10, bool Collapse = true, bool None = false, Dictionary<string,bool>? Switches = null);
 public sealed record Query(JsonElement Body, Mod[] Mods, string? Error, int Unknown, string? ScreenText = null, string? Ocr = null, bool Ambiguous = false,
     bool ApsCorrected = false, bool WrongTarget = false, CurrencyStack[]? Currencies = null,
-    string[]? Presets = null, string? Active = null, string? Listing = null, string[]? Unread = null, double? TotalDps = null);
+    string[]? Presets = null, string? Active = null, string? Listing = null, string[]? Unread = null, double? TotalDps = null, Dictionary<string,bool>? Switches = null);
 public sealed record Offer(decimal Amount, string Currency, string Seller, string Name);
 public sealed record Listings(string League, string Id, int Total, Offer[] Offers)
 {
@@ -32,7 +32,7 @@ public sealed class Trade : IDisposable
         {
             UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.27 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.28 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 

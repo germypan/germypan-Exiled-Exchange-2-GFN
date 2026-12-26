@@ -56,15 +56,16 @@ sealed class Engine : IDisposable
         }
     }
 
+    internal SearchOptions Defaults { get; set; } = new();
     internal Task<Query> Parse(Item item, string league, FilterEdit[]? edits, CancellationToken token, SearchOptions? options = null) =>
-        item.Language == "en" ? Execute<Query>(new { text=item.Text,fromScreenItem=item.FromScreen,league,edits,options=options??new SearchOptions(),grouped=true }, token) :
+        item.Language == "en" ? Execute<Query>(new { text=item.Text,fromScreenItem=item.FromScreen,league,edits,options=options??Defaults,grouped=true }, token) :
         throw new TradeError("Set the game language to English.");
     internal Task<Query> ReadScreen(Icons.Crop[] crops, string league, CancellationToken token, ScanTarget target=ScanTarget.Any) =>
-        Execute<Query>(new { crops,league,options=new SearchOptions(),grouped=true,target=target.ToString() }, token);
-    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token, int x=-1, int y=-1, ScanTarget target=ScanTarget.Any, ScreenLine[]? enhanced=null) =>
-        Execute<Query>(new { positioned,enhanced,league,options=new SearchOptions(),grouped=true,pointer=new {x,y},target=target.ToString() }, token);
+        Execute<Query>(new { crops,league,options=Defaults,grouped=true,target=target.ToString() }, token);
+    internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token, int x=-1, int y=-1, ScanTarget target=ScanTarget.Any, ScreenLine[]? enhanced=null, ScreenLine[]? inspection=null) =>
+        Execute<Query>(new { positioned,enhanced,inspection,league,options=Defaults,grouped=true,pointer=new {x,y},target=target.ToString() }, token);
 
-    internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token, ScanTarget target=ScanTarget.Any)
+    internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token, ScanTarget target=ScanTarget.Any, SkiaSharp.SKBitmap? early=null)
     {
         try
         {
@@ -77,7 +78,13 @@ sealed class Engine : IDisposable
                     try { enhanced=await Task.Run(()=>MaxOverlayOcr.ReadModifiers(frame,token),token).ConfigureAwait(false); }
                     catch (Exception) when (!token.IsCancellationRequested) { /* retain original OCR */ }
                 }
-                var native = await ReadPositions(rows,league,token,x,y,target,enhanced).ConfigureAwait(false);
+                ScreenLine[]? inspection=null;
+                if(early!=null && target!=ScanTarget.Currency)
+                {
+                    try { inspection=await Task.Run(()=>MaxOverlayOcr.Read(early,token),token).ConfigureAwait(false); }
+                    catch (Exception) when (!token.IsCancellationRequested) { /* use primary only */ }
+                }
+                var native = await ReadPositions(rows,league,token,x,y,target,enhanced,inspection).ConfigureAwait(false);
                 if(enhanced is {Length: > 0} && native.ScreenText==null && !native.Ambiguous && !native.WrongTarget && native.Currencies==null)
                     native=await ReadPositions(rows,league,token,x,y,target).ConfigureAwait(false);
                 if (native.Currencies is {Length: > 0} || native.Ambiguous || native.WrongTarget) return native;

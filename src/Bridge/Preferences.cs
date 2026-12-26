@@ -32,6 +32,8 @@ public sealed record Preferences
     public int ItemOpacity { get; init; } = 88;
     public int Opacity { get; init; } = 100;
     public int Seconds { get; init; } = 6;
+    public bool AutoUpdate { get; init; } = true;
+    public bool StartWithoutMods { get; init; }
     public bool CurrencyIcons { get; init; }
     public int Unit { get; init; } = 1;
 

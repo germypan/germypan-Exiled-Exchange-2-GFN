@@ -13,11 +13,13 @@ sealed class SettingsWindow : Form
     readonly ComboBox local = Choose(["Native · Ctrl+C", "Screen OCR"]);
     readonly CheckBox cloud = new() { Text = "GeForce NOW · OCR" };
     readonly CheckBox browser = new() { Text = "Browsers · OCR" };
+    readonly CheckBox autoUpdate = new() { Text = "Auto-update from GitHub" };
+    readonly CheckBox withoutMods = new() { Text = "Start item searches with all modifiers unchecked" };
     readonly CheckBox extra = new() { Text = "Allow OCR shortcut in other windows (no clipboard)" };
     readonly CheckBox hot = new() { Text = "Enable in-game shortcuts" };
     readonly CheckBox bar = new() { Text = "Show floating status bar" };
     readonly CheckBox top = new() { Text = "Keep main window on top" };
-    readonly CheckBox icons = new() { Text = "Try icon matching if OCR fails" };
+    readonly CheckBox icons = new() { Text = "Icon fallback for OCR" };
     readonly NumericUpDown itemOpacity = new() { Minimum=65, Maximum=100, Increment=1 };
     readonly NumericUpDown opacity = new() { Minimum=65, Maximum=100, Increment=5 };
     readonly NumericUpDown seconds = new() { Minimum=2, Maximum=20 };
@@ -31,7 +33,7 @@ sealed class SettingsWindow : Form
         CurrencyKey = Preferences.Keys[currencyKey.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked,
         LocalItemKey = Preferences.LocalKeys[localItems.SelectedIndex], LocalCurrencyKey = Preferences.LocalKeys[localCurrency.SelectedIndex],
         LocalOcr = local.SelectedIndex == 1, CloudOcr = cloud.Checked,
-        BrowserOcr = browser.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation, ItemPanel = itemPanel,
+        BrowserOcr = browser.Checked, AutoUpdate = autoUpdate.Checked, StartWithoutMods = withoutMods.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation, ItemPanel = itemPanel,
         Theme = palette.SelectedIndex switch { 1 => "Ember", 2 => "Slate", _ => "Obsidian" },
         FullResults = results.SelectedIndex == 0, IconFallback = icons.Checked,
         ItemOpacity = (int)itemOpacity.Value, Opacity = (int)opacity.Value, Seconds = (int)seconds.Value, Unit = unit.SelectedIndex, CurrencyIcons = pricesAs.SelectedIndex==1, League = league
@@ -57,6 +59,8 @@ sealed class SettingsWindow : Form
         local.SelectedIndex = p.LocalOcr ? 1 : 0;
         cloud.Checked = p.CloudOcr;
         browser.Checked = p.BrowserOcr;
+        autoUpdate.Checked = p.AutoUpdate;
+        withoutMods.Checked = p.StartWithoutMods;
         extra.Checked = p.ExtraOcrWindows;
         bar.Checked = p.FloatingBar; barLocation = p.BarLocation; itemPanel = p.ItemPanel;
         top.Checked = p.Pin; hot.Checked = p.Shortcut; icons.Checked = p.IconFallback;
@@ -70,7 +74,7 @@ sealed class SettingsWindow : Form
         Text = "OrbScope · Settings";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(520,682);
+        ClientSize = new Size(520,715);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = MaximizeBox = ShowInTaskbar = false;
@@ -120,15 +124,17 @@ sealed class SettingsWindow : Form
         Row("Theme",palette,407);
         At(top,22,445,239);
         At(bar,266,445,232);
-        At(icons,22,478,476);
+        At(icons,22,478,242);
+        At(autoUpdate,266,478,232);
         At(cloud,22,511,239);
         At(browser,266,511,232);
         At(extra,22,544,476);
-        At(error,22,581,476,34);
+        At(withoutMods,22,577,476);
+        At(error,22,614,476,34);
         var reset = new Button {Text="Restore defaults"};
         var cancel = new Button {Text="Cancel", DialogResult=DialogResult.Cancel};
         var apply = new Button {Text="Save", Tag=true};
-        At(reset,22,625,174,38); At(cancel,252,625,112,38); At(apply,376,625,122,38);
+        At(reset,22,658,174,38); At(cancel,252,658,112,38); At(apply,376,658,122,38);
         AcceptButton = apply; CancelButton = cancel;
         hot.CheckedChanged += (_,_) => localItems.Enabled = localCurrency.Enabled = local.Enabled = cloud.Enabled = browser.Enabled = extra.Enabled = key.Enabled = currencyKey.Enabled = hot.Checked;
         reset.Click += (_,_)=>Fill(new());

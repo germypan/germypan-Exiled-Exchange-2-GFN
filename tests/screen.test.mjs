@@ -230,6 +230,15 @@ try {
   assert.ok(alt.screenText.includes('Item Level: 82'))
   assert.ok(alt.screenText.includes('Corrupted'))
   assert.deepEqual(alt.body,(await from(advanced.map(l=>l.replace(/\([^)]+\)/g,'')))).body)
+  for(const [name,base] of [["Kalandra's Touch","Ring"],["Mageblood","Utility Belt"],["Briskwrap","Rhoahide Coat"]]) {
+    const found=await from([name.toUpperCase(),base.toUpperCase(),'ITEM LEVEL: 80'])
+    assert.equal(found.body.query.name,name)
+  }
+  const tagged=await globalThis.orbQuery({league,grouped:true,options:{all:true},positioned:advanced.map((text,i)=>({text,x:150,y:i*22,w:200,h:16,augment:i===6||i===7}))})
+  assert.ok(tagged.mods.some(m=>m.tag==='rune' && m.roll===36))
+  assert.ok(tagged.mods.some(m=>m.tag==='enchant' && m.roll===21))
+  assert.ok(tagged.mods.some(m=>m.tag==='explicit' && m.roll===75))
+  assert.ok(tagged.mods.some(m=>m.name==='Item Level: #' && m.roll===82))
   const clippedCoat=['BRISKWRAP','RHOAHIDE COAT','EZOMYTE BODY ARMOUR','EVASION RATING: 314',
     'REQUIRES: LEVEL 22, 37 DEX','87% INCREASED EVASION RATING','+29 TO DEXTERITY',
     '+300/0 TO COLD RESISTANCE','GAIN DEFLECTION RATING EQUAL TO 28% OF EVASIO',
@@ -278,12 +287,33 @@ try {
   const enhancedWeapon=[{text:'PHYSICAL DAMAGE:',x:340,y:115,w:150,h:14},
     {text:'42-89',x:495,y:115,w:42,h:15},{text:'ATTACKS PER SECOND: 1.50',x:335,y:182,w:211,h:15}]
   const defaults={league,grouped:true,options:{all:true}}
+  const faded=weaponRows.map(l=>({...l,text:l.text.replace('QUALITY:', 'QUALITY;')
+    .replace('ELEMENTAL DAMAGE: 90-135,','MENTAL DAMAGE: 90-135/')
+    .replace('CRITICAL HIT CHANCE:', 'RITICAL HIT CHANCE:')}))
+  const restored=await globalThis.orbQuery({...defaults,positioned:faded})
+  assert.equal(restored.totalDps,431.25)
+  assert.equal(restored.mods.find(m=>m.name==='Quality: #%').roll,20)
+  assert.ok(restored.mods.some(m=>m.display==='Adds 90 to 135 Fire Damage'))
+  const inspect=weaponRows.map(l=>({...l,text:l.text.replace('GAIN 14 MANA','GAIN 14(10-16) MANA')}))
+  const ordinary=weaponRows.filter(l=>!l.text.includes('QUALITY'))
+  const both=await globalThis.orbQuery({...defaults,positioned:ordinary,inspection:inspect})
+  assert.deepEqual(boundsOf(both,'Gain # Mana per enemy killed'),[14,10,16])
+  assert.equal(both.mods.find(m=>m.name==='Quality: #%').roll,20)
+  const different=await globalThis.orbQuery({...defaults,positioned:ordinary,inspection:inspect.map(l=>({...l,text:l.text.replace('AGONY SCALPEL','DOOM EDGE')}))})
+  assert.equal(different.mods.some(m=>m.name==='Quality: #%'),false)
   const sorted=await globalThis.orbQuery({...defaults,positioned:damaged,enhanced:enhancedWeapon,target:'Items'})
   assert.equal(sorted.totalDps,431.25)
   assert.equal(sorted.unknown,0)
   assert.ok(sorted.mods.every(m=>m.enabled))
-  assert.deepEqual(sorted.mods.map(m=>m.tag),[...Array(5).fill('property'),'rune','rune','implicit',...Array(6).fill('explicit')])
-  const edited=sorted.mods.map(m=>({index:m.index,enabled:m.index!==6,min:m.min==null?null:+m.min,max:m.max==null?null:+m.max}))
+  assert.deepEqual(sorted.mods.map(m=>m.tag),[...Array(6).fill('property'),'rune','rune','implicit',...Array(6).fill('explicit')])
+  assert.equal(sorted.body.query.filters.type_filters.filters.quality.min,20)
+  const none=await globalThis.orbQuery({...defaults,options:{all:false,none:true},positioned:damaged,enhanced:enhancedWeapon})
+  assert.ok(none.mods.length && none.mods.every(m=>!m.enabled))
+  assert.equal(none.body.query.filters.type_filters.filters.quality,undefined)
+  const exactBase=await globalThis.orbQuery({...defaults,text:sorted.screenText,fromScreenItem:true,options:{all:true,switches:{searchRelaxed:false}}})
+  assert.equal(exactBase.body.query.type,'Kalguuran Shortsword')
+  const runeIndex=sorted.mods.find(m=>m.tag==='rune' && m.name.includes('Lightning Damage')).index
+  const edited=sorted.mods.map(m=>({index:m.index,enabled:m.index!==runeIndex,min:m.min==null?null:+m.min,max:m.max==null?null:+m.max}))
   const changed=await globalThis.orbQuery({...defaults,text:sorted.screenText,fromScreenItem:true,edits:edited})
   assert.deepEqual(changed.mods.filter(m=>!m.enabled).map(m=>m.name),['Adds # to # Lightning Damage'])
   const weapon=await globalThis.orbQuery({league,positioned:weaponRows,target:'Items'})

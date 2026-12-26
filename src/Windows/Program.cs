@@ -91,7 +91,6 @@ internal sealed partial class BridgeWindow : Form
             Controls.Add(c);
         }
         var settings = new Button {Text="Settings", Tag=true};
-        var updates = new Button {Text="GitHub releases"};
         var relayButton = new Button {Text="Relay tools"};
         Place(settings, 502, 17, 138, 38);
         Place(new Label {Text="League",Tag="muted",TextAlign=ContentAlignment.MiddleLeft},20,89,72,32);
@@ -155,9 +154,14 @@ internal sealed partial class BridgeWindow : Form
         settings.Click += (_,_) =>
         {
             using var dialog = new SettingsWindow(preferences, SavePreferences);
-            if (dialog.ShowDialog(this) == DialogResult.OK) ApplyPreferences();
+            var automaticBefore=preferences.AutoUpdate;
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                ApplyPreferences();
+                if(automaticBefore!=preferences.AutoUpdate) ChangeUpdates();
+            }
         };
-        updates.Click += (_, _) => OpenUpdates();
+        InitUpdates();
         local.Click += async (_, _) => await Start(null);
         steam.Click += async (_, _) => await SelectTunnel();
         stop.Click += async (_, _) => await Stop();
@@ -256,6 +260,7 @@ internal sealed partial class BridgeWindow : Form
         StopAutomatic();
         while (working) await Task.Delay(50);
         await Stop();
+        await FinishUpdates();
         timer.Dispose(); health.Dispose();
         cancel.Dispose();
         done = true;
@@ -356,6 +361,12 @@ internal sealed partial class BridgeWindow : Form
     public void SelfTest()
     {
         selfTest = true;
+        using(var stable=System.Text.Json.JsonDocument.Parse("{\"tag_name\":\"v0.6.27\",\"draft\":false,\"prerelease\":false}"))
+        {
+            if(GitHubUpdate.Parse(stable.RootElement,new Version(0,6,27,9))!=null ||
+                GitHubUpdate.Parse(stable.RootElement,new Version(0,7,0))!=null)
+                throw new InvalidOperationException("Updater must reject older or identical releases.");
+        }
         timer.Stop();
         if (!Text.StartsWith("OrbScope · PoE2 Prices", StringComparison.Ordinal) || Application.ProductName != "OrbScope")
             throw new InvalidOperationException("Identità del prodotto non valida.");
@@ -475,9 +486,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default,new SearchOptions(All:true)).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true,StartWithoutMods=true,AutoUpdate=false},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true,StartWithoutMods=true,AutoUpdate=false})
             throw new InvalidOperationException("Settings mismatch.");
         using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
         estimateTest.UpdateEstimate("Looking up Standard…");
@@ -517,7 +528,7 @@ internal sealed partial class BridgeWindow : Form
             .SequenceEqual(new[]{"Corrupted","Augment","Variant","Explicit"}))
             throw new InvalidOperationException("EE2 source labels missing.");
         grid.Fill(query.Mods);
-        var life = query.Mods.Single(m=>m.Affix=="prefix");
+        var life = query.Mods.Single(m=>m.Affix=="prefix" && m.Tag=="pseudo");
         grid.VerifyHandles(life.Index);
         var cells = grid.Rows[life.Index].Cells;
         cells[2].Value = "85"; cells[3].Value = "100";

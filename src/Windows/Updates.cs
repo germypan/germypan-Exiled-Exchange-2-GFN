@@ -1,0 +1,108 @@
+using System.Diagnostics;
+
+namespace Gfn;
+
+internal sealed partial class BridgeWindow
+{
+    readonly System.Windows.Forms.Timer updateTimer=new() { Interval=6*60*60*1000 };
+    readonly Button updates=new() { Text="Updates ▾" };
+    GitHubUpdate.Pending? preparedUpdate;
+    CancellationTokenSource? updateCancel;
+    Task? updateTask;
+    bool manualUpdate;
+    string updateState="Not checked yet";
+
+    void InitUpdates()
+    {
+        updateTimer.Tick+=(_,_)=>CheckRelease(false);
+        Shown+=(_,_)=>{
+            if(selfTest) return;
+            updateTimer.Start();
+            CheckRelease(false);
+        };
+        updates.Click+=(_,_)=>{
+            var menu=new ContextMenuStrip{BackColor=Skin.Panel,ForeColor=Skin.Text};
+            menu.Items.Add(new ToolStripMenuItem(updateState){Enabled=false});
+            menu.Items.Add("Check and download now",null,(_,_)=>CheckRelease(true)).Enabled=updateCancel==null && preparedUpdate==null;
+            menu.Items.Add("GitHub releases",null,(_,_)=>OpenUpdates());
+            if(preparedUpdate!=null)
+                menu.Items.Add("Close and install",null,(_,_)=>Close());
+            menu.Closed+=(_,_)=>{if(!IsDisposed && IsHandleCreated) BeginInvoke(new Action(menu.Dispose));};
+            menu.Show(updates,new Point(0,updates.Height));
+        };
+    }
+
+    void ChangeUpdates()
+    {
+        if(preferences.AutoUpdate) { CheckRelease(false); return; }
+        if(manualUpdate) return;
+        updateCancel?.Cancel();
+        if(preparedUpdate!=null)
+        {
+            GitHubUpdate.Discard(preparedUpdate.FileName);
+            preparedUpdate=null;
+        }
+        updates.Text="Updates ▾";
+        updateState="Automatic updates off";
+    }
+
+    void CheckRelease(bool manual)
+    {
+        if(selfTest || closing || updateCancel!=null || preparedUpdate!=null ||
+           (!manual && !preferences.AutoUpdate)) return;
+        manualUpdate=manual;
+        updateCancel=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
+        updateTask=DownloadUpdate(updateCancel.Token);
+    }
+
+    async Task DownloadUpdate(CancellationToken token)
+    {
+        updateState="Checking GitHub…";
+        updates.Text="Checking…";
+        try
+        {
+            string target=Environment.ProcessPath!;
+            var current=typeof(Program).Assembly.GetName().Version!;
+            var next=await Task.Run(()=>GitHubUpdate.Prepare(target,current,token),token);
+            if(token.IsCancellationRequested)
+            {
+                if(next!=null) GitHubUpdate.Discard(next.FileName);
+                return;
+            }
+            preparedUpdate=next;
+            updateState=next==null ? $"Up to date · {current.ToString(3)}" : $"v{next.Version} ready · installs on exit";
+            updates.Text=next==null ? "Updates ▾" : "Update ready ▾";
+            if(manualUpdate || next!=null) notice.Text=updateState;
+        }
+        catch(Exception ex)
+        {
+            if(token.IsCancellationRequested) return;
+            updates.Text="Updates ▾";
+            updateState=ex switch {
+                UnauthorizedAccessException=>"Update folder not writable",
+                InvalidDataException=>"Release verification failed",
+                IOException=>"Could not save update",
+                _=>"GitHub unavailable · retry later"
+            };
+            if(manualUpdate) notice.Text=updateState;
+        }
+        finally
+        {
+            updateCancel?.Dispose();
+            updateCancel=null;
+        }
+    }
+
+    async Task FinishUpdates()
+    {
+        updateTimer.Dispose();
+        if(updateTask!=null) await updateTask;
+        if(preparedUpdate is not {} next) return;
+        try { await Task.Run(()=>GitHubUpdate.Apply(Environment.ProcessPath!,next)); }
+        catch(Exception ex)
+        {
+            GitHubUpdate.Discard(next.FileName);
+            MessageBox.Show($"Update v{next.Version} failed. Check the installation folder.\n{ex.Message}","OrbScope");
+        }
+    }
+}

@@ -36,14 +36,11 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.27**
+**Novità della 0.6.28**
 
-- **Filtri** — Le mod riconosciute sono selezionate e ordinate per classe. La tacca azzurra mostra il valore del tuo oggetto quando sono disponibili gli estremi. Per ampliare la ricerca usa **EE2 → EE2 default mods** o deseleziona alcuni filtri.
-- **OCR e DPS** — Il lettore combina due letture della stessa immagine e gestisce gli intervalli del tooltip avanzato. Il pulsante **OCR** mostra le righe incerte escluse dalla ricerca. Le armi mostrano i DPS quando sono disponibili danni e velocità.
-- **Overlay** — Un clic fuori dalla finestra chiude i risultati. Sul client nativo OrbScope intercetta D e S nelle combinazioni Ctrl+Alt+D e Ctrl+Alt+S per evitare movimenti involontari.
-
-- **Prezzi** — In **Settings → Prices · F6** scegli **Currency icons** per visualizzare le icone di Divine, Exalted e Chaos oppure **Abbreviations** per le sigle. Premi **Save**. Le sigle restano visibili finché le icone di poe.ninja non sono disponibili.
-- **GeForce NOW** — il lettore ora riconosce i titoli degli oggetti magici su una riga, come Incandescent Flowing Raiment. La ricerca usa la base individuata da EE2.
+- **Aggiornamenti automatici** — Chi usa la versione pubblica 0.6.27 deve scaricare questa versione manualmente una volta. OrbScope controlla GitHub all’avvio e ogni sei ore, verifica il download e applica l’aggiornamento alla chiusura normale. Puoi disattivare la funzione in Settings o controllare subito dal menu Updates.
+- **OCR** — Migliorata la lettura di qualità, intervalli dei modificatori e augment quando i dettagli sono visibili.
+- **Filtri** — In Settings puoi avviare la ricerca con tutte le mod deselezionate. Le barre usano gli estremi del modificatore quando disponibili.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

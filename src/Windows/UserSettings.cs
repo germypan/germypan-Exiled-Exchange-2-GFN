@@ -32,6 +32,7 @@ internal sealed partial class BridgeWindow
 
     void ApplyPreferences()
     {
+        engine.Defaults=new SearchOptions(All:!preferences.StartWithoutMods,None:preferences.StartWithoutMods);
         applying = true;
         try
         {

@@ -10,7 +10,7 @@ sealed class TradeWindow : Form
     bool overlay;
     internal bool Dismissed {get;private set;}
     internal bool InsideOverlay(Point point) => Bounds.Contains(point) ||
-        openMenu is {Visible:true} menu && menu.Bounds.Contains(point);
+        openMenu is {Visible:true} menu && (menu.Bounds.Contains(point) || menu.Items.OfType<ToolStripMenuItem>().Any(i=>i.HasDropDownItems && i.DropDown.Visible && i.DropDown.Bounds.Contains(point)));
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
@@ -118,6 +118,31 @@ sealed class TradeWindow : Form
             };
             menu.Items.Add(entry);
         }
+        if(current.Switches is {Count:>0} switches)
+        {
+            var parameters=new ToolStripMenuItem("Item filters");
+            menu.Items.Add(parameters);
+            foreach(var (id,on) in switches)
+            {
+                var label=id switch {
+                    "searchRelaxed"=>"Search by category", "rarity"=>"Match rarity",
+                    "corrupted"=>"Corrupted", "uncorrupted"=>"Not corrupted",
+                    "notFractured"=>"Not fractured","foil"=>"Foil","unidentified"=>"Unidentified",
+                    "veiled"=>"Unrevealed modifiers","ultimatumHint"=>"Trial reward",
+                    "mirrored"=>"Include mirrored","sanctified"=>"Include sanctified",
+                    "awardedAscendancyPoints"=>"Ascendancy points", _=>id };
+                var option=new ToolStripMenuItem(label) {Checked=on};
+                option.Click+=(_,_)=>{
+                    var edits=filters.Read(out var error);
+                    if(edits==null){summary.Text=error;return;}
+                    var updated=new Dictionary<string,bool>(Options.Switches??new());
+                    updated[id]=!on;
+                    Options=Options with {Switches=updated};
+                    search(edits);
+                };
+                parameters.DropDownItems.Add(option);
+            }
+        }
         foreach(var id in current.Presets ?? [])
         {
             var name=id switch { "filters.preset_pseudo"=>"Pseudo", "filters.preset_base_item"=>"Base Item",
@@ -125,8 +150,9 @@ sealed class TradeWindow : Form
             Choice(name,current.Active==id,Options with { Preset=id });
         }
         menu.Items.Add(new ToolStripSeparator());
-        Choice("EE2 default mods",!Options.All,Options with { All=false });
-        Choice("All visible mods",Options.All,Options with { All=true });
+        Choice("No modifiers",Options.None,Options with { All=false,None=true });
+        Choice("EE2 default mods",!Options.All && !Options.None,Options with { All=false,None=false });
+        Choice("All visible mods",Options.All,Options with { All=true,None=false });
         menu.Items.Add(new ToolStripSeparator());
         foreach(var n in new[]{0,5,10,20})
             Choice($"Stat range · {n}%",Options.Range==n,Options with { Range=n });
@@ -140,14 +166,15 @@ sealed class TradeWindow : Form
         menu.Show(ee2,new Point(0,ee2.Height));
     }
 
-    internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search, bool itemOverlay=false)
+    internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search, bool itemOverlay=false, SearchOptions? defaults=null)
     {
+        Options=defaults??new();
         this.itemOverlay = itemOverlay;
         unread=(query.Unread??[]).Select(line=>new Mod(-1,line,false,null,null,Tag:"unread")).ToArray();
         filters = new FilterGrid(query.Mods);
         foreach (var scroll in filters.Controls.OfType<ScrollBar>()) ThemeScroll(scroll);
         ThemeScroll(offers);
-        Text = "OrbScope · OCR7 · " + label;
+        Text = "OrbScope · OCR9 · " + label;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -167,7 +194,7 @@ sealed class TradeWindow : Form
         if(query.ScreenText is string captured) {
             var details=new Button {Text="OCR",AutoSize=true};
             details.Click+=(_,_)=> {
-                using var dialog=new Form {Text="OrbScope · OCR7",StartPosition=FormStartPosition.CenterParent,
+                using var dialog=new Form {Text="OrbScope · OCR9",StartPosition=FormStartPosition.CenterParent,
                     Width=680,Height=550,ShowInTaskbar=false};
                 dialog.Controls.Add(new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
                     Dock=DockStyle.Fill,BackColor=Skin.Panel,ForeColor=Skin.Text,Font=Font,
@@ -231,7 +258,7 @@ sealed class TradeWindow : Form
             if (changes == null) { summary.Text = error; return; }
             search(changes);
         };
-        reset.Click += (_,_) => { Options=new(); search(null); };
+        reset.Click += (_,_) => { Options=defaults??new(); search(null); };
         site.Click += (_,_) =>
         {
             if (link == null) return;

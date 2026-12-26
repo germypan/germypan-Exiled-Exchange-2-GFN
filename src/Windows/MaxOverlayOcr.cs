@@ -8,7 +8,7 @@ using Windows.Media.Ocr;
 
 namespace Gfn;
 
-internal sealed record ScreenLine(string Text, double X, double Y, double W, double H);
+internal sealed record ScreenLine(string Text, double X, double Y, double W, double H, bool Augment=false);
 
 internal static class MaxOverlayOcr
 {
@@ -56,6 +56,33 @@ internal static class MaxOverlayOcr
                 return new ScreenLine(word.Text,r.X/scale,r.Y/scale,r.Width/scale,r.Height/scale);
             });
             lines.AddRange(separateWords ? words : SplitLine(words));
+        }
+        return TagAugments(frame,lines,separateWords);
+    }
+
+    static ScreenLine[] TagAugments(SKBitmap frame,List<ScreenLine> lines,bool separateWords)
+    {
+        // The game renders socket effects in pale cyan. Check the original
+        // pixels, never the recoloured OCR pass. Ignore white and purple text.
+        if(!separateWords && frame.ColorType==SKColorType.Bgra8888)
+        {
+            var bytes=frame.GetPixelSpan();
+            for(int i=0;i<lines.Count;i++)
+            {
+                var l=lines[i];
+                if(l.Text.Contains(':') || !l.Text.Any(char.IsDigit)) continue;
+                int cyan=0, bright=0;
+                for(int y=Math.Max(0,(int)l.Y);y<Math.Min(frame.Height,l.Y+l.H);y++)
+                    for(int x=Math.Max(0,(int)l.X);x<Math.Min(frame.Width,l.X+l.W);x++)
+                    {
+                        int pos=y*frame.RowBytes+x*4;
+                        int b=bytes[pos],g=bytes[pos+1],r=bytes[pos+2];
+                        if(b<175) continue;
+                        bright++;
+                        if(g-r>=14 && b-g>=5 && b-g<=48 && g>=150) cyan++;
+                    }
+                if(cyan>=12 && cyan*3>bright) lines[i]=l with {Augment=true};
+            }
         }
         return lines.ToArray();
     }

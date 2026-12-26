@@ -16,7 +16,14 @@ const norm=(s:string)=>s.toLowerCase().replace(/[+-]?\d+(?:\.\d+)?/g,'#').replac
 // Alt exposes the roll interval after each value, including decimal and
 // two-endpoint mods. Remove only numeric intervals, before token counting.
 const clean=(s:string)=>s.trim()
-  .replace(/^\W*lemental damage:/i,'Elemental Damage:')
+  .replace(/^\W*(?:ele|le|e)?mental damage\s*[:;]/i,'Elemental Damage:')
+  .replace(/^(Elemental Damage:.*\d)[/;]$/i,'$1')
+  .replace(/^\W*[a-z]?ritical hit chance\s*[:;]/i,'Critical Hit Chance:')
+  .replace(/^\W*(?:re|e)?quires\s*[:;]/i,'Requires:')
+  .replace(/^(quality|physical damage|armour|energy shield|evasion rating|attacks per second|item level|sockets)\s*[;：]/i,'$1:')
+  .replace(/^quality\s*:?\s*\+?\s*(\d{1,2})\s*(?:%|0\/[0o]|96)$/i,'Quality: +$1%')
+  .replace(/^\W*(?:dd|d)?s (?=\d+ to \d+ (?:fire|cold|lightning|physical|chaos) dama)/i,'Adds ')
+  .replace(/^(?:in|n|ain) (?=\d+ (?:mana|life) per enemy killed)/i,'Gain ')
   .replace(/^equires:/i,'Requires:')
   .replace(/^X?DDS (?=\d+ TO )/i,'Adds ')
   .replace(/\bdamace\b/gi,'Damage')
@@ -27,6 +34,8 @@ const clean=(s:string)=>s.trim()
 const props=['Item Level','Monster Level','Quality','Armour','Evasion Rating','Energy Shield','Physical Damage','Elemental Damage','Chaos Damage','Critical Hit Chance','Attacks per Second','Block Chance','Spirit','Level','Stack Size','Sockets','Requires']
 const properties=new Map(props.map(p=>[key(p),p]))
 const categories=new Map([['Focus','Foci'],['Ring','Rings'],['Amulet','Amulets'],['Body Armour','Body Armours'],['Map','Waystones'],['Waystone','Waystones'],['Boots','Boots'],['Gloves','Gloves'],['Jewel','Jewels'],['Helmet','Helmets'],['Belt','Belts'],['Currency','Currency'],['UncutSkillGem','Uncut Skill Gems']])
+const baseIndex=new Map<string,any>()
+const uniqueByBase=new Map<string,any[]>()
 let items: Map<string,any[]>
 let closest:ReturnType<typeof nameMatcher>
 let modifiers: Map<string,Set<string>>
@@ -37,6 +46,12 @@ function index() {
     // A missing icon does not invalidate a base type. Skip class headings such
     // as "Ring", which otherwise become a second item inside "Ruby Ring".
     if(!['ITEM','UNIQUE','GEM'].includes(i.namespace)||!i.name) continue
+    if(i.namespace==='ITEM' && !i.tradeTag) baseIndex.set(key(i.name),i)
+    if(i.namespace==='UNIQUE' && i.unique?.base) {
+      const id=key(i.unique.base)
+      if(!uniqueByBase.has(id)) uniqueByBase.set(id,[])
+      uniqueByBase.get(id)!.push(i)
+    }
     if(i.namespace==='ITEM' && !i.tradeTag && key(i.name)===key(i.craftable?.category??'')) continue
     const id=key(i.name)
     if(!items.has(id)) items.set(id,[])
@@ -155,7 +170,8 @@ function closestModifier(id:string) {
   }
   return best ? modifiers.get(best) : undefined
 }
-function mod(line:string, fuzzy=false) {
+function mod(line:string, fuzzy=false,type=ModifierType.Explicit) {
+  if(/^\s*[.,]\d/.test(line)) return
   const id=norm(line)
   const candidates=modifiers.get(id) ?? (fuzzy ? closestModifier(id) : undefined)
   if(!candidates || candidates.size!==1) return
@@ -164,11 +180,13 @@ function mod(line:string, fuzzy=false) {
   if(pattern.split('#').length!==values.length+1) return
   let i=0
   const value=pattern.replace(/#/g,()=>values[i++])
-  if(tryParseTranslation({string:value,unscalable:false},ModifierType.Explicit)) return value
+  const parsed=tryParseTranslation({string:value,unscalable:false},type)
+  if(parsed && (type===ModifierType.Explicit || parsed.stat.trade.ids?.[type]?.length)) return value
 }
 // A tooltip edge can hide the end of a long line. Only complete a unique
 // dictionary prefix when all numeric positions are already visible.
 function clippedStat(text:string) {
+  if(/^\s*[.,]\d/.test(text)) return
   const part=norm(text.replace(/^[^0-9a-z]*n (?=\d+ (?:life|mana) flask charges)/i,'Gain '))
   if(part.length<24 || !part.includes('#')) return
   const hits:string[]=[]
@@ -211,7 +229,7 @@ function observedRolls(input:string[]) {
   for(const line of input) {
     const matches=[...line.matchAll(/([+-]?\d+(?:\.\d+)?)\s*\(\s*([+-]?\d+(?:[.,]\d+)?)%?\s*[-–—]\s*([+-]?\d+(?:[.,]\d+)?)%?\s*\)/g)]
     if(!matches.length) continue
-    const stat=mod(clean(line),true)
+    const stat=mod(clean(line).replace(/\s*\((?:rune|augment|implicit|enchant)\)$/i,''),true)
     if(!stat || (stat.match(/\d+(?:\.\d+)?/g)??[]).length!==matches.length) continue
     const mean=(i:number)=>matches.reduce((v,m)=>v+Number(m[i].replace(',','.')),0)/matches.length
     const value=mean(1), min=mean(2), max=mean(3)
@@ -228,6 +246,7 @@ export function fromScreen(input:string[]) {
     .flatMap((line,i)=>i<6 ? splitTitle(line) : [line])
   // Windows OCR may separate the coloured damage ranges into different lines.
   for(let n=0;n<lines.length;n++) {
+    if(/^Quality:$/i.test(lines[n]) && /^\+?\d{1,2}(?:%|96|0\/[o0])$/i.test(lines[n+1]??'')) lines[n]=clean(lines[n]+' '+lines.splice(n+1,1)[0])
     if(!/^Elemental Damage:/i.test(lines[n])) continue
     while(/^\s*,?\s*\d{1,5}\s*[-–—]\s*\d{1,5}$/.test(lines[n+1]??'')) {
       lines[n]=lines[n].replace(/,\s*$/,'')+', '+lines.splice(n+1,1)[0].replace(/^,\s*/,'')
@@ -247,10 +266,27 @@ export function fromScreen(input:string[]) {
     if(dictionary(lines[n]).length || dictionary(lines[n+1]).length) continue
     if(dictionary(combined).length===1) lines.splice(n,2,combined)
   }
+  // Match a damaged title only against uniques of the independently read base.
+  // Never infer an item from a missing line or overwrite another known base.
+  for(let n=0;n<Math.min(5,lines.length-1);n++) {
+    const title=key(lines[n]), base=key(lines[n+1])
+    if(!title || !base || /[:%]/.test(lines[n]+lines[n+1])) continue
+    const exact=items.get(title)?.filter(x=>x.namespace==='UNIQUE')??[]
+    const near=(a:string,b:string)=>a===b || (a.length>=6 && Math.abs(a.length-b.length)<=2 &&
+      distance(a,b)<=(b.length>=13?2:1))
+    const pool=exact.length?exact:uniqueByBase.get(base)??[]
+    const hits=pool.filter(x=>near(title,key(x.name)) &&
+      (base===key(x.unique.base) || (!baseIndex.has(base) && near(base,key(x.unique.base)))))
+    if(hits.length && new Set(hits.map(x=>x.name+'|'+x.unique.base)).size===1) {
+      lines[n]=hits[0].name
+      lines[n+1]=hits[0].unique.base
+      break
+    }
+  }
   const candidates=lines.slice(0,6).map((line,i)=>({i,entries:listingNote(line)?[]:dictionary(line)})).filter(x=>x.entries.length)
   if(!candidates.length) return
   let {i,entries}=candidates[0]
-  const next=lines[i+1] && dictionary(lines[i+1]).find(x=>x.namespace==='ITEM')
+  const next=lines[i+1] && (baseIndex.get(key(lines[i+1]))??dictionary(lines[i+1]).find(x=>x.namespace==='ITEM'))
   const unique=entries.find(x=>x.namespace==='UNIQUE' && next && key(next.name)===key(x.unique?.base||''))
   if(!unique && entries.some(x=>x.namespace==='UNIQUE')) return
   if(unique) {
@@ -281,8 +317,11 @@ export function fromScreen(input:string[]) {
   const unread:string[]=[]
   let missed=0
   for(let n=i+1;n<lines.length;n++) {
-    const line=lines[n]
+    const rune=/\s+\((?:rune|augment)\)$/i.test(lines[n])
+    const line=lines[n].replace(/\s+\((?:rune|augment)\)$/i,'')
     if(unique && affixes.length && /^["'“‘]/.test(line)) break
+    if(/^mirrored$/i.test(line)) {flags.push('Mirrored'); continue}
+    if(/^sanctified$/i.test(line)) {flags.push('Sanctified'); continue}
     if(/^corrupted$/i.test(line)) {flags.push('Corrupted'); continue}
     if(/^unidentified$/i.test(line)) {flags.push('Unidentified'); continue}
     if(listingNote(line) || /^~|^\(?[a-z]\/o\b/i.test(line)) break
@@ -290,6 +329,8 @@ export function fromScreen(input:string[]) {
     if(pair && properties.has(key(pair[1].split('(')[0]))) {
       const field=properties.get(key(pair[1].split('(')[0]))
       let value=pair[2].replace(/\b(level|strength|dexterity|intelligence|str|dex|int)\b/gi,w=>w[0].toUpperCase()+w.slice(1).toLowerCase())
+      if(field==='Sockets' && /^[1-9]$/.test(value)) value=Array(Number(value)).fill('S').join(' ')
+      if(field==='Quality') value=value.replace(/\s*\(augmented\)$/i,'')
       if(field==='Requires' && !/^(?:Level\s+\d+)?(?:[ ,]*\d+\s*(?:Str|Strength))?(?:[ ,]*\d+\s*(?:Dex|Dexterity))?(?:[ ,]*\d+\s*(?:Int|Intelligence))?$/i.test(value)) {
         // A malformed requirement is not a trade filter; don't invalidate the weapon.
         missed++
@@ -341,7 +382,7 @@ export function fromScreen(input:string[]) {
     if(fused) {
       let lo=5, hi=Number(fused[1])
       for(const prev of affixes) {
-        const pair=prev.match(/^Adds (\d+) to (\d+) (Fire|Cold|Lightning) Damage$/i)
+        const pair=prev.replace(' (rune)','').match(/^Adds (\d+) to (\d+) (Fire|Cold|Lightning) Damage$/i)
         if(pair && pair[3].toLowerCase()===fused[2].toLowerCase()) {
           lo+=Number(pair[1]); hi+=Number(pair[2])
         }
@@ -349,7 +390,9 @@ export function fromScreen(input:string[]) {
       if(raw.some(r=>r.startsWith('Elemental Damage: ') && r.slice(18).split(', ').includes(lo+'-'+hi)))
         corrected=text.replace(/^adds s\s*to/i,'Adds 5 to')
     }
-    const stat=mod(corrected,true)
+    const augment=rune && mod(corrected,true,ModifierType.Augment)
+    const enchant=rune && !augment && mod(corrected,true,ModifierType.Enchant)
+    const stat=augment ? augment+' (rune)' : enchant ? enchant+' (enchant)' : mod(corrected,true)
     if(!stat) {
       // A long stat can wrap across several screen lines. Consume the next
       // fragment only if the entire translation is an exact dictionary match.
@@ -394,7 +437,7 @@ export function fromScreen(input:string[]) {
      !raw.some(l=>l.startsWith('Elemental Damage: '))) {
     const totals=new Map<string,number[]>()
     for(const line of affixes) {
-      const pair=line.match(/^Adds (\d+) to (\d+) (Lightning|Fire|Cold) Damage$/i)
+      const pair=line.replace(' (rune)','').match(/^Adds (\d+) to (\d+) (Lightning|Fire|Cold) Damage$/i)
       if(!pair) continue
       const sum=totals.get(pair[3])??[0,0]
       totals.set(pair[3],[sum[0]+Number(pair[1]),sum[1]+Number(pair[2])])
@@ -409,10 +452,16 @@ export function fromScreen(input:string[]) {
     }
   }
   const implicit=affixes.findIndex(s=>s.endsWith(' (implicit)'))
-  const sections=implicit<0 ? [affixes] : [
-    affixes.slice(0,implicit).map(s=>s+' (rune)'),
-    [affixes[implicit]],affixes.slice(implicit+1)
-  ]
+  const runeLines:string[]=[], enchantLines:string[]=[], implicitLines:string[]=[], explicitLines:string[]=[]
+  for(const [idx,line] of affixes.entries()) {
+    if(line.endsWith(' (rune)')) runeLines.push(line)
+    else if(line.endsWith(' (enchant)')) enchantLines.push(line)
+    else if(line.endsWith(' (implicit)')) implicitLines.push(line)
+    else if(idx<implicit && mod(line,false,ModifierType.Augment))
+      runeLines.push(line+' (rune)')
+    else explicitLines.push(line)
+  }
+  const sections=[enchantLines,runeLines,implicitLines,explicitLines]
   const parts=[['Item Class: '+itemClass,'Rarity: '+rarity,name],raw,requirements,sockets,itemLevel,...sections,flags].filter(x=>x.length)
   if(parts.length<2 && currency) parts.push(['Stack Size: 1/1'])
   if(parts.length<2) return
@@ -432,11 +481,32 @@ export function fromScreen(input:string[]) {
 // Copyright (c) 2026 MaxDistroyer. MIT; see upstream/MAXOVERLAY-LICENSE.
 // Use the local EE2 dictionary with bounded fuzzy matching and require a
 // valid item before a query can leave the app.
-export type PositionedLine = {text:string,x:number,y:number,w:number,h:number}
+export type PositionedLine = {augment?:boolean,text:string,x:number,y:number,w:number,h:number}
 export type Pointer = {x:number,y:number}
 // The blue-channel pass supplies only validated stat lines on the same frame.
 function recoverRows(input:PositionedLine[], extra:PositionedLine[]) {
-  const merged=input.slice()
+  const merged=input.map(l=>({...l}))
+  // At the top screen edge the first pass may lose the name and a few
+  // leading base letters. Require an independent adjacent title and a
+  // unique long suffix before replacing a possible magic-item reading.
+  for(const row of merged) {
+    if(row.y>3*row.h || !/^[A-Z]+ [A-Z]+$/.test(row.text) || dictionary(row.text).length) continue
+    const suffix=key(row.text)
+    if(suffix.length<12) continue
+    const bases=[...baseIndex.entries()].filter(([id,b])=>b.craftable && id.endsWith(suffix) &&
+      id.length>suffix.length && id.length<=suffix.length+3)
+    if(bases.length!==1) continue
+    const above=(l:PositionedLine)=>l.y<row.y && Math.abs(l.y+l.h-row.y)<row.h &&
+      Math.abs(l.x+l.w/2-row.x-row.w/2)<row.w/3 && /^[a-z'-]{3,} [a-z'-]{3,}$/i.test(l.text)
+    if(input.some(above)) continue
+    const titles=extra.filter(above)
+    if(titles.length!==1) continue
+    const mods=input.filter(l=>l.y>row.y && l.y<row.y+30*row.h &&
+      Math.abs(l.x+l.w/2-row.x-row.w/2)<row.w/2 && mod(clean(l.text),true))
+    if(mods.length<4) continue
+    row.text=bases[0][1].name
+    merged.push(titles[0])
+  }
   // The colour pass can separate a weapon property from its numeric value.
   // Match both coordinates and the property family before replacing bad OCR.
   for(const label of extra) {
@@ -461,7 +531,7 @@ function recoverRows(input:PositionedLine[], extra:PositionedLine[]) {
     else if(matches.length===1 && !mod(clean(matches[0].text)) && !matches[0].text.includes(':')) {
       const current=matches[0]
       if(mod(clean(current.text),true) && current.text.match(/\d+/g)?.join()!==text.match(/\d+/g)?.join()) continue
-      merged[merged.indexOf(current)]=row
+      merged[merged.indexOf(current)]={...row,augment:current.augment}
     }
   }
   return merged
@@ -471,6 +541,17 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:
   if(extra?.length) input=recoverRows(input,extra)
   const rows=input.filter(l=>l.h>0 && l.w>0 && l.text.length<180)
     .map(l=>({...l,cx:l.x+l.w/2,cy:l.y+l.h/2,original:l.text,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
+  // A property label and its coloured value can be separate WinRT lines.
+  for(const a of rows.filter(r=>/^(Quality|Physical Damage|Attacks per Second|Critical Hit Chance|Armour|Energy Shield|Evasion Rating|Item Level):$/i.test(r.text))) {
+    const values=rows.filter(b=>Math.abs(b.cy-a.cy)<a.h*.55 && b.x>=a.x+a.w-2 && b.x-a.x-a.w<a.h*1.6 &&
+      /^\+?\d+(?:[.,–—-]\d+)?(?:%|0\/[o0])?$/i.test(b.text))
+    if(values.length!==1) continue
+    const b=values[0]
+    a.text=clean(a.text+' '+b.text)
+    a.w=b.x+b.w-a.x
+    a.cx=a.x+a.w/2
+    rows.splice(rows.indexOf(b),1)
+  }
   // Coloured ranges can start slightly above their label. Join by geometry
   // before the column detector discards short, off-centre fragments.
   for(const a of rows.filter(r=>/^Elemental Damage:/i.test(r.text))) {
@@ -519,6 +600,7 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:
       && Math.abs(l.y+l.h-name.y)<l.h*1.8 && l.text.length<65 && !/[0-9%:]/.test(l.text)).pop()
     if(previous && !dictionary(previous.text).length && !near.includes(previous)) near.unshift(previous)
     const tip:string[]=[]
+    let explicitSeen=false
     let bottom:number|undefined
     let left=name.x, right=name.x+name.w, top=name.y
     for(const l of near) {
@@ -527,7 +609,10 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:
       if (l!==name && l!==previous && Math.abs(l.cx-name.cx)>Math.max(74,l.w/2+24,name.w/2)) continue
       if (l!==name && l!==previous && l.y>name.y && dictionary(l.text).length &&
         !(dictionary(name.text).some(x=>x.namespace==='UNIQUE') && l.y<=name.y+name.h*2.8)) break
-      tip.push(/\d\s*\(\s*[+-]?\d/.test(l.original) ? l.original : l.text)
+      const rawLine=/\d\s*\(\s*[+-]?\d/.test(l.original) ? l.original : l.text
+      const isAugment=!explicitSeen && l.augment && !l.text.includes(':') && /\d/.test(l.text)
+      tip.push(isAugment ? rawLine+' (rune)' : rawLine)
+      if(!isAugment && !l.text.includes(':') && /\d/.test(l.text) && mod(l.text)) explicitSeen=true
       left=Math.min(left,l.x)
       right=Math.max(right,l.x+l.w)
       top=Math.min(top,l.y)
