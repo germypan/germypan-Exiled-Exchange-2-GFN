@@ -7,7 +7,8 @@ public record Quote(string Name, Uri Icon, Dictionary<string, decimal> Prices);
 public static class Market
 {
     public static readonly string[] Units = ["divine", "exalted", "chaos"];
-    public static readonly string[] Categories = ["Currency", "Essences", "Runes", "Ritual", "Fragments", "SoulCores", "UncutGems"];
+    public static readonly string[] Categories = ["Currency", "Fragments", "Essences", "Runes", "Ritual", "SoulCores", "UncutGems",
+        "Forgemarks", "Verisium", "Expedition", "Delirium", "Breach", "Abyss", "LineageSupportGems"];
     public const string Root = "https://poe.ninja/poe2/api/";
     public static string[] Leagues(string json)
     {

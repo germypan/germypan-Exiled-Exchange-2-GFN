@@ -6,4 +6,5 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../engine/trade-catalog.json" LogicalName="OrbScope.catalog.json" /></ItemGroup>
 </Project>

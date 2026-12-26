@@ -4,6 +4,7 @@ import { CLIENT_STRINGS, ITEMS_ITERATOR, STATS_ITERATOR } from '@/assets/data'
 import { tryParseTranslation } from '@/parser/stat-translations'
 import { ModifierType } from '@/parser/modifiers'
 import { parseClipboard } from '@/parser'
+import catalog from './trade-catalog.json'
 
 // The game renders all caps and omits the clipboard's headers. Match against EE2's
 // local vocabulary, retaining the numbers from the image, never guessing a roll.
@@ -69,7 +70,16 @@ function index() {
       e.name===i.name && e.tradeTag===i.tradeTag && e.icon===i.icon)) continue
     group.push(i)
   }
+  for(const name of catalog.fragments)
+    items.set(key(name),[{name,namespace:'ITEM',craftable:{category:'Currency'}}])
   closest=nameMatcher(items)
+  // Extra catalog matches must be exact. Keep them out of fuzzy matching.
+  for(const row of catalog.items) {
+    if(row.disc || row.name || !['currency','gem'].includes(row.category)) continue
+    const id=key(row.type)
+    if(!items.has(id)) items.set(id,[{name:row.type,namespace:row.category==='gem'?'GEM':'ITEM',
+      craftable:{category:row.category==='gem'?'Gem':'Currency'}}])
+  }
   modifiers=new Map()
   for(const entry of STATS_ITERATOR('"matchers":')) {
     for(const stat of ('stats' in entry ? entry.stats : [entry])) {
@@ -495,10 +505,9 @@ export function fromScreen(input:string[]) {
   const text=parts.map(x=>x.join('\n')).join('\n--------\n')+'\n'
   // A single malformed OCR candidate must never abort the other tooltip columns.
   let parsed
-  try { parsed=parseClipboard(text) } catch { return }
-  if(!parsed.isOk()) return
-  const item=parsed._unsafeUnwrap()
-  if(affixes.length && !item.statsByType.length) return
+  try { parsed=parseClipboard(text) } catch { /* exact commodity fallback below */ }
+  if(!parsed?.isOk() && !currency && base.namespace!=='GEM') return
+  if(affixes.length && !parsed?._unsafeUnwrap().statsByType.length) return
   const stack=lines.slice(i+1).map(l=>l.match(/^Stack Size\s*:\s*(\d+)\s*\/\s*(\d+)$/i)).filter(Boolean)
   const count=stack.length===1 && +stack[0]![1]>0 && +stack[0]![1]<=+stack[0]![2] && +stack[0]![2]<=99999 ? +stack[0]![1] : null
   return {text,blocks,rarity,missed,unread,ranges:observedRolls(input),affixes:affixes.length,apsCorrected,name:base.name,count}

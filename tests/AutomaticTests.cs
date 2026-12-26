@@ -4,6 +4,19 @@ public static class AutomaticTests
 {
     public static void Run(Action<bool, string> check)
     {
+        check(TradeCatalog.Items.Length==4445 && TradeCatalog.Items.All(entry=>{
+            var query=entry.Search().Body.GetProperty("query");
+            bool Matches(string field,string value) {
+                var part=query.GetProperty(field);
+                return entry.Disc==null ? part.GetString()==value :
+                    part.GetProperty("option").GetString()==value && part.GetProperty("discriminator").GetString()==entry.Disc;
+            }
+            return Matches("type",entry.Type) && (entry.Name==null ? !query.TryGetProperty("name",out _) : Matches("name",entry.Name));
+        }),"catalog queries retain every title and variant");
+        foreach(var name in TradeCatalog.Fragments) {
+            var fragment=Item.Parse($"Item Class: Miscellaneous\nRarity: Normal\n{name}\n--------\nStack Size: 1/10\n");
+            check(fragment is {IsFragmentOrKey:true} && AutoLookup.Matches(ScanTarget.Currency,fragment),name);
+        }
         const string text = "Item Class: Rings\nRarity: Rare\nDoom Loop\nRuby Ring\n--------\nItem Level: 78\n--------\n+98 to maximum Life\n+37% to Cold Resistance\n";
         var ring = Item.Parse(text)!;
         var stack=Item.Parse("Item Class: Stackable Currency\r\nRarity: Currency\r\nChaos Orb\r\n--------\r\nStack Size: 1,234/5,000\r\n")!;

@@ -93,6 +93,9 @@ internal sealed partial class BridgeWindow : Form
         var settings = new Button {Text="Settings", Tag=true};
         var relayButton = new Button {Text="Relay tools"};
         Place(settings, 502, 17, 138, 38);
+        var catalogButton=new Button {Text="Catalog"};
+        Place(catalogButton,376,17,116,38);
+        catalogButton.Click+=(_,_)=>OpenCatalog();
         Place(new Label {Text="League",Tag="muted",TextAlign=ContentAlignment.MiddleLeft},20,89,72,32);
         Place(marketLeague, 95, 90, 275, 32);
         Place(automatic, 391, 87, 249, 35);
@@ -581,6 +584,8 @@ internal sealed partial class BridgeWindow : Form
         if(fragment == null || !AutoLookup.Matches(ScanTarget.Currency,fragment) || AutoLookup.Route(fragment)!=LookupKind.Market)
             throw new InvalidOperationException("Fragment routing failed.");
         var saves=0;
+        using var catalogTest=new CatalogWindow();
+        if(catalogTest.Count!=TradeCatalog.Items.Length) throw new Exception("Incomplete catalog list");
         using(var live=new SettingsWindow(new Preferences(),p=>{ saves++; return p.BarOpacity==65; }))
         {
             live.Opacity=0;

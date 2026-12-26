@@ -1,4 +1,6 @@
-# OrbScope · Prezzi PoE2 — 0.6.30
+# OrbScope · Prezzi PoE2 — 0.6.31
+
+Usa **Catalog** per cercare tra 4.445 voci per nome, base o categoria. Seleziona **Fragments** per frammenti e chiavi. **Search prices** cerca nella lega selezionata senza filtri sulle mod.
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 

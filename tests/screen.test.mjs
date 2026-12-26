@@ -152,7 +152,7 @@ try {
   assert.equal((await from(['EXALTED ORB','STACK SIZE: 1/20'])).body.query.type,'Exalted Orb')
   assert.equal((await from(['THE ETERNAL SPARK','CRYSTAL FOCUS','+25% TO LIGHTNING RESISTANCE'])).body.query.name,'The Eternal Spark')
   assert.equal((await from(['WAYSTONE (TIER 14)','MONSTER LEVEL: 78'])).body.query.filters.map_filters.filters.map_tier.min,14)
-  for (const name of ['Ancient Crisis Fragment','Faded Crisis Fragment','Weathered Crisis Fragment','Primary Calamity Fragment','Twilight Reliquary Key','Cryptic Key']) {
+  for (const name of JSON.parse(readFileSync('engine/trade-catalog.json','utf8')).fragments) {
     const found=await globalThis.orbQuery({league,target:'Currency',lines:[[name.toUpperCase(),'Stack Size: 1/10']]})
     assert.ok(found.screenText?.includes(name),name)
   }

@@ -1,3 +1,4 @@
+import catalog from './trade-catalog.json'
 // Adapt the pinned EE2 parser and filter builders, not the Electron UI.
 import { mergeInspection, fromScreen, tooltipColumns, type PositionedLine, type Pointer } from './screen'
 import { readCrops, type Crop } from './ocr'
@@ -107,8 +108,18 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
     text=screen.text
   }
   if (!text.startsWith("Item Class: ") || !text.includes("\nRarity: ")) return {error:"Incomplete item text."}
-  const parsed = parseClipboard(text)
-  if (!parsed.isOk()) return {error:'Unrecognized item. Set PoE2 to English and press Ctrl+Alt+D.'}
+  let parsed
+  try { parsed=parseClipboard(text) } catch { /* try the exact trade title */ }
+  if (!parsed?.isOk()) {
+    const [,rarity,...title]=text.split(/\r?\n--------/)[0].split(/\r?\n/)
+    const type=title.at(-1)
+    const name=title.length===2 && rarity==='Rarity: Unique' ? title[0] : undefined
+    if(type && (title.length===1 || name) &&
+       (catalog.fragments.includes(type) || catalog.items.some(e=>!e.disc && e.type===type && e.name===name)))
+      return {body:{query:{status:{option:'any'},type,name,stats:[{type:'and',filters:[]}]},sort:{price:'asc'}},
+        mods:[],unknown:0,listing:'any',screenText:screen?.text,catalogOnly:true}
+  }
+  if (!parsed?.isOk()) return {error:'Unrecognized item. Set PoE2 to English and press Ctrl+Alt+D.'}
   const item = parsed._unsafeUnwrap()
   const listing=options?.listing ?? 'securable'
   const range=options?.range ?? 10

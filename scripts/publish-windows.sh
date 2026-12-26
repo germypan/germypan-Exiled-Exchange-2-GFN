@@ -36,11 +36,11 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.30**
+**Novità della 0.6.31**
 
-- **Open trade** usa il link generato da EE2 per aprire la ricerca sul sito ufficiale con lega e filtri correnti. Maiusc + clic sul pulsante copia il link.
-- **Listed** mostra da quanto tempo ogni annuncio è indicizzato. Un trattino indica che il mercato non ha fornito la data.
-- **Range** mostra gli estremi disponibili della mod e una tacca sul valore del tuo oggetto. Quando manca un intervallo attendibile la barra resta vuota.
+- Apri **Catalog** per cercare fra 4.445 voci per nome, base o categoria. La ricerca manuale usa la lega selezionata e non applica filtri sulle mod.
+- **Fragments** raccoglie 44 frammenti, chiavi e oggetti di accesso.
+- Le stime coprono 14 categorie di mercato. I prezzi dipendono dalla disponibilità degli scambi.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

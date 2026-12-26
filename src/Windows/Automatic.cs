@@ -762,6 +762,7 @@ internal sealed partial class BridgeWindow
             if (!Fresh()) return;
             var warning = query.Unknown == 0 ? "" : $" · {query.Unknown} unrecognized lines";
             if (item.FromScreen) warning += query.ApsCorrected ? " · OCR: APS corrected" : " · OCR";
+            if (query.CatalogOnly) warning += " · Catalog title only";
             var description = found.Offers.Length == 0
                 ? (found.Total == 0 ? "No listings. Try fewer filters." : "No prices in the first listings.")
                 : $"{found.Offers.Length} priced listings out of {found.Total} results in {league}.";
