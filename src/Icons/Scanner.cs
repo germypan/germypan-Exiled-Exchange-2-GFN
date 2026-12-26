@@ -30,6 +30,34 @@ public static class Scanner
             }
         }
         var found=new List<(int X,int Y,int Size)>();
+        // Filled stash cells have a navy strip above the icon. The lower edge
+        // can be hidden by labels, highlights or the stack's tier marker.
+        static bool Navy(SKColor c) => c.Blue>=15 && c.Blue<75 && c.Blue>c.Red+7 && c.Blue>c.Green+8 && c.Green<32;
+        int nominal=(int)Math.Round(h*.05);
+        for(int y=3;y<h-nominal;y++)
+        {
+            token.ThrowIfCancellationRequested();
+            for(int x=2;x<w-nominal+2;x++)
+            {
+                if(!Navy(pixels[y*w+x])) continue;
+                int start=x;
+                while(x<w && Navy(pixels[y*w+x])) x++;
+                int width=x-start;
+                if(width<nominal*.76 || width>nominal*1.12 || start+nominal+2>=w || y+Math.Max(width,nominal+2)>=h) continue;
+                int above=0,sides=0;
+                for(int j=2;j<width-2;j+=2)
+                {
+                    if(Navy(pixels[(y-3)*w+start+j])) above++;
+                    if(Navy(pixels[(y+j)*w+start+3])) sides++;
+                    if(Navy(pixels[(y+j)*w+start+width-4])) sides++;
+                }
+                if(above>width/6 || sides<width/9) continue;
+                int left=Math.Max(0,start+(width-nominal)/2-1);
+                if(left+nominal+2>=w || found.Any(s=>Math.Abs(s.X-left)<nominal*.9 && Math.Abs(s.Y-y)<nominal*.9)) continue;
+                found.Add((left,y-2,nominal+2));
+                if(found.Count>=300) return found;
+            }
+        }
         var sizes=widths.Where(k=>k.Value>=3).OrderByDescending(k=>k.Value).Take(12)
             .SelectMany(k=>Enumerable.Range(k.Key-2,9)).Distinct().ToArray();
         if(sizes.Length==0) return found;
@@ -61,21 +89,45 @@ public static class Scanner
                 }
             }
         }
-        // A highlighted border can hide the third slot of a tier group.
-        // Extrapolate one neighbour only; it must still pass the icon matcher.
+        // Fill a broken row or column only when a stack counter is visible.
         var anchors=found.ToArray();
+        void Probe(int x,int y,int d)
+        {
+            if(x<0 || y<0 || x+d>=w || y+d>=h || found.Count>=300 ||
+               found.Any(s=>Math.Abs(s.X-x)<d/2 && Math.Abs(s.Y-y)<d/2)) return;
+            if(HasCounter(frame,x,y,d)) found.Add((x,y,d));
+        }
         foreach(var a in anchors)
         foreach(var b in anchors)
         {
-            int pitch=b.X-a.X;
-            if(Math.Abs(a.Y-b.Y)>2 || Math.Abs(a.Size-b.Size)>2 ||
-                pitch<a.Size || pitch>a.Size*1.3) continue;
-            int x=b.X+pitch;
-            if(x<0 || x+b.Size>=w || found.Any(s=>Math.Abs(s.X-x)<b.Size/2 && Math.Abs(s.Y-b.Y)<b.Size/2)) continue;
-            found.Add((x,b.Y,b.Size));
-            if(found.Count>=300) return found;
+            token.ThrowIfCancellationRequested();
+            if(Math.Abs(a.Size-b.Size)>2) continue;
+            int dx=b.X-a.X,dy=b.Y-a.Y;
+            if(Math.Abs(dy)<=2 && Math.Abs(dx)>=a.Size && Math.Abs(dx)<=a.Size*1.3)
+            {
+                Probe(b.X+dx,b.Y,b.Size);
+                Probe(b.X,b.Y+Math.Abs(dx),b.Size);
+                Probe(b.X,b.Y-Math.Abs(dx),b.Size);
+            }
+            if(Math.Abs(dx)<=2 && Math.Abs(dy)>=a.Size && Math.Abs(dy)<=a.Size*1.3)
+                Probe(b.X,b.Y+dy,b.Size);
+            if(Math.Abs(dx)<a.Size*3 && Math.Abs(dy)<a.Size*3 && Math.Abs(dy)>=a.Size)
+                Probe(a.X,b.Y,a.Size);
         }
         return found;
+    }
+
+    static bool HasCounter(SKBitmap frame,int x,int y,int size)
+    {
+        int white=0;
+        for(int dy=size/12;dy<size*32/100;dy++)
+        for(int dx=size/10;dx<size*34/100;dx++)
+        {
+            var c=frame.GetPixel(x+dx,y+dy);
+            if(Math.Min(c.Red,Math.Min(c.Green,c.Blue))>=164 &&
+                Math.Max(c.Red,Math.Max(c.Green,c.Blue))-Math.Min(c.Red,Math.Min(c.Green,c.Blue))<25) white++;
+        }
+        return white>=Math.Max(3,size*size/700);
     }
 
     static Quote[] Tier(SKBitmap frame,int x,int y,int size,Quote[] choices)
@@ -130,6 +182,46 @@ public static class Scanner
                 canvas.DrawImage(source,new SKRect(x-pad,y-pad,x+d+pad,y+d+pad),new SKRect(0,0,36,36),sampling);
                 using var patch=SKImage.FromBitmap(tile);
                 var match=Match(patch,2,2,templates);
+                if((match==null || match.Value.score<.86) && HasCounter(frame,x,y,d))
+                {
+                    var upper=Match(patch,2,2,templates,true);
+                    if(upper!=null && (match==null || upper.Value.score>match.Value.score+.04)) match=upper;
+                }
+                if(match==null && HasCounter(frame,x,y,d))
+                {
+                    // For thick frames sample the upper part directly at template
+                    // resolution, avoiding a second resampling of small details.
+                    using var direct=new SKBitmap(16,16);
+                    using var dc=new SKCanvas(direct);
+                    var candidates=new Dictionary<Icon,(double score,int support,int offset)>();
+                    int radius=Math.Max(2,d/18);
+                    foreach(int off in new[]{inset,inset+1,inset+2})
+                    for(int sy=-radius;sy<=radius;sy++)
+                    for(int sx=-1;sx<=1;sx++)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        dc.DrawImage(source,new SKRect(x+sx+off,y+sy+off,x+sx+d-off,y+sy+d-off),
+                            new SKRect(0,0,16,16),new SKSamplingOptions(SKFilterMode.Linear));
+                        var pixels=direct.Pixels;
+                        foreach(var icon in templates)
+                        {
+                            double score=icon.Score(pixels,true);
+                            if(score<.75) continue;
+                            var prior=candidates.GetValueOrDefault(icon);
+                            candidates[icon]=(Math.Max(score,prior.score),prior.support+(score>.80?1:0),
+                                score>prior.score ? sy : prior.offset);
+                        }
+                    }
+                    if(candidates.Count==0) continue;
+                    var best=candidates.MaxBy(p=>p.Value.score);
+                    if(best.Value.score>.81 && best.Value.support>=2 &&
+                       !candidates.Any(p=>p.Key!=best.Key && p.Value.score>best.Value.score-.06))
+                    {
+                        var top=Math.Clamp(y+best.Value.offset,0,frame.Height-d);
+                        var choices=best.Key.Entries.DistinctBy(q=>q.Name).ToArray();
+                        hits.Add(new Hit(x,top,d,best.Value.score,Tier(frame,x,top,d,choices)));
+                    }
+                }
                 if(match is {} m) hits.Add(new Hit(x,y,d,m.score,Tier(frame,x,y,d,m.quotes)));
             }
         }
@@ -155,7 +247,17 @@ public static class Scanner
                         int x = grid.X + i * 32, y = grid.Y + j * 32;
                         var match = Match(image, x, y, templates);
                         if (match is null) continue;
-                        var hit = new Hit((int)Math.Round(x / k), (int)Math.Round(y / k), (int)Math.Round(32 / k), match.Value.score, match.Value.quotes);
+                        int left=(int)Math.Round(x/k),top=(int)Math.Round(y/k),size=(int)Math.Round(32/k);
+                        if(top+size>frame.Height || left+size>frame.Width) continue;
+                        int darkCorners=0;
+                        foreach(int dx in new[]{3,5,26,28})
+                        foreach(int dy in new[]{3,5,26,28})
+                        {
+                            var c=small.GetPixel(x+dx,y+dy);
+                            if(c.Green<35 && (c.Blue>c.Red+7 || c.Red>c.Blue+10)) darkCorners++;
+                        }
+                        if(darkCorners<3 && !HasCounter(frame,left,top,size)) continue;
+                        var hit = new Hit(left,top,size,match.Value.score,Tier(frame,left,top,size,match.Value.quotes));
                         int old = hits.FindIndex(h => Math.Abs(h.X - hit.X) < hit.Size / 2 && Math.Abs(h.Y - hit.Y) < hit.Size / 2);
                         if (old < 0) hits.Add(hit);
                         else if (hits[old].Score < hit.Score) hits[old] = hit;
@@ -164,7 +266,7 @@ public static class Scanner
         }
         return new(grids, hits.OrderBy(g => g.Y).ThenBy(g => g.X).ToArray());
     }
-    static (double score, Quote[] quotes)? Match(SKImage img, int x, int y, Icon[] icons)
+    static (double score, Quote[] quotes)? Match(SKImage img, int x, int y, Icon[] icons,bool cropped=false)
     {
         using var sample = new SKBitmap(16, 16);
         using var canvas = new SKCanvas(sample);
@@ -175,15 +277,16 @@ public static class Scanner
             return sample.Pixels;
         }
         var pixels = Sample(0, 0);
-        var candidates = icons.Select(t => (t, s: t.Score(pixels))).Where(a => a.s > .42).OrderByDescending(a => a.s).Take(12).ToArray();
+        var candidates = icons.Select(t => (t, s: t.Score(pixels,cropped))).Where(a => a.s > .42).OrderByDescending(a => a.s).Take(12).ToArray();
         if (candidates.Length == 0) return null;
         foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (1, -1), (-1, 1), (-2, 0), (2, 0), (0, -2), (0, 2), (-2, -1), (-2, 1), (2, -1), (2, 1), (1, -2), (-1, -2), (1, 2), (-1, 2) })
         {
             if (x + dx < 0 || y + dy < 0 || x + dx + 32 > img.Width || y + dy + 32 > img.Height) continue;
             pixels = Sample(dx, dy);
-            for (int i = 0; i < candidates.Length; i++) candidates[i].s = Math.Max(candidates[i].s, candidates[i].t.Score(pixels));
+            for (int i = 0; i < candidates.Length; i++) candidates[i].s = Math.Max(candidates[i].s, candidates[i].t.Score(pixels,cropped));
         }
         double best = candidates.Max(a => a.s);
+        if(cropped && best<.86 && (best<.81 || candidates.Count(c=>c.s>best-.13)>1)) return null;
         if (best < .84 && (best < .81 || candidates.Count(c => c.s > best - .10) > 1)) return null;
         return (best, candidates.Where(a => a.s >= best - .04).SelectMany(a => a.t.Entries).DistinctBy(q => q.Name).ToArray());
     }

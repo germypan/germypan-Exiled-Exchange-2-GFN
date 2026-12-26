@@ -55,6 +55,8 @@ public static class IconTests
         var patch = tile.Pixels;
         patch[0] = SKColors.White;
         check(icon.Score(patch) > .99, "maschera della quantità");
+        Array.Fill(patch,SKColors.Black,160,96);
+        check(icon.Score(patch,true)>.99,"icona con parte inferiore coperta dal prezzo");
         check(icon.Score(new SKColor[256]) == 0, "cella vuota");
         using var image = new SKBitmap(1280, 1080);
         using var canvas = new SKCanvas(image);
@@ -67,5 +69,9 @@ public static class IconTests
         canvas.DrawBitmap(tile, new SKRect(608, 454, 662, 508));
         var result = Scanner.Scan(image, [icon]);
         check(result.Hits.Length == 1 && Math.Abs(result.Hits[0].X - 608) < 6 && Math.Abs(result.Hits[0].Y - 454) < 6, "una cella, una quotazione");
+        canvas.Clear(SKColors.Black);
+        canvas.DrawBitmap(tile,new SKRect(100,100,154,154));
+        var isolated=Scanner.Scan(image,[icon]);
+        check(isolated.Hits.Length==1 && Math.Abs(isolated.Hits[0].X-100)<5,"casella isolata nella scheda valuta");
     }
 }

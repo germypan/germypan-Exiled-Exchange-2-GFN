@@ -1,4 +1,6 @@
-# OrbScope · Prezzi PoE2 — 0.6.32
+# OrbScope · Prezzi PoE2 — 0.6.33
+
+Puoi digitare **Min** e **Max** anche fuori dai limiti della barra. I tier disponibili compaiono accanto alle mod.
 
 Sul client nativo punta una valuta per valutarne lo stack. Per tutta la griglia, sposta il cursore fuori dagli oggetti prima di premere la scorciatoia Currency.
 

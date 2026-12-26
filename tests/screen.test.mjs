@@ -216,6 +216,8 @@ try {
     '+90(76-95) TO ARMOUR','+29(26-30)% TO LIGHTNING RESISTANCE','+34(31-35)% TO FIRE RESISTANCE',
     '11.1(9.1-13) LIFE RECENERATION PER SECOND','CORRUPTED']
   const alt=await from(advanced)
+  const tiered=await from(advanced.flatMap(line=>line.startsWith('+29(')?['Suffix Modifier (Tier: 3)',line]:[line]))
+  assert.equal(tiered.mods.find(m=>m.name==='#% to Lightning Resistance').tiers,'T3')
   assert.equal(alt.unknown,0)
   const boundsOf=(q,name)=>{const m=q.mods.find(m=>m.name===name);return [m.roll,m.low,m.high]}
   const gaze=await globalThis.orbQuery({league,grouped:true,text:`Item Class: Amulets

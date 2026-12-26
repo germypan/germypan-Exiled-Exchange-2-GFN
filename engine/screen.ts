@@ -252,9 +252,17 @@ function partialLabel(text:string) {
   if(labels.size===1) return [...labels][0]
 }
 // Keep Alt roll metadata separate from the reconstructed clipboard and query.
+function tierHeader(line:string) {
+  return line.match(/^\s*\{?\s*(?:(?:prefix|suffix|explicit|fractured|desecrated)\b.*?\b)?tier\s*:?\s*(\d{1,2})\b/i)
+}
 function observedRolls(input:string[]) {
-  const ranges:{name:string,value:number,min:number,max:number}[]=[]
+  const ranges:{name:string,value:number,min:number,max:number,tier?:number}[]=[]
+  let pending:number|undefined
   for(const line of input) {
+    const header=tierHeader(line)
+    if(header) {pending=Number(header[1]);continue}
+    const tier=pending
+    pending=undefined
     const matches=[...line.matchAll(/([+-]?\d+(?:\.\d+)?)\s*\(\s*([+-]?\d+(?:[.,]\d+)?)%?\s*[-–—]\s*([+-]?\d+(?:[.,]\d+)?)%?\s*\)/g)]
     if(!matches.length) continue
     const stat=mod(clean(line).replace(/\s*\((?:rune|augment|implicit|enchant)\)$/i,''),true)
@@ -262,7 +270,7 @@ function observedRolls(input:string[]) {
     const mean=(i:number)=>matches.reduce((v,m)=>v+Number(m[i].replace(',','.')),0)/matches.length
     const value=mean(1), min=mean(2), max=mean(3)
     if(min<max && min<=value && value<=max)
-      ranges.push({name:norm(stat),value,min,max})
+      ranges.push({name:norm(stat),value,min,max,tier})
   }
   return ranges
 }
@@ -270,7 +278,7 @@ export function fromScreen(input:string[]) {
   index()
   const magic=magicTitle(input[0]??'')
   if(magic) input=[magic.base,...input.slice(1)]
-  const lines=input.map(clean).filter(x=>x.length>0&&x.length<180)
+  const lines=input.filter(l=>!tierHeader(l)).map(clean).filter(x=>x.length>0&&x.length<180)
     .flatMap((line,i)=>i<6 ? splitTitle(line) : [line])
   // Windows OCR may separate the coloured damage ranges into different lines.
   for(let n=0;n<lines.length;n++) {
@@ -544,7 +552,9 @@ export function mergeInspection(main:ScreenItem,alt:ScreenItem) {
   } catch { return }
   main.text=text
   for(const range of alt.ranges) {
-    if(!main.ranges.some(r=>r.name===range.name && r.value===range.value)) main.ranges.push(range)
+    const prior=main.ranges.find(r=>r.name===range.name && r.value===range.value)
+    if(!prior) main.ranges.push(range)
+    else if(prior.min===range.min && prior.max===range.max) prior.tier??=range.tier
   }
 }
 

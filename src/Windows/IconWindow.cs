@@ -363,12 +363,11 @@ sealed class PriceLayer : Form
         labels.Clear();
         using var bg = new SolidBrush(Skin.Ink);
         using var text = new SolidBrush(Skin.Gold);
-        using var font = new Font("Segoe UI", Math.Clamp(hits[0].Size * .20f, 9, 21), FontStyle.Bold, GraphicsUnit.Pixel);
         using var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
         if (!listings)
         {
             var title=Market.Summary(hits,unit);
-            using var heading=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var heading=new Font("Segoe UI",18,FontStyle.Bold,GraphicsUnit.Pixel);
             int width=(int)Math.Ceiling(e.Graphics.MeasureString(title,heading).Width)+32;
             var panel=new Rectangle((ClientSize.Width-width)/2,ClientSize.Height-52,width,36);
             if (hits.Any(h=>panel.IntersectsWith(new Rectangle(h.X,h.Y,h.Size,h.Size)))) panel.Y=48;
@@ -380,21 +379,31 @@ sealed class PriceLayer : Form
         foreach (var hit in hits)
         {
             var price = listings ? Market.Display(hit.Quotes,unit) : Market.Badge(hit,unit);
-            var h = Math.Max(14, hit.Size / 3);
+            using var font = new Font("Segoe UI", Math.Clamp(hit.Size*.28f,11,30),FontStyle.Bold,GraphicsUnit.Pixel);
+            int h = Math.Max(16, (int)Math.Ceiling(hit.Size*.39));
             var r = listings ? new Rectangle(hit.X,hit.Y,hit.Size*2,hit.Size/2)
                 : new Rectangle(hit.X, hit.Y + hit.Size - h, hit.Size, h);
             if (listings) price = price == "—" ? "No rate" : "≈ " + price;
-            labels.Add(r);
-            e.Graphics.FillRectangle(bg, r);
-            if (CurrencyArt.Draw(e.Graphics,price,font,text.Color,r,true,true)) continue;
-            var width = e.Graphics.MeasureString(price, font).Width;
-            float available=Math.Max(1,r.Width-4);
-            if (width > available)
+            // Put the amount above its unit instead of shrinking both into one tiny line.
+            void Line(string value,Rectangle bounds,Font face)
             {
-                using var smaller = new Font(font.FontFamily, font.Size * available / width, FontStyle.Bold, GraphicsUnit.Pixel);
-                e.Graphics.DrawString(price, smaller, text, r, align);
+                labels.Add(bounds);
+                e.Graphics.FillRectangle(bg,bounds);
+                if(CurrencyArt.Draw(e.Graphics,value,face,text.Color,bounds,true,true)) return;
+                var width=e.Graphics.MeasureString(value,face,int.MaxValue,StringFormat.GenericTypographic).Width;
+                var scale=Math.Min(1,Math.Max(1,bounds.Width-3)/Math.Max(1,width));
+                using var fitted=new Font(face.FontFamily,face.Size*scale,FontStyle.Bold,GraphicsUnit.Pixel);
+                e.Graphics.DrawString(value,fitted,text,bounds,align);
             }
-            else e.Graphics.DrawString(price, font, text, r, align);
+            int split=price.IndexOf(' ');
+            if(!listings && split>0 && e.Graphics.MeasureString(price,font).Width>r.Width)
+            {
+                int footer=Math.Max(12,(int)(hit.Size*.28));
+                using var small=new Font(font.FontFamily,font.Size*.78f,FontStyle.Bold,GraphicsUnit.Pixel);
+                Line(price[..split],new Rectangle(r.X,r.Y-footer,r.Width,h),font);
+                Line(price[(split+1)..],new Rectangle(r.X,r.Bottom-footer,r.Width,footer),small);
+            }
+            else Line(price,r,font);
         }
     }
     protected override void Dispose(bool disposing)

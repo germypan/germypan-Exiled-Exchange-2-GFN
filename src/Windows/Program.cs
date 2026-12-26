@@ -552,7 +552,7 @@ internal sealed partial class BridgeWindow : Form
         resultsTest.UpdateResults(query,null,"Reset filters");
         var sources=new[]{"corrupted","rune","variant","explicit"};
         var example=query.Mods[0];
-        grid.Fill(sources.Select((tag,i)=>example with {Index=i,Tag=tag,Affix=null}).ToArray());
+        grid.Fill(sources.Select((tag,i)=>example with {Index=i,Tag=tag,Affix=null,Tiers=null}).ToArray());
         if (!grid.Rows.Cast<DataGridViewRow>().Select(r=>r.Cells[5].Value?.ToString())
             .SequenceEqual(new[]{"Corrupted","Augment","Variant","Explicit"}))
             throw new InvalidOperationException("EE2 source labels missing.");
@@ -560,12 +560,14 @@ internal sealed partial class BridgeWindow : Form
         var life = query.Mods.Single(m=>m.Affix=="prefix" && m.Tag=="pseudo");
         grid.VerifyHandles(life.Index);
         var cells = grid.Rows[life.Index].Cells;
+        if(life.Tiers!="T2" || !(cells[5].Value+" "+cells[1].Value).Contains("T2"))
+            throw new InvalidOperationException("EE2 tier missing from grid.");
         cells[2].Value = "85"; cells[3].Value = "100";
         var edits = grid.Read(out _) ?? throw new InvalidOperationException("Invalid grid.");
         var edited = engine.Parse(ring,"Standard",edits,default,new SearchOptions(All:true)).GetAwaiter().GetResult();
         var filter = edited.Body.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")
             .EnumerateArray().Single(f=>f.GetProperty("id").GetString()!.EndsWith("total_life"));
-        if (filter.GetProperty("value").GetProperty("min").GetInt32()!=90 ||
+        if (filter.GetProperty("value").GetProperty("min").GetInt32()!=85 ||
             filter.GetProperty("value").GetProperty("max").GetInt32()!=100)
             throw new InvalidOperationException("Edited range not applied.");
         var direct=engine.BuildTradeView("Test League",edited,null,default).GetAwaiter().GetResult();

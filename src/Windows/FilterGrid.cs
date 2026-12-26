@@ -70,29 +70,26 @@ sealed class FilterGrid : DataGridView
             row.Cells[1].ToolTipText = tag + title;
             row.Cells[1].Style.Padding = new Padding(6,0,0,0);
             var source=Source(m);
-            row.Cells[5].Value=source.Label;
-            row.Cells[5].ToolTipText=source.Label+" · "+tag+m.Name.Trim();
+            var label=string.IsNullOrEmpty(m.Tiers) ? source.Label : source.Label+" · "+m.Tiers;
+            if(m.Tiers!=null && TextRenderer.MeasureText(label,Font).Width>Columns[5].Width-10)
+            {
+                row.Cells[1].Value=m.Tiers+" · "+title;
+                row.Cells[5].Value=source.Label;
+            }
+            else row.Cells[5].Value=label;
+            row.Cells[5].ToolTipText=label+" · "+tag+m.Name.Trim();
             row.Cells[5].Style.Padding=new Padding(5,0,0,0);
             row.Cells[5].Style.ForeColor=row.Cells[5].Style.SelectionForeColor=source.Ink;
             for (int i=2;i<=3;i++)
             {
                 row.Cells[i].ReadOnly = !m.Editable;
-                row.Cells[i].ToolTipText = m.Editable ? "Leave blank for no limit" : "No numeric range";
+                row.Cells[i].ToolTipText = m.Editable ? "Type any search threshold, even outside the item's roll range. Leave blank for no limit." : "No numeric range";
             }
         }
     }
 
     void WireEvents()
     {
-        CellEndEdit+=(_,e)=>{
-            if(e.RowIndex<0 || e.ColumnIndex is not (2 or 3)) return;
-            var m=mods[e.RowIndex];
-            var cell=Rows[e.RowIndex].Cells[e.ColumnIndex];
-            if(m.Low is decimal lo && m.High is decimal hi && lo<hi &&
-               decimal.TryParse(cell.Value?.ToString()?.Replace(',','.'),System.Globalization.NumberStyles.Float,
-                   System.Globalization.CultureInfo.InvariantCulture,out var number) && (number<lo || number>hi))
-                cell.Value=Math.Clamp(number,lo,hi).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        };
         CellValueChanged += (_,e) =>
         {
             if (e.RowIndex>=0 && e.ColumnIndex is >=0 and <=3) InvalidateCell(4,e.RowIndex);
@@ -282,10 +279,12 @@ sealed class FilterGrid : DataGridView
         drag=null;
         // Reapplying filters reparses compact OCR text without its Alt intervals.
         values=values.Select(m=>{
-            if(m.Low!=null || m.Roll==null) return m;
-            var prior=mods.FirstOrDefault(p=>p.Name==m.Name && p.Tag==m.Tag && p.Low!=null &&
+            if(m.Roll==null) return m;
+            var prior=mods.FirstOrDefault(p=>p.Index==m.Index && p.Name==m.Name && p.Tag==m.Tag &&
                 p.Roll!=null && Math.Abs(p.Roll.Value-m.Roll.Value)<=0.5m);
-            return prior==null ? m : m with {Roll=prior.Roll,Low=prior.Low,High=prior.High,DecimalRoll=prior.DecimalRoll};
+            if(prior==null) return m;
+            m=m with {Tiers=m.Tiers??prior.Tiers};
+            return m.Low!=null || prior.Low==null ? m : m with {Roll=prior.Roll,Low=prior.Low,High=prior.High,DecimalRoll=prior.DecimalRoll};
         }).ToArray();
         if (!mods.SequenceEqual(values))
         {
