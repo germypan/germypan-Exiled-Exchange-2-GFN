@@ -359,12 +359,14 @@ internal sealed partial class BridgeWindow
             if (string.IsNullOrWhiteSpace(text)) { copyStatus="Empty copy"; return; }
             var item=Item.Parse(text);
             if (item==null) { copyStatus="Invalid item"; return; }
-            copying=false;
             if (!AutoLookup.Matches(copyTarget,item))
             {
+                if(copyTarget==ScanTarget.Currency) { copyStatus="Other item"; return; }
+                copying=false;
                 WrongTarget(copyTarget,Cursor.Position);
                 return;
             }
+            copying=false;
             SetOcrState("Item received",Skin.Gold);
             Current.Add(item);
             RefreshItem();
@@ -403,9 +405,9 @@ internal sealed partial class BridgeWindow
             inventory.Close();
             if (target == ScanTarget.Currency) return;
         }
-        if (target == ScanTarget.Currency)
+        if (target == ScanTarget.Currency && mode!=GameClient.Local)
         {
-            if (await TryInventory(window,native:mode==GameClient.Local)) return;
+            if (await TryInventory(window)) return;
             if (closing || !automatic.Checked || game!=window || GameInput.Active!=window) return;
         }
         if (mode != GameClient.Local)
@@ -416,6 +418,16 @@ internal sealed partial class BridgeWindow
         copyTarget = target;
         copying = true;
         var stamp = ++copyTime;
+        // A visible stash icon must never take precedence over a fresh native copy.
+        async Task<bool> GridFallback()
+        {
+            if(target!=ScanTarget.Currency) return false;
+            if(closing || !automatic.Checked || stamp!=copyTime || game!=window ||
+               GameInput.Active!=window || mode!=GameClient.Local) return true;
+            copying=false;
+            return await TryInventory(window,native:true) || closing || stamp!=copyTime ||
+                   GameInput.Active!=window || game!=window || !automatic.Checked;
+        }
         try
         {
             if (closing || !automatic.Checked || game != window || !copying || stamp != copyTime) return;
@@ -423,6 +435,7 @@ internal sealed partial class BridgeWindow
             copyStatus = "No copy";
             if (sequence==0 || !GameInput.CopyOnce(window,key))
             {
+                if(await GridFallback()) return;
                 SetOcrState(sequence==0 ? "Clipboard busy" : "Input blocked",Color.OrangeRed);
                 Present("Could not send Ctrl+C. Release other keys and run both apps at the same privilege level.",cursor);
                 return;
@@ -434,9 +447,12 @@ internal sealed partial class BridgeWindow
             {
                 await Task.Delay(45);
                 MonitorGame();
+                if(copyStatus=="Other item") break;
             }
             if (copying && !closing && automatic.Checked && stamp == copyTime)
             {
+                if(await GridFallback()) return;
+                if(copyStatus=="Other item") { WrongTarget(target,cursor); return; }
                 SetOcrState(copyStatus,Color.OrangeRed);
                 var reason=copyStatus switch
                 {
@@ -688,7 +704,10 @@ internal sealed partial class BridgeWindow
                 {
                     if (mode==GameClient.Local && !item.FromScreen && item.IsCommodity)
                     {
-                        var values=await prices.Native(item,league,token);
+                        // A stalled exchange feed must not block the trade fallback indefinitely.
+                        using var estimateTimeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+                        estimateTimeout.CancelAfter(TimeSpan.FromSeconds(12));
+                        var values=await prices.Native(item,league,estimateTimeout.Token);
                         if (!Fresh()) return;
                         if (values.TryGetValue(prices.Unit,out price) && results is {IsDisposed:false} panel)
                         {

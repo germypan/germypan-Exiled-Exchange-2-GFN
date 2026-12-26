@@ -1,4 +1,6 @@
-# OrbScope · Prezzi PoE2 — 0.6.31
+# OrbScope · Prezzi PoE2 — 0.6.32
+
+Sul client nativo punta una valuta per valutarne lo stack. Per tutta la griglia, sposta il cursore fuori dagli oggetti prima di premere la scorciatoia Currency.
 
 Usa **Catalog** per cercare tra 4.445 voci per nome, base o categoria. Seleziona **Fragments** per frammenti e chiavi. **Search prices** cerca nella lega selezionata senza filtri sulle mod.
 

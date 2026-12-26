@@ -27,6 +27,7 @@
 | 0.6.8 | Scorciatoie | Due tasti distinti per oggetti e valute con controllo della categoria prima della ricerca. |
 | 0.6.16 | Overlay e profili di gioco | Prezzi sulle icone, conversione F6, guida, configurazione iniziale e lettura dei frammenti. |
 | 0.6.17 | Tasti locali separati | F2 e F3 configurabili per PoE2 e Steam. Verifica in partita da completare. |
+| 0.6.32 | Currency native | Priorità allo stack puntato, icone e installer Windows. |
 | 0.6.31 | Catalogo | 4.445 voci Trade, filtro Fragments e 14 categorie di mercato. |
 | 0.6.30 | Trade e intervalli | Link EE2, età degli annunci e barre dei modificatori. |
 | 0.6.29 | Interfaccia e OCR | Impostazioni immediate, barra personalizzabile, icone integrate e lettura con Alt. |

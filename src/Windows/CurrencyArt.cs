@@ -13,9 +13,13 @@ internal static class CurrencyArt
     static Dictionary<string,Bitmap> Load()
     {
         var result=new Dictionary<string,Bitmap>();
-        foreach(var unit in Market.Units)
+        const string prefix="OrbScope.currency.";
+        var assembly=typeof(CurrencyArt).Assembly;
+        foreach(var resource in assembly.GetManifestResourceNames())
         {
-            using var stream=typeof(CurrencyArt).Assembly.GetManifestResourceStream("OrbScope.currency."+unit+".png");
+            if(!resource.StartsWith(prefix,StringComparison.Ordinal) || !resource.EndsWith(".png",StringComparison.Ordinal)) continue;
+            var unit=resource[prefix.Length..^4];
+            using var stream=assembly.GetManifestResourceStream(resource);
             if(stream==null) continue;
             using var original=new Bitmap(stream);
             result[Market.Label(unit)]=new Bitmap(original);
@@ -23,7 +27,8 @@ internal static class CurrencyArt
         return result;
     }
 
-    static readonly Regex Units=new(@"(?<![\w])(Div|Ex|C)(?![\w])");
+    static readonly Regex Units=new(@"(?<!\w)("+
+        string.Join("|",images.Keys.Select(Regex.Escape))+@")(?!\w)");
     internal static bool Draw(Graphics g,string value,Font font,Color color,Rectangle bounds,bool center=false,bool fit=false,bool? preview=null)
     {
         if(!(preview??enabled) || !Units.Matches(value).Any(m=>images.ContainsKey(m.Value)) || bounds.Width<5) return false;

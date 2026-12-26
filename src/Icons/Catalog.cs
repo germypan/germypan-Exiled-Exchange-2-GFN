@@ -19,10 +19,14 @@ public sealed class Source : IDisposable
     })
     { Timeout = TimeSpan.FromSeconds(18) };
     readonly ConcurrentDictionary<Uri, SKColor[]> cached = new();
-    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.31 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.32 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
 
     async Task<byte[]> Get(Uri uri, int limit, CancellationToken cancel)
     {
+        // ResponseHeadersRead stops the HTTP timeout when the headers arrive.
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        deadline.CancelAfter(http.Timeout);
+        cancel=deadline.Token;
         using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancel);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException();
@@ -44,9 +48,9 @@ public sealed class Source : IDisposable
     public Task<byte[]> IconBytes(Uri uri,CancellationToken token) =>
         Market.Allowed(uri) ? Get(uri,512_000,token) : throw new InvalidDataException("Invalid icon URL");
 
-    public async Task<Catalog> CurrencyOnly(string league,CancellationToken token)
+    public async Task<Catalog> CurrencyOnly(string league,CancellationToken token,bool fragments=false)
     {
-        var path="economy/exchange/current/overview?league="+Uri.EscapeDataString(league)+"&type=Currency";
+        var path="economy/exchange/current/overview?league="+Uri.EscapeDataString(league)+"&type="+(fragments?"Fragments":"Currency");
         var entries=Market.Parse(Encoding.UTF8.GetString(await Json(path,token)));
         return new(league,DateTimeOffset.UtcNow,[],0,[],entries.ToArray());
     }

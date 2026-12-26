@@ -36,11 +36,11 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.31**
+**Novità della 0.6.32**
 
-- Apri **Catalog** per cercare fra 4.445 voci per nome, base o categoria. La ricerca manuale usa la lega selezionata e non applica filtri sulle mod.
-- **Fragments** raccoglie 44 frammenti, chiavi e oggetti di accesso.
-- Le stime coprono 14 categorie di mercato. I prezzi dipendono dalla disponibilità degli scambi.
+- Nella modalità nativa punta una valuta per leggerne il prezzo. Sposta il cursore fuori dagli oggetti per valutare la griglia.
+- Ricerca dedicata per i frammenti e recupero più rapido se mancano quotazioni.
+- Dieci icone per le valute, nuova icona di OrbScope e installer Windows x64 opzionale. Chiudi OrbScope prima di eseguire il Setup.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

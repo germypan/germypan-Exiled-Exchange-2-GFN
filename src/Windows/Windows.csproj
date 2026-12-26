@@ -6,11 +6,12 @@
     <WindowsSdkPackageVersion>10.0.19041.56</WindowsSdkPackageVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>OrbScope</AssemblyName>
+    <ApplicationIcon>OrbScope.ico</ApplicationIcon>
     <Product>OrbScope</Product>
     <Title>OrbScope · Prezzi PoE2</Title>
     <Description>Prezzi per Path of Exile 2 su GeForce NOW con motore di ricerca integrato.</Description>
-    <Version>0.6.31</Version>
-    <FileVersion>0.6.31.0</FileVersion>
+    <Version>0.6.32</Version>
+    <FileVersion>0.6.32.0</FileVersion>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -26,6 +27,7 @@
     <Compile Include="../../tests/ScreenTests.cs" Link="ScreenTests.cs" />
     <EmbeddedResource Include="Generated/node.exe" LogicalName="OrbScope.node.exe" />
     <EmbeddedResource Include="Generated/engine.js" LogicalName="OrbScope.engine.js" />
+    <EmbeddedResource Include="CurrencyImages/*.png" LogicalName="OrbScope.currency.%(Filename).png" />
     <EmbeddedResource Include="../../upstream/ee2/renderer/public/images/divine.png" LogicalName="OrbScope.currency.divine.png" />
     <EmbeddedResource Include="../../upstream/ee2/renderer/public/images/exa.png" LogicalName="OrbScope.currency.exalted.png" />
     <EmbeddedResource Include="../../upstream/ee2/renderer/public/images/chaos.png" LogicalName="OrbScope.currency.chaos.png" />

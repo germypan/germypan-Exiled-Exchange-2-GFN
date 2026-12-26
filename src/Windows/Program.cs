@@ -458,13 +458,18 @@ internal sealed partial class BridgeWindow : Form
             new("Chaos Orb",iconUri,new() { ["exalted"]=3m })]);
         var stackItem=Item.Parse("Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 12/20\n")!;
         var native=QuickPrices.StackPrices(mock,stackItem);
+        var later=mock.Updated.AddSeconds(31);
+        if(!QuickPrices.Reusable(mock,"Standard",false,later) ||
+            QuickPrices.Reusable(mock with {Failed=["Fragments"]},"Standard",false,later) ||
+            QuickPrices.Reusable(mock,"Other",false,later) || QuickPrices.Reusable(mock,"Standard",true,later))
+            throw new InvalidOperationException("Currency cache reuse failed.");
         if (!native["exalted"].Contains("×12 = 12 Ex") || !native["chaos"].Contains("×12 = 6 C") ||
             native.ContainsKey("divine") || QuickPrices.StackPrices(mock,stackItem with {Name="Unknown"}).Count!=0)
             throw new InvalidOperationException("Native currency totals failed.");
         using (var canvas=new Bitmap(80,24))
         using (var graphics=Graphics.FromImage(canvas))
         {
-            foreach(var unit in Icons.Market.Units)
+            foreach(var unit in Icons.Market.Units.Concat(new[]{"transmute","regal","aug","alch","vaal","annul","mirror"}))
             {
                 var price="12 "+Icons.Market.Label(unit);
                 bool DrawPrice()=>CurrencyArt.Draw(graphics,price,Font,Color.White,new Rectangle(0,0,80,24),true,true);

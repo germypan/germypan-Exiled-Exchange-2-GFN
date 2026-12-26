@@ -4,6 +4,7 @@ namespace Gfn;
 
 internal static class Skin
 {
+    static readonly Icon? AppIcon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     internal static Color Ink, Panel, Edge, Gold, Muted, Accent, Button, Highlight;
     internal static readonly Color Text = Color.FromArgb(239,231,214);
     static Skin() => Select("Obsidian");
@@ -31,6 +32,7 @@ internal static class Skin
 
     internal static void Apply(Control root)
     {
+        if(root is Form window && AppIcon!=null) window.Icon=AppIcon;
         if(root is Form form && form is not TradeWindow)
         {
             form.HandleCreated-=Caption;

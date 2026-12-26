@@ -9,13 +9,19 @@ sealed class QuickPrices : IDisposable
     Catalog? catalog;
     internal Task<string[]> Leagues(CancellationToken token) => source.GetLeagues(token);
 
+    internal static bool Reusable(Catalog data,string league,bool icons,DateTimeOffset now)
+    {
+        if(data.League!=league || (icons && data.Icons.Length==0)) return false;
+        var partial=data.Failed.Length>0 || (icons && data.Missing>0);
+        return now-data.Updated < (partial ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(10));
+    }
+
     async Task<Catalog> Fetch(string league, bool icons, CancellationToken token)
     {
         await gate.WaitAsync(token);
         try
         {
-            if (catalog is { } data && data.League == league && DateTimeOffset.Now - data.Updated < TimeSpan.FromMinutes(10)
-                && (!icons || data.Icons.Length > 0)) return data;
+            if (catalog is { } data && Reusable(data,league,icons,DateTimeOffset.UtcNow)) return data;
             var fresh = await source.Fetch(league, new Progress<string>(), token, icons);
             token.ThrowIfCancellationRequested();
             return catalog = fresh;
@@ -59,21 +65,23 @@ sealed class QuickPrices : IDisposable
         return ($"{label}: {sum} · poe.ninja · {data.League}", rows.ToArray());
     }
 
-    Catalog? coins;
+    Catalog? coins, fragments;
     internal async Task<Dictionary<string,string>> Native(Item item,string league,CancellationToken token)
     {
-        // A clipboard quote needs neither the icon downloads nor the other six markets.
-        if (!item.IsFragmentOrKey)
+        // Most native copies need a single market, without downloading the icon grid.
+        try
         {
-            try
+            var feed=item.IsFragmentOrKey ? fragments : coins;
+            if(feed==null || !Reusable(feed,league,false,DateTimeOffset.UtcNow))
             {
-                if (coins == null || coins.League!=league || DateTimeOffset.UtcNow-coins.Updated>=TimeSpan.FromMinutes(10))
-                    coins=await source.CurrencyOnly(league,token);
-                var fast=StackPrices(coins,item);
-                if (fast.ContainsKey(Unit)) return fast;
+                feed=await source.CurrencyOnly(league,token,item.IsFragmentOrKey);
+                token.ThrowIfCancellationRequested();
+                if(item.IsFragmentOrKey) fragments=feed; else coins=feed;
             }
-            catch (Exception) when (!token.IsCancellationRequested) { }
+            var fast=StackPrices(feed,item);
+            if (fast.ContainsKey(Unit)) return fast;
         }
+        catch (Exception) when (!token.IsCancellationRequested) { }
         return StackPrices(await Fetch(league,false,token),item);
     }
 
