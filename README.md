@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.28
+# OrbScope · Prezzi PoE2 — 0.6.29
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 

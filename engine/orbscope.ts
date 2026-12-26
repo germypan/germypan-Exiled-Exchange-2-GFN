@@ -1,5 +1,5 @@
 // Adapt the pinned EE2 parser and filter builders, not the Electron UI.
-import { fromScreen, tooltipColumns, type PositionedLine, type Pointer } from './screen'
+import { mergeInspection, fromScreen, tooltipColumns, type PositionedLine, type Pointer } from './screen'
 import { readCrops, type Crop } from './ocr'
 import { init } from '@/assets/data'
 import { parseClipboard } from '@/parser'
@@ -101,18 +101,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
       const other=tooltipColumns(inspection,pointer).map(fromScreen)
         .filter(c=>c && header(c.text)===header(screen!.text))
       if(other.length===1 && other[0]) {
-        const alt=other[0]
-        const fields=['Quality','Item Level','Physical Damage','Elemental Damage','Attacks per Second','Critical Hit Chance']
-        const read=(str:string,k:string)=>str.split('\n').find(l=>l.startsWith(k+': '))
-        if(!fields.some(k=>read(alt.text,k) && read(screen!.text,k) && read(alt.text,k)!==read(screen!.text,k))) {
-          if(alt.ranges.length>screen.ranges.length) screen.ranges=alt.ranges
-          for(const label of fields) {
-            const field=alt.text.split('\n').find(l=>l.startsWith(label+': '))
-            if(!field || screen.text.includes('\n'+label+': ')) continue
-            if(label==='Item Level') screen.text+= '--------\n'+field+'\n'
-            else screen.text=screen.text.replace('--------\n','--------\n'+field+'\n')
-          }
-        }
+        mergeInspection(screen,other[0])
       }
     }
     text=screen.text

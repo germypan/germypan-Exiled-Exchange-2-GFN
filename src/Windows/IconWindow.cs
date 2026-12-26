@@ -28,6 +28,8 @@ sealed class IconWindow : Form
     bool registered;
     internal bool OwnsUnitKey => registered;
     internal Func<bool>? CycleInventoryUnit;
+    internal Action? PriceUnitChanged;
+    internal string? OverlayUnit => layer is {Visible:true,IsDisposed:false} ? Unit : null;
 
     readonly string preferredLeague;
     readonly Func<Rectangle,CancellationToken,Task<SKBitmap>> captureScreen;
@@ -73,7 +75,7 @@ sealed class IconWindow : Form
         list.Columns.Add("Posizione", 95);
         unit.Items.AddRange(new[] { "Divine Orb", "Exalted Orb", "Chaos Orb" });
         unit.SelectedIndex = defaultUnit;
-        unit.SelectedIndexChanged += (_, _) => RefreshPrices();
+        unit.SelectedIndexChanged += (_, _) => { RefreshPrices(); PriceUnitChanged?.Invoke(); };
         league.SelectedIndexChanged += (_, _) => Clear();
         load.Click += async (_, _) => await LoadPrices();
         scan.Click += async (_, _) => await ScanScreen(true);
@@ -181,6 +183,7 @@ sealed class IconWindow : Form
             if (path == null && hits.Length > 0)
             {
                 layer = new PriceLayer(bounds, hits, Unit);
+                layer.VisibleChanged += (_,_)=>PriceUnitChanged?.Invoke();
                 layer.Show();
             }
             RefreshPrices();
@@ -302,6 +305,21 @@ sealed class IconWindow : Form
 
 sealed class PriceLayer : Form
 {
+    OverlayInput? outside;
+    // The form spans the screen. Only the painted badges and total are inside.
+    readonly List<Rectangle> labels = new();
+    internal bool InsideOverlay(Point screen)
+    {
+        var local=PointToClient(screen);
+        foreach(var label in labels) if(label.Contains(local)) return true;
+        return false;
+    }
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        outside?.Dispose();
+        outside=Visible ? OverlayInput.Outside(this,InsideOverlay,Close) : null;
+    }
     readonly Hit[] hits;
     string unit;
     readonly System.Windows.Forms.Timer expiry = new() { Interval = 30000 };
@@ -342,6 +360,7 @@ sealed class PriceLayer : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
+        labels.Clear();
         using var bg = new SolidBrush(Skin.Ink);
         using var text = new SolidBrush(Skin.Gold);
         using var font = new Font("Segoe UI", Math.Clamp(hits[0].Size * .20f, 9, 21), FontStyle.Bold, GraphicsUnit.Pixel);
@@ -353,6 +372,7 @@ sealed class PriceLayer : Form
             int width=(int)Math.Ceiling(e.Graphics.MeasureString(title,heading).Width)+32;
             var panel=new Rectangle((ClientSize.Width-width)/2,ClientSize.Height-52,width,36);
             if (hits.Any(h=>panel.IntersectsWith(new Rectangle(h.X,h.Y,h.Size,h.Size)))) panel.Y=48;
+            labels.Add(panel);
             e.Graphics.FillRectangle(bg,panel);
             e.Graphics.DrawRectangle(Pens.DarkGoldenrod,panel);
             if (!CurrencyArt.Draw(e.Graphics,title,heading,text.Color,panel,true)) e.Graphics.DrawString(title,heading,text,panel,align);
@@ -364,6 +384,7 @@ sealed class PriceLayer : Form
             var r = listings ? new Rectangle(hit.X,hit.Y,hit.Size*2,hit.Size/2)
                 : new Rectangle(hit.X, hit.Y + hit.Size - h, hit.Size, h);
             if (listings) price = price == "—" ? "No rate" : "≈ " + price;
+            labels.Add(r);
             e.Graphics.FillRectangle(bg, r);
             if (CurrencyArt.Draw(e.Graphics,price,font,text.Color,r,true,true)) continue;
             var width = e.Graphics.MeasureString(price, font).Width;
@@ -378,7 +399,7 @@ sealed class PriceLayer : Form
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) expiry.Dispose();
+        if (disposing) { outside?.Dispose(); expiry.Dispose(); }
         base.Dispose(disposing);
     }
 }

@@ -36,11 +36,12 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.28**
+**Novità della 0.6.29**
 
-- **Aggiornamenti automatici** — Chi usa la versione pubblica 0.6.27 deve scaricare questa versione manualmente una volta. OrbScope controlla GitHub all’avvio e ogni sei ore, verifica il download e applica l’aggiornamento alla chiusura normale. Puoi disattivare la funzione in Settings o controllare subito dal menu Updates.
-- **OCR** — Migliorata la lettura di qualità, intervalli dei modificatori e augment quando i dettagli sono visibili.
-- **Filtri** — In Settings puoi avviare la ricerca con tutte le mod deselezionate. Le barre usano gli estremi del modificatore quando disponibili.
+- **Settings** — Le modifiche valide vengono applicate e salvate subito. **Save** mantiene aperto il pannello e **Save and close** lo chiude.
+- **Interfaccia** — Nuovi colori per pulsanti e barra del titolo su Windows 11. Dimensioni e opacità della barra di stato sono indipendenti. La valuta attiva è sempre visibile.
+- **Currency** — Scegli sigle o icone integrate per Divine, Exalted e Chaos. F6 cambia valuta durante la valutazione. Un clic fuori dai prezzi chiude l’overlay.
+- **OCR** — La seconda lettura con Alt recupera proprietà e modificatori compatibili con la prima lettura. I filtri utilizzano il parser di EE2.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

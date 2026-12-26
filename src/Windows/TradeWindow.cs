@@ -174,7 +174,7 @@ sealed class TradeWindow : Form
         filters = new FilterGrid(query.Mods);
         foreach (var scroll in filters.Controls.OfType<ScrollBar>()) ThemeScroll(scroll);
         ThemeScroll(offers);
-        Text = "OrbScope · OCR9 · " + label;
+        Text = "OrbScope · OCR10 · " + label;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -194,7 +194,7 @@ sealed class TradeWindow : Form
         if(query.ScreenText is string captured) {
             var details=new Button {Text="OCR",AutoSize=true};
             details.Click+=(_,_)=> {
-                using var dialog=new Form {Text="OrbScope · OCR9",StartPosition=FormStartPosition.CenterParent,
+                using var dialog=new Form {Text="OrbScope · OCR10",StartPosition=FormStartPosition.CenterParent,
                     Width=680,Height=550,ShowInTaskbar=false};
                 dialog.Controls.Add(new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
                     Dock=DockStyle.Fill,BackColor=Skin.Panel,ForeColor=Skin.Text,Font=Font,
@@ -216,6 +216,8 @@ sealed class TradeWindow : Form
         {
             using var brush = new SolidBrush(Skin.Button);
             e.Graphics.FillRectangle(brush,e.Bounds);
+            if (e.Header!.Text.StartsWith("Value (") &&
+                CurrencyArt.Draw(e.Graphics,e.Header.Text,Font,Skin.Gold,e.Bounds,false,true)) return;
             TextRenderer.DrawText(e.Graphics,e.Header!.Text,Font,e.Bounds,Skin.Gold,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         };
@@ -312,12 +314,13 @@ sealed class TradeWindow : Form
         ApplyCaption();
     }
 
-    void ApplyCaption()
+    void ApplyCaption() => ApplyCaption(this);
+    internal static void ApplyCaption(Form form)
     {
-        if (!IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10,0,22000)) return;
+        if (!form.IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10,0,22000)) return;
         // DWM expects COLORREF. Keep the system caption controls and resize frame.
         void Set(int attribute, int value) =>
-            DwmSetWindowAttribute(Handle,attribute,ref value,sizeof(int));
+            DwmSetWindowAttribute(form.Handle,attribute,ref value,sizeof(int));
         bool contrast = SystemInformation.HighContrast;
         Set(20,contrast ? 0 : 1); // immersive dark mode
         Set(34,contrast ? -1 : ColorTranslator.ToWin32(Skin.Edge));

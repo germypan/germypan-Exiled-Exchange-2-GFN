@@ -23,6 +23,8 @@ sealed class SettingsWindow : Form
     readonly NumericUpDown itemOpacity = new() { Minimum=65, Maximum=100, Increment=1 };
     readonly NumericUpDown opacity = new() { Minimum=65, Maximum=100, Increment=5 };
     readonly NumericUpDown seconds = new() { Minimum=2, Maximum=20 };
+    readonly NumericUpDown barScale = new() { Minimum=60, Maximum=200, Increment=5 };
+    readonly NumericUpDown barOpacity = new() { Minimum=20, Maximum=100, Increment=5 };
     readonly Label error = new() { Tag="accent", TextAlign=ContentAlignment.MiddleLeft };
     readonly string league;
     BarPosition? barLocation;
@@ -36,6 +38,7 @@ sealed class SettingsWindow : Form
         BrowserOcr = browser.Checked, AutoUpdate = autoUpdate.Checked, StartWithoutMods = withoutMods.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation, ItemPanel = itemPanel,
         Theme = palette.SelectedIndex switch { 1 => "Ember", 2 => "Slate", _ => "Obsidian" },
         FullResults = results.SelectedIndex == 0, IconFallback = icons.Checked,
+        BarScale = (int)barScale.Value, BarOpacity = (int)barOpacity.Value,
         ItemOpacity = (int)itemOpacity.Value, Opacity = (int)opacity.Value, Seconds = (int)seconds.Value, Unit = unit.SelectedIndex, CurrencyIcons = pricesAs.SelectedIndex==1, League = league
     };
 
@@ -46,8 +49,10 @@ sealed class SettingsWindow : Form
         return box;
     }
 
+    bool filling;
     void Fill(Preferences p)
     {
+        filling=true;
         key.SelectedIndex = Preferences.Keys.IndexOf(p.Key, StringComparison.Ordinal);
         currencyKey.SelectedIndex = Preferences.Keys.IndexOf(p.CurrencyKey, StringComparison.Ordinal);
         palette.SelectedIndex = p.Theme switch { "Ember"=>1, "Slate"=>2, _=>0 };
@@ -65,7 +70,10 @@ sealed class SettingsWindow : Form
         bar.Checked = p.FloatingBar; barLocation = p.BarLocation; itemPanel = p.ItemPanel;
         top.Checked = p.Pin; hot.Checked = p.Shortcut; icons.Checked = p.IconFallback;
         itemOpacity.Value = p.ItemOpacity;
+        barScale.Value = p.BarScale;
+        barOpacity.Value = p.BarOpacity ?? p.Opacity;
         opacity.Value = p.Opacity; seconds.Value = p.Seconds;
+        filling=false;
     }
 
     internal SettingsWindow(Preferences original, Func<Preferences,bool> save)
@@ -95,7 +103,7 @@ sealed class SettingsWindow : Form
         At(guide,386,76,112,33);
         setup.Click += (_,_)=>{
             using var dialog = new PlaySetup();
-            if(dialog.ShowDialog(this)==DialogResult.OK) Fill(dialog.Configure(Value));
+            if(dialog.ShowDialog(this)==DialogResult.OK) { Fill(dialog.Configure(Value)); Commit(); }
         };
         guide.Click += (_,_)=>{
             using var dialog = new UserGuide(Value);
@@ -117,11 +125,28 @@ sealed class SettingsWindow : Form
         At(itemOpacity,169,280,75);
         At(new Label { Text="Other opacity (%)", TextAlign=ContentAlignment.MiddleLeft, Tag="muted" },258,280,155);
         At(opacity,423,280,75);
-        Row("Notification duration (s)",seconds,319);
-        At(new Label {Text="Prices · F6",TextAlign=ContentAlignment.MiddleLeft,Tag="muted"},22,358,112);
-        At(unit,139,358,148);
-        At(pricesAs,297,358,201);
-        Row("Theme",palette,407);
+        At(new Label { Text="Notification (s)", TextAlign=ContentAlignment.MiddleLeft, Tag="muted" },22,319,145);
+        At(seconds,169,319,75);
+        At(new Label { Text="Status bar size (%)", TextAlign=ContentAlignment.MiddleLeft, Tag="muted" },258,319,162);
+        At(barScale,423,319,75);
+        At(new Label {Text="Currency · F6",TextAlign=ContentAlignment.MiddleLeft,Tag="muted"},22,358,108);
+        At(unit,132,358,132);
+        At(pricesAs,270,358,155);
+        var preview=new Panel();
+        At(preview,429,358,69);
+        preview.Paint += (_,e)=>{
+            if(unit.SelectedIndex<0) return;
+            var sample="12 "+Icons.Market.Label(Icons.Market.Units[unit.SelectedIndex]);
+            if(!CurrencyArt.Draw(e.Graphics,sample,Font,Skin.Gold,preview.ClientRectangle,true,true,pricesAs.SelectedIndex==1))
+                TextRenderer.DrawText(e.Graphics,sample,Font,preview.ClientRectangle,Skin.Gold,
+                    TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+        };
+        unit.SelectedIndexChanged+=(_,_)=>preview.Invalidate();
+        pricesAs.SelectedIndexChanged+=(_,_)=>preview.Invalidate();
+        At(new Label {Text="Theme",TextAlign=ContentAlignment.MiddleLeft,Tag="muted"},22,407,58);
+        At(palette,82,407,162);
+        At(new Label {Text="Bar opacity (%)",TextAlign=ContentAlignment.MiddleLeft,Tag="muted"},258,407,162);
+        At(barOpacity,423,407,75);
         At(top,22,445,239);
         At(bar,266,445,232);
         At(icons,22,478,242);
@@ -132,23 +157,35 @@ sealed class SettingsWindow : Form
         At(withoutMods,22,577,476);
         At(error,22,614,476,34);
         var reset = new Button {Text="Restore defaults"};
-        var cancel = new Button {Text="Cancel", DialogResult=DialogResult.Cancel};
-        var apply = new Button {Text="Save", Tag=true};
-        At(reset,22,658,174,38); At(cancel,252,658,112,38); At(apply,376,658,122,38);
-        AcceptButton = apply; CancelButton = cancel;
+        var apply = new Button {Text="Save"};
+        var finish = new Button {Text="Save and close", Tag=true};
+        At(reset,22,658,154,38); At(apply,222,658,108,38); At(finish,342,658,156,38);
+        AcceptButton = apply;
         hot.CheckedChanged += (_,_) => localItems.Enabled = localCurrency.Enabled = local.Enabled = cloud.Enabled = browser.Enabled = extra.Enabled = key.Enabled = currencyKey.Enabled = hot.Checked;
-        reset.Click += (_,_)=>Fill(new());
-        apply.Click += (_,_) =>
+        reset.Click += (_,_)=>{ Fill(new()); if(Commit()) Skin.Apply(this); };
+        bool Commit()
         {
             if ((localItems.SelectedIndex > 0 && localItems.SelectedIndex == localCurrency.SelectedIndex) || key.SelectedIndex == currencyKey.SelectedIndex)
             {
                 error.Text = "Choose different shortcuts for Items and Currency.";
-                return;
+                return false;
             }
-            if (save(Value)) DialogResult = DialogResult.OK;
-            else error.Text = "Cannot save settings. Check the local folder permissions.";
-        };
+            if (!save(Value)) { error.Text = "Cannot save settings. Check the local folder permissions."; return false; }
+            error.Text="Saved";
+            return true;
+        }
+        apply.Click += (_,_) => Commit();
+        finish.Click += (_,_) => { if(Commit()) DialogResult=DialogResult.OK; };
         Fill(original);
+        error.Text="Changes are saved automatically.";
+        void Changed(object? sender,EventArgs args)
+        {
+            if(filling) return;
+            if(Commit() && sender==palette) Skin.Apply(this);
+        }
+        foreach(var c in Controls.OfType<ComboBox>()) c.SelectedIndexChanged+=Changed;
+        foreach(var c in Controls.OfType<CheckBox>()) c.CheckedChanged+=Changed;
+        foreach(var c in Controls.OfType<NumericUpDown>()) c.ValueChanged+=Changed;
         Skin.Apply(this);
         Paint += (_,e) =>
         {

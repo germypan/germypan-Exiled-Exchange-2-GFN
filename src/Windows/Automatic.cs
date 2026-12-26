@@ -22,11 +22,11 @@ internal sealed partial class BridgeWindow
     long lastAttempt, lastDetection;
     bool loadingLeagues;
 
-    async void RefreshCurrencyArt()
+    void RefreshCurrencyArt()
     {
-        if (closing || selfTest || !IsHandleCreated) return;
-        await CurrencyArt.Configure(preferences.CurrencyIcons,marketLeague.Text,cancel.Token);
-        if (!closing) foreach(Form f in Application.OpenForms) f.Invalidate(true);
+        if (closing || selfTest) return;
+        CurrencyArt.Configure(preferences.CurrencyIcons);
+        foreach(Form f in Application.OpenForms) f.Invalidate(true);
     }
 
     void InitAutomatic()
@@ -133,7 +133,7 @@ internal sealed partial class BridgeWindow
     {
         bool shared=iconWindow is { IsDisposed:false, OwnsUnitKey:true };
         if (!unitRegistered && !shared) unitRegistered=RegisterUnitKey(Handle,UnitKey,0x4000,(uint)Keys.F6);
-        SetOcrState(shared || unitRegistered ? "F6 · " + Icons.Market.Label(prices.Unit) : "F6 busy",Skin.Gold,true);
+        SetOcrState(shared || unitRegistered ? "Currency prices" : "F6 busy",Skin.Gold,true);
     }
 
     bool CycleInventoryUnit()
@@ -152,7 +152,7 @@ internal sealed partial class BridgeWindow
         }
         else inventory!.UpdateUnit(prices.Unit);
         var saved = SavePreferences(preferences with {Unit=Array.IndexOf(Icons.Market.Units,prices.Unit)});
-        SetOcrState(saved ? "F6 · " + Icons.Market.Label(prices.Unit) : "Not saved",Skin.Gold,true);
+        SetOcrState(saved ? "Currency prices" : "Not saved",Skin.Gold,true);
         return true;
     }
 

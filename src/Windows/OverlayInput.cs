@@ -67,14 +67,17 @@ internal sealed class OverlayInput : IDisposable
         });
     }
 
-    internal static OverlayInput Outside(TradeWindow panel)
+    internal static OverlayInput Outside(TradeWindow panel) =>
+        Outside(panel,panel.InsideOverlay,panel.Hide);
+
+    internal static OverlayInput Outside(Form panel, Func<Point,bool> inside, Action dismiss)
     {
         return new OverlayInput(14,(code,message,data)=>{
             if(code==0 && message.ToInt32() is 0x201 or 0x204 or 0x207 or 0x20B &&
                 panel.IsHandleCreated && panel.Visible && panel.Enabled &&
-                !panel.InsideOverlay(new Point(Marshal.ReadInt32(data),Marshal.ReadInt32(data,4))))
+                !inside(new Point(Marshal.ReadInt32(data),Marshal.ReadInt32(data,4))))
                 panel.BeginInvoke(new Action(()=>{
-                    if(!panel.IsDisposed && panel.Visible && panel.Enabled) panel.Hide();
+                    if(!panel.IsDisposed && panel.Visible && panel.Enabled) dismiss();
                 }));
             return CallNextHookEx(IntPtr.Zero,code,message,data);
         });

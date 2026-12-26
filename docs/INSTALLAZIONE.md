@@ -32,3 +32,7 @@ Lo script scarica l'ultima release pubblicata, controlla il digest SHA256 e scom
 OrbScope controlla la release stabile all’avvio e ogni sei ore. Se trova una versione più recente scarica lo ZIP in background, verifica il digest SHA256 pubblicato da GitHub e il manifest interno e controlla la versione di OrbScope.exe. I controlli di integrità non equivalgono a una firma digitale.
 
 Alla chiusura sostituisce il programma e aggiorna il manifest locale, mantenendo impostazioni e una copia OrbScope.exe.previous. Al riavvio è attiva la nuova versione. La cartella deve essere scrivibile. Puoi disattivare il controllo in **Settings → Auto-update from GitHub**. Per avviare il download manualmente usa **Updates → Check and download now**. Se il download viene interrotto, riprova al prossimo avvio.
+
+## Impostazioni
+
+Le modifiche valide si applicano e si salvano subito. **Save** lascia aperto il pannello. **Save and close** salva e chiude. In **Currency · F6** puoi scegliere la valuta e il formato. **Status bar size** e **Bar opacity** regolano la barra di stato.

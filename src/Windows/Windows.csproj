@@ -9,8 +9,8 @@
     <Product>OrbScope</Product>
     <Title>OrbScope · Prezzi PoE2</Title>
     <Description>Prezzi per Path of Exile 2 su GeForce NOW con motore di ricerca integrato.</Description>
-    <Version>0.6.28</Version>
-    <FileVersion>0.6.28.0</FileVersion>
+    <Version>0.6.29</Version>
+    <FileVersion>0.6.29.0</FileVersion>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -26,6 +26,9 @@
     <Compile Include="../../tests/ScreenTests.cs" Link="ScreenTests.cs" />
     <EmbeddedResource Include="Generated/node.exe" LogicalName="OrbScope.node.exe" />
     <EmbeddedResource Include="Generated/engine.js" LogicalName="OrbScope.engine.js" />
+    <EmbeddedResource Include="../../upstream/ee2/renderer/public/images/divine.png" LogicalName="OrbScope.currency.divine.png" />
+    <EmbeddedResource Include="../../upstream/ee2/renderer/public/images/exa.png" LogicalName="OrbScope.currency.exalted.png" />
+    <EmbeddedResource Include="../../upstream/ee2/renderer/public/images/chaos.png" LogicalName="OrbScope.currency.chaos.png" />
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../Bridge/Bridge.csproj" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../Icons/Icons.csproj" /></ItemGroup>

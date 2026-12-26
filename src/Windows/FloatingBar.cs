@@ -13,7 +13,8 @@ internal sealed class FloatingBar : Form
     bool dragging;
     string league = "", status = "", shortcut = "";
     Color dot;
-    string theme = "";
+    string theme = "", currencyLabel = "";
+    bool currencyIcons;
     internal FloatingBar(Action open, Action<BarPosition> moved, Action? scan=null)
     {
         this.open = open;
@@ -25,6 +26,7 @@ internal sealed class FloatingBar : Form
         ShowInTaskbar = false;
         TopMost = true;
         DoubleBuffered = true;
+        ResizeRedraw = true;
         AutoScaleMode = AutoScaleMode.None;
         Font = new Font("Segoe UI", 9);
         Cursor = Cursors.Hand;
@@ -47,20 +49,26 @@ internal sealed class FloatingBar : Form
         base.WndProc(ref m);
     }
 
-    internal void UpdateBar(Preferences p, string selectedLeague, string state, Color indicator, Rectangle work, bool local=false)
+    internal void UpdateBar(Preferences p, string selectedLeague, string state, Color indicator, Rectangle work, bool local=false, string? activeUnit=null)
     {
         var items = local ? Preferences.LocalLabel(p.LocalItemKey,false) : p.Hotkey;
         var currency = local ? Preferences.LocalLabel(p.LocalCurrencyKey,true) : p.CurrencyHotkey;
         var key = !p.Shortcut ? "Hotkey off" : local ? $"{items} / {(p.LocalItemKey==0 && p.LocalCurrencyKey==0 ? "S" : currency)}" : $"{items} / {p.CurrencyKey}";
-        if (theme != p.Theme || selectedLeague != league || status != state || dot != indicator || shortcut != key)
+        var unit = Icons.Market.Label(activeUnit ?? Icons.Market.Units[p.Unit]);
+        if (theme != p.Theme || selectedLeague != league || status != state || dot != indicator || shortcut != key ||
+            unit != currencyLabel || currencyIcons != p.CurrencyIcons)
         {
+            currencyLabel=unit;
+            currencyIcons=p.CurrencyIcons;
             theme = p.Theme; league = selectedLeague; status = state; dot = indicator; shortcut = key;
             var bindings = p.Shortcut ? $"Items: {items} · Currency: {currency}" : shortcut;
-            AccessibleName = $"OrbScope · {league} · {status} · {bindings}";
+            AccessibleName = $"OrbScope · {league} · {status} · {bindings} · F6 · {unit}";
             Invalidate();
         }
         area=work;
-        var size = new Size(Math.Min(work.Width, 488 * DeviceDpi / 96), Math.Min(work.Height, 38 * DeviceDpi / 96));
+        var scale = Math.Min(DeviceDpi / 96d * p.BarScale / 100d,
+            Math.Min(work.Width / 560d, work.Height / 38d));
+        var size = new Size((int)Math.Round(560 * scale), (int)Math.Round(38 * scale));
         if (press == null)
         {
             var location = p.BarLocation?.Place(work,size) ??
@@ -68,7 +76,7 @@ internal sealed class FloatingBar : Form
             var bounds=new Rectangle(location,size);
             if (Bounds!=bounds) Bounds=bounds;
         }
-        double opacity=p.Opacity/100d;
+        double opacity=(p.BarOpacity ?? p.Opacity)/100d;
         if (Opacity!=opacity) Opacity=opacity;
     }
 
@@ -92,13 +100,14 @@ internal sealed class FloatingBar : Form
         {
             if (right>left && !(text.StartsWith("F6 · ") && CurrencyArt.Draw(g,text,font,color,new Rectangle(left,0,right-left,h),true))) TextRenderer.DrawText(g,text,font,new Rectangle(left,0,right-left,h),color,flags);
         }
-        int a=S(115), b=w-S(270), c=w-S(116);
+        int a=S(115), b=w-S(342), c=w-S(188), d=w-S(116);
         Write("OrbScope",brand,Skin.Gold,h,a-S(5));
-        foreach (var x in new[]{a,b,c}) g.DrawLine(edge,x,S(9),x,h-S(9));
+        foreach (var x in new[]{a,b,c,d}) g.DrawLine(edge,x,S(9),x,h-S(9));
         Write(league,small,Skin.Text,a+S(11),b-S(8));
         g.FillEllipse(indicator,b+S(12),h/2-S(4),S(8),S(8));
         Write(status,small,Skin.Text,b+S(27),c-S(6));
-        Write(shortcut,small,Skin.Gold,c+S(11),w-S(7));
+        Write("F6 · "+currencyLabel,small,Skin.Gold,c+S(9),d-S(4));
+        Write(shortcut,small,Skin.Gold,d+S(11),w-S(7));
     }
 
     protected override void OnMouseDown(MouseEventArgs e)

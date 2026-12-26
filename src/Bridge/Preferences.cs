@@ -23,6 +23,8 @@ public sealed record Preferences
     public bool ExtraOcrWindows { get; init; }
     public bool Pin { get; init; }
     public bool FloatingBar { get; init; } = true;
+    public int BarScale { get; init; } = 100;
+    public int? BarOpacity { get; init; }
     public ItemPanelSize? ItemPanel { get; init; }
     public BarPosition? BarLocation { get; init; }
     public bool FullResults { get; init; } = true;
@@ -45,6 +47,8 @@ public sealed record Preferences
         CurrencyKey is { Length: 1 } && Keys.Contains(CurrencyKey[0]) && Key != CurrencyKey &&
         LocalKeys.Contains(LocalItemKey) && LocalKeys.Contains(LocalCurrencyKey) && (LocalItemKey==0 || LocalItemKey!=LocalCurrencyKey) &&
         Theme is "Obsidian" or "Ember" or "Slate" && Opacity is >= 65 and <= 100 &&
+        BarScale is >= 60 and <= 200 &&
+        BarOpacity is null or (>= 20 and <= 100) &&
         ItemOpacity is >= 65 and <= 100 && Seconds is >= 2 and <= 20 && Unit is >= 0 and <= 2 &&
         BarLocation is not { Valid: false } && League is { Length: <= 100 } && !League.Any(char.IsControl);
 

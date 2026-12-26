@@ -1,6 +1,6 @@
 import { magicBasetype } from '@/parser/magic-name'
 import { nameMatcher, distance } from './name-match'
-import { ITEMS_ITERATOR, STATS_ITERATOR } from '@/assets/data'
+import { CLIENT_STRINGS, ITEMS_ITERATOR, STATS_ITERATOR } from '@/assets/data'
 import { tryParseTranslation } from '@/parser/stat-translations'
 import { ModifierType } from '@/parser/modifiers'
 import { parseClipboard } from '@/parser'
@@ -41,6 +41,14 @@ let closest:ReturnType<typeof nameMatcher>
 let modifiers: Map<string,Set<string>>
 function index() {
   if(items) return
+  // Use the same localized labels and capitalization as EE2.
+  for(const [id,label] of Object.entries(CLIENT_STRINGS)) {
+    if(typeof label!=='string' || !label.endsWith(': ')) continue
+    const name=label.slice(0,-2)
+    if(properties.has(key(name)) || id.startsWith('WAYSTONE_') ||
+       ['RUNIC_WARD','RELOAD_SPEED','MAP_TIER','TALISMAN_TIER'].includes(id))
+      properties.set(key(name),name)
+  }
   items=new Map()
   for (const i of ITEMS_ITERATOR('"name":')) {
     // A missing icon does not invalidate a base type. Skip class headings such
@@ -174,14 +182,24 @@ function mod(line:string, fuzzy=false,type=ModifierType.Explicit) {
   if(/^\s*[.,]\d/.test(line)) return
   const id=norm(line)
   const candidates=modifiers.get(id) ?? (fuzzy ? closestModifier(id) : undefined)
-  if(!candidates || candidates.size!==1) return
+  if(!candidates) return
   const values=line.match(/[+-]?\d+(?:\.\d+)?/g)??[]
-  const pattern=[...candidates][0]
-  if(pattern.split('#').length!==values.length+1) return
-  let i=0
-  const value=pattern.replace(/#/g,()=>values[i++])
-  const parsed=tryParseTranslation({string:value,unscalable:false},type)
-  if(parsed && (type===ModifierType.Explicit || parsed.stat.trade.ids?.[type]?.length)) return value
+  const resolved=new Set<string>()
+  for(const pattern of candidates) {
+    // EE2 translations can contain constants alongside editable rolls.
+    // Never replace a literal number or infer a missing digit.
+    let i=0, valid=true
+    const value=pattern.replace(/#|[+-]?\d+(?:\.\d+)?/g,slot=>{
+      const observed=values[i++]
+      if(slot!=='#' && slot!==observed) valid=false
+      return observed??''
+    })
+    if(!valid || i!==values.length) continue
+    const parsed=tryParseTranslation({string:value,unscalable:false},type)
+    if(parsed && (type===ModifierType.Explicit || parsed.stat.trade.ids?.[type]?.length))
+      resolved.add(value)
+  }
+  if(resolved.size===1) return [...resolved][0]
 }
 // A tooltip edge can hide the end of a long line. Only complete a unique
 // dictionary prefix when all numeric positions are already visible.
@@ -317,8 +335,14 @@ export function fromScreen(input:string[]) {
   const unread:string[]=[]
   let missed=0
   for(let n=i+1;n<lines.length;n++) {
-    const rune=/\s+\((?:rune|augment)\)$/i.test(lines[n])
-    const line=lines[n].replace(/\s+\((?:rune|augment)\)$/i,'')
+    const source=lines[n].match(/\s+\((rune|augment|implicit|enchant|fractured|desecrated|crafted|scourge)\)$/i)
+    const tag=source?.[1].toLowerCase()
+    const rune=tag==='rune'||tag==='augment'
+    const line=source?lines[n].slice(0,source.index):lines[n]
+    if(/^(twice corrupted|unmodifiable)$/i.test(line)) {
+      flags.push(line.toLowerCase().replace(/^./,c=>c.toUpperCase()))
+      continue
+    }
     if(unique && affixes.length && /^["'“‘]/.test(line)) break
     if(/^mirrored$/i.test(line)) {flags.push('Mirrored'); continue}
     if(/^sanctified$/i.test(line)) {flags.push('Sanctified'); continue}
@@ -392,7 +416,8 @@ export function fromScreen(input:string[]) {
     }
     const augment=rune && mod(corrected,true,ModifierType.Augment)
     const enchant=rune && !augment && mod(corrected,true,ModifierType.Enchant)
-    const stat=augment ? augment+' (rune)' : enchant ? enchant+' (enchant)' : mod(corrected,true)
+    const tagged=tag && !rune && mod(corrected,true,tag as ModifierType)
+    const stat=tagged ? tagged+' ('+tag+')' : augment ? augment+' (rune)' : enchant ? enchant+' (enchant)' : mod(corrected,true)
     if(!stat) {
       // A long stat can wrap across several screen lines. Consume the next
       // fragment only if the entire translation is an exact dictionary match.
@@ -461,8 +486,10 @@ export function fromScreen(input:string[]) {
       runeLines.push(line+' (rune)')
     else explicitLines.push(line)
   }
-  const sections=[enchantLines,runeLines,implicitLines,explicitLines]
-  const parts=[['Item Class: '+itemClass,'Rarity: '+rarity,name],raw,requirements,sockets,itemLevel,...sections,flags].filter(x=>x.length)
+  const scourge=explicitLines.filter(l=>l.endsWith(' (scourge)'))
+  const sections=[enchantLines,runeLines,implicitLines,scourge,explicitLines.filter(l=>!l.endsWith(' (scourge)'))]
+  const blocks=[raw,requirements,sockets,itemLevel,...sections,flags]
+  const parts=[['Item Class: '+itemClass,'Rarity: '+rarity,name],...blocks.slice(0,-1),...flags.map(f=>[f])].filter(x=>x.length)
   if(parts.length<2 && currency) parts.push(['Stack Size: 1/1'])
   if(parts.length<2) return
   const text=parts.map(x=>x.join('\n')).join('\n--------\n')+'\n'
@@ -474,7 +501,42 @@ export function fromScreen(input:string[]) {
   if(affixes.length && !item.statsByType.length) return
   const stack=lines.slice(i+1).map(l=>l.match(/^Stack Size\s*:\s*(\d+)\s*\/\s*(\d+)$/i)).filter(Boolean)
   const count=stack.length===1 && +stack[0]![1]>0 && +stack[0]![1]<=+stack[0]![2] && +stack[0]![2]<=99999 ? +stack[0]![1] : null
-  return {text,rarity,missed,unread,ranges:observedRolls(input),affixes:affixes.length,apsCorrected,name:base.name,count}
+  return {text,blocks,rarity,missed,unread,ranges:observedRolls(input),affixes:affixes.length,apsCorrected,name:base.name,count}
+}
+
+type ScreenItem=NonNullable<ReturnType<typeof fromScreen>>
+
+// Keep EE2 sections separate. Reject conflicting rolls even on identically
+// named items, and require a shared modifier before importing more affixes.
+export function mergeInspection(main:ScreenItem,alt:ScreenItem) {
+  const shape=(line:string)=>line.includes(':')?line.split(':')[0]:norm(line)
+  const blocks=main.blocks.map(lines=>lines.slice())
+  const mods=main.blocks.slice(4,-1).flat()
+  const shared=alt.blocks.slice(4,-1).flat().some(l=>mods.includes(l))
+  for(const [i,lines] of alt.blocks.entries()) {
+    for(const [position,line] of lines.entries()) {
+      if(blocks[i].includes(line)) continue
+      if(main.blocks[i].some(l=>shape(l)===shape(line))) return
+      if(i>=4 && !shared) continue
+      if(i>=4 && mods.some(l=>l.split(' (')[0]===line.split(' (')[0])) continue
+      const next=lines.slice(position+1).find(l=>blocks[i].includes(l))
+      if(next) blocks[i].splice(blocks[i].indexOf(next),0,line)
+      else blocks[i].push(line)
+    }
+  }
+  const flags=blocks.pop()!
+  const parts=[main.text.split('\n--------\n')[0],...blocks.filter(b=>b.length).map(b=>b.join('\n')), ...flags]
+  const text=parts.join('\n--------\n')+'\n'
+  try {
+    const parsed=parseClipboard(text)
+    if(!parsed.isOk()) return
+    const original=parseClipboard(main.text)._unsafeUnwrap()
+    if(parsed._unsafeUnwrap().statsByType.length<original.statsByType.length) return
+  } catch { return }
+  main.text=text
+  for(const range of alt.ranges) {
+    if(!main.ranges.some(r=>r.name===range.name && r.value===range.value)) main.ranges.push(range)
+  }
 }
 
 // Port of MaxOverlay-POE2 v1.2.1, maxoverlay.py resolve_fullscreen.
@@ -542,7 +604,8 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:
   const rows=input.filter(l=>l.h>0 && l.w>0 && l.text.length<180)
     .map(l=>({...l,cx:l.x+l.w/2,cy:l.y+l.h/2,original:l.text,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
   // A property label and its coloured value can be separate WinRT lines.
-  for(const a of rows.filter(r=>/^(Quality|Physical Damage|Attacks per Second|Critical Hit Chance|Armour|Energy Shield|Evasion Rating|Item Level):$/i.test(r.text))) {
+  for(const a of rows.filter(r=>r.text.endsWith(':') && properties.has(key(r.text)) &&
+    !/^(Elemental Damage|Requires|Stack Size):$/i.test(r.text))) {
     const values=rows.filter(b=>Math.abs(b.cy-a.cy)<a.h*.55 && b.x>=a.x+a.w-2 && b.x-a.x-a.w<a.h*1.6 &&
       /^\+?\d+(?:[.,–—-]\d+)?(?:%|0\/[o0])?$/i.test(b.text))
     if(values.length!==1) continue

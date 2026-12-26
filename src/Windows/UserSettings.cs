@@ -30,18 +30,25 @@ internal sealed partial class BridgeWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    void ApplyPreferences()
+    void ApplyPreferences(Preferences? previous=null)
     {
         engine.Defaults=new SearchOptions(All:!preferences.StartWithoutMods,None:preferences.StartWithoutMods);
         applying = true;
         try
         {
-            UnregisterShortcut();
-            game = IntPtr.Zero;
-            mode = GameClient.None;
-            copying = false;
-            copyTime++;
-            toast?.Close(); toast = null;
+            if(previous==null || previous.Shortcut!=preferences.Shortcut ||
+                previous.Key!=preferences.Key || previous.CurrencyKey!=preferences.CurrencyKey ||
+                previous.LocalItemKey!=preferences.LocalItemKey || previous.LocalCurrencyKey!=preferences.LocalCurrencyKey ||
+                previous.LocalOcr!=preferences.LocalOcr || previous.CloudOcr!=preferences.CloudOcr ||
+                previous.BrowserOcr!=preferences.BrowserOcr || previous.ExtraOcrWindows!=preferences.ExtraOcrWindows)
+            {
+                UnregisterShortcut();
+                game = IntPtr.Zero;
+                mode = GameClient.None;
+                copying = false;
+                copyTime++;
+                toast?.Close(); toast = null;
+            }
             Skin.Select(preferences.Theme);
             Skin.Apply(this);
             TopMost = preferences.Pin;
@@ -50,9 +57,10 @@ internal sealed partial class BridgeWindow
             shortcutStatus.Text = automatic.Checked
                 ? ShortcutHint()
                 : "In-game shortcut disabled.";
-            UpdateBar();
-            RefreshCurrencyArt();
             prices.Unit = Icons.Market.Units[preferences.Unit];
+            if(previous?.Unit!=preferences.Unit && inventory is {IsDisposed:false}) inventory.UpdateUnit(prices.Unit);
+            RefreshCurrencyArt();
+            UpdateBar();
             if (results is { IsDisposed:false }) results.Restyle(preferences);
             if (iconWindow is { IsDisposed:false })
                 iconWindow.Restyle(preferences.Unit);

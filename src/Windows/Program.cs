@@ -149,17 +149,20 @@ internal sealed partial class BridgeWindow : Form
         notice.Tag = "accent";
         notice.TextAlign = ContentAlignment.MiddleLeft;
         showResults.Tag = true;
+        TradeWindow.ThemeScroll(preview);
         InitAutomatic();
         ApplyPreferences();
         settings.Click += (_,_) =>
         {
-            using var dialog = new SettingsWindow(preferences, SavePreferences);
-            var automaticBefore=preferences.AutoUpdate;
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            using var dialog = new SettingsWindow(preferences, next =>
             {
-                ApplyPreferences();
-                if(automaticBefore!=preferences.AutoUpdate) ChangeUpdates();
-            }
+                var previous=preferences;
+                if(!SavePreferences(next)) return false;
+                if(previous!=next) ApplyPreferences(previous);
+                if(previous.AutoUpdate!=next.AutoUpdate) ChangeUpdates();
+                return true;
+            });
+            dialog.ShowDialog(this);
         };
         InitUpdates();
         local.Click += async (_, _) => await Start(null);
@@ -344,6 +347,7 @@ internal sealed partial class BridgeWindow : Form
         if (iconWindow == null || iconWindow.IsDisposed)
         {
             iconWindow = new IconWindow(preferences.Unit,marketLeague.Text,CaptureScreen) { CycleInventoryUnit = CycleInventoryUnit };
+            iconWindow.PriceUnitChanged = UpdateBar;
             iconWindow.Show(this);
         }
         iconWindow.WindowState = FormWindowState.Normal;
@@ -454,6 +458,19 @@ internal sealed partial class BridgeWindow : Form
         if (!native["exalted"].Contains("×12 = 12 Ex") || !native["chaos"].Contains("×12 = 6 C") ||
             native.ContainsKey("divine") || QuickPrices.StackPrices(mock,stackItem with {Name="Unknown"}).Count!=0)
             throw new InvalidOperationException("Native currency totals failed.");
+        using (var canvas=new Bitmap(80,24))
+        using (var graphics=Graphics.FromImage(canvas))
+        {
+            foreach(var unit in Icons.Market.Units)
+            {
+                var price="12 "+Icons.Market.Label(unit);
+                bool DrawPrice()=>CurrencyArt.Draw(graphics,price,Font,Color.White,new Rectangle(0,0,80,24),true,true);
+                CurrencyArt.Configure(true);
+                if(!DrawPrice()) throw new InvalidOperationException("Missing currency icon: "+unit);
+                CurrencyArt.Configure(false);
+                if(DrawPrice()) throw new InvalidOperationException("Currency abbreviations unavailable.");
+            }
+        }
         using (var layer = new PriceLayer(new Rectangle(0,0,320,180),
             [new Icons.Hit(30,30,54,1,[mock.Entries[0]])],"exalted"))
         {
@@ -462,6 +479,10 @@ internal sealed partial class BridgeWindow : Form
             layer.DrawToBitmap(before,layer.ClientRectangle);
             layer.UpdateUnit("chaos");
             layer.DrawToBitmap(after,layer.ClientRectangle);
+            if (!layer.InsideOverlay(layer.PointToScreen(new Point(42,72))) ||
+                !layer.InsideOverlay(layer.PointToScreen(new Point(160,144))) ||
+                layer.InsideOverlay(layer.PointToScreen(new Point(8,8))))
+                throw new InvalidOperationException("Currency overlay click regions failed.");
             if (!Enumerable.Range(0,54*18).Any(i => before.GetPixel(30+i%54,66+i/54) != after.GetPixel(30+i%54,66+i/54)))
                 throw new InvalidOperationException("Currency overlay did not redraw.");
         }
@@ -486,9 +507,9 @@ internal sealed partial class BridgeWindow : Form
         var query = engine.Parse(ring,"Standard",null,default,new SearchOptions(All:true)).GetAwaiter().GetResult();
         if (query.Error != null || query.Mods.Count(m=>m.Enabled) < 2 || !query.Body.GetRawText().Contains("pseudo_total_life"))
             throw new InvalidOperationException("Parser e filtri integrati non disponibili.");
-        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true,StartWithoutMods=true,AutoUpdate=false},_=>true);
+        using var settingsTest = new SettingsWindow(new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarScale=135,BarOpacity=55,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true,StartWithoutMods=true,AutoUpdate=false},_=>true);
         _ = settingsTest.Handle;
-        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true,StartWithoutMods=true,AutoUpdate=false})
+        if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarScale=135,BarOpacity=55,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true,StartWithoutMods=true,AutoUpdate=false})
             throw new InvalidOperationException("Settings mismatch.");
         using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
         estimateTest.UpdateEstimate("Looking up Standard…");
@@ -550,6 +571,18 @@ internal sealed partial class BridgeWindow : Form
         var fragment = Item.Parse("Item Class: Map Fragments\nRarity: Normal\nAncient Crisis Fragment\n--------\nStack Size: 1/10\n");
         if(fragment == null || !AutoLookup.Matches(ScanTarget.Currency,fragment) || AutoLookup.Route(fragment)!=LookupKind.Market)
             throw new InvalidOperationException("Fragment routing failed.");
+        var saves=0;
+        using(var live=new SettingsWindow(new Preferences(),p=>{ saves++; return p.BarOpacity==65; }))
+        {
+            live.Opacity=0;
+            live.Show();
+            live.Controls.OfType<NumericUpDown>().Single(n=>n.Minimum==20).Value=65;
+            if(saves!=1) throw new InvalidOperationException("Settings auto-save failed.");
+            live.Controls.OfType<Button>().Single(b=>b.Text=="Save").PerformClick();
+            if(saves!=2 || live.DialogResult!=DialogResult.None) throw new InvalidOperationException("Save failed.");
+            live.Controls.OfType<Button>().Single(b=>b.Text=="Save and close").PerformClick();
+            if(saves!=3 || live.DialogResult!=DialogResult.OK) throw new InvalidOperationException("Save and close failed.");
+        }
         using var defaultSettings = new SettingsWindow(new Preferences(),_=>true);
         TestScreens(defaultSettings, resultsTest, edited, ring);
         using var icon = new IconWindow();
@@ -582,6 +615,22 @@ internal sealed partial class BridgeWindow : Form
             new Offer(6,"exalted","Sample C","Stone Coil")
         ]),"3 priced listings in Standard.");
         using var sampleBar = new FloatingBar(()=>{},_=>{});
+        var barArea=new Rectangle(0,0,4096,1080);
+        foreach(var percent in new[]{60,100,150,200})
+        {
+            sampleBar.UpdateBar(new Preferences {BarScale=percent,BarLocation=new(1000,1000)},
+                "Standard","OCR ready",Color.Green,barArea);
+            var factor=sampleBar.DeviceDpi/96d*percent/100d;
+            if(!barArea.Contains(sampleBar.Bounds) || Math.Abs(sampleBar.Width-560*factor)>.51 ||
+                Math.Abs(sampleBar.Height-38*factor)>.51)
+                throw new InvalidOperationException("Status bar scaling failed.");
+        }
+        foreach(var unit in Icons.Market.Units)
+        {
+            sampleBar.UpdateBar(new Preferences {BarOpacity=45,Opacity=90},"Standard","OCR ready",Color.Green,barArea,activeUnit:unit);
+            if(Math.Abs(sampleBar.Opacity-.45)>.01 || !sampleBar.AccessibleName!.EndsWith("F6 · "+Icons.Market.Label(unit)))
+                throw new InvalidOperationException("Status bar currency or opacity failed.");
+        }
         sampleBar.UpdateBar(new Preferences(),"Standard","OCR ready",Color.FromArgb(128,197,143),Screen.PrimaryScreen!.WorkingArea);
         if (!sampleBar.TopMost || sampleBar.ShowInTaskbar || !Screen.PrimaryScreen!.WorkingArea.Contains(sampleBar.Bounds) ||
             !sampleBar.AccessibleName!.Contains("Standard · OCR ready · Items: Ctrl+Alt+D · Currency: Ctrl+Alt+S"))

@@ -133,6 +133,13 @@ sealed class QuickPrices : IDisposable
 
 sealed class PriceToast : Form
 {
+    OverlayInput? outside;
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        outside?.Dispose();
+        outside=Visible ? OverlayInput.Outside(this,p=>Bounds.Contains(p),Close) : null;
+    }
     readonly System.Windows.Forms.Timer expiry = new() { Interval = 5500 };
     internal PriceToast(string text, Point cursor, Preferences prefs, Rectangle barBounds)
     {
@@ -172,7 +179,7 @@ sealed class PriceToast : Form
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) expiry.Dispose();
+        if (disposing) { outside?.Dispose(); expiry.Dispose(); }
         base.Dispose(disposing);
     }
 }

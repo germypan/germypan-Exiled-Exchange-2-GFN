@@ -61,7 +61,8 @@ internal sealed partial class BridgeWindow
         else if (mode == GameClient.Browser) text = "Browser OCR";
         else if (mode == GameClient.Cloud) text = "GFN · OCR";
         else if (localClient) text = "Local · OCR";
-        bar.UpdateBar(preferences,league,text,color,primary.WorkingArea,localClient);
+        var activeUnit=inventory is {Visible:true} || nativePrices!=null ? prices.Unit : iconWindow?.OverlayUnit ?? prices.Unit;
+        bar.UpdateBar(preferences,league,text,color,primary.WorkingArea,localClient,activeUnit);
         if (!bar.Visible) bar.Show();
     }
 

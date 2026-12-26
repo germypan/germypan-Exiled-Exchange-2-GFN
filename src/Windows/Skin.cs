@@ -15,12 +15,28 @@ internal static class Skin
         {
             "Ember" => (Hex("190F10"),Hex("281718"),Hex("875044"),Hex("FFBE85"),Hex("CDB5A7"),Hex("E38A61"),Hex("3B2421"),Hex("693428")),
             "Slate" => (Hex("10151C"),Hex("1B232D"),Hex("52657A"),Hex("C5DDF4"),Hex("B7C3D0"),Hex("8EB7D9"),Hex("273445"),Hex("354F65")),
-            _ => (Hex("121213"),Hex("1D1B19"),Hex("725538"),Hex("EFCD8A"),Hex("C4B9A6"),Hex("D99254"),Hex("2B2621"),Hex("513722"))
+            _ => (Hex("111318"),Hex("1A1E25"),Hex("947349"),Hex("FFDA96"),Hex("C2BEBA"),Hex("EDAF64"),Hex("252B34"),Hex("604425"))
         };
+    }
+
+    static void Caption(object? sender,EventArgs e) => TradeWindow.ApplyCaption((Form)sender!);
+    static void DisabledText(object? sender,PaintEventArgs e)
+    {
+        if(sender is not Button {Enabled:false} b || SystemInformation.HighContrast) return;
+        using var fill=new SolidBrush(Panel);
+        e.Graphics.FillRectangle(fill,1,1,b.Width-2,b.Height-2);
+        TextRenderer.DrawText(e.Graphics,b.Text,b.Font,b.ClientRectangle,Muted,
+            TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
     }
 
     internal static void Apply(Control root)
     {
+        if(root is Form form && form is not TradeWindow)
+        {
+            form.HandleCreated-=Caption;
+            form.HandleCreated+=Caption;
+            TradeWindow.ApplyCaption(form);
+        }
         root.ForeColor = Text;
         root.BackColor = Ink;
         foreach (Control c in root.Controls)
@@ -30,10 +46,12 @@ internal static class Skin
             switch (c)
             {
                 case Button b:
+                    b.Paint-=DisabledText;
+                    b.Paint+=DisabledText;
                     b.FlatStyle = FlatStyle.Flat;
                     b.UseVisualStyleBackColor = false;
                     b.FlatAppearance.BorderColor = Edge;
-                    b.FlatAppearance.MouseOverBackColor = Highlight;
+                    b.FlatAppearance.MouseOverBackColor = b.Tag is true ? Color.FromArgb((Highlight.R*3+Accent.R)/4,(Highlight.G*3+Accent.G)/4,(Highlight.B*3+Accent.B)/4) : Highlight;
                     b.FlatAppearance.MouseDownBackColor = Panel;
                     b.BackColor = b.Tag is true ? Highlight : Button;
                     b.ForeColor = b.Tag is true ? Gold : Text;

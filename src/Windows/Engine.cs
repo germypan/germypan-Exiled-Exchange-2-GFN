@@ -86,7 +86,7 @@ sealed class Engine : IDisposable
                 }
                 var native = await ReadPositions(rows,league,token,x,y,target,enhanced,inspection).ConfigureAwait(false);
                 if(enhanced is {Length: > 0} && native.ScreenText==null && !native.Ambiguous && !native.WrongTarget && native.Currencies==null)
-                    native=await ReadPositions(rows,league,token,x,y,target).ConfigureAwait(false);
+                    native=await ReadPositions(rows,league,token,x,y,target,inspection:inspection).ConfigureAwait(false);
                 if (native.Currencies is {Length: > 0} || native.Ambiguous || native.WrongTarget) return native;
                 if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
                     return native with { Ocr = "Windows OCR" };
