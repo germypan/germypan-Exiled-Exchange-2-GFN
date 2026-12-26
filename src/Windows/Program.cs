@@ -615,15 +615,15 @@ internal sealed partial class BridgeWindow : Form
             new Offer(6,"exalted","Sample C","Stone Coil")
         ]),"3 priced listings in Standard.");
         using var sampleBar = new FloatingBar(()=>{},_=>{});
-        var barArea=new Rectangle(0,0,4096,1080);
+        var barArea=Screen.PrimaryScreen!.WorkingArea;
         foreach(var percent in new[]{60,100,150,200})
         {
             sampleBar.UpdateBar(new Preferences {BarScale=percent,BarLocation=new(1000,1000)},
                 "Standard","OCR ready",Color.Green,barArea);
-            var factor=sampleBar.DeviceDpi/96d*percent/100d;
+            var factor=Math.Min(sampleBar.DeviceDpi/96d*percent/100d,Math.Min(barArea.Width/560d,barArea.Height/38d));
             if(!barArea.Contains(sampleBar.Bounds) || Math.Abs(sampleBar.Width-560*factor)>.51 ||
                 Math.Abs(sampleBar.Height-38*factor)>.51)
-                throw new InvalidOperationException("Status bar scaling failed.");
+                throw new InvalidOperationException($"Status bar scaling failed at {percent}% on {barArea}, actual {sampleBar.Bounds}, factor {factor}.");
         }
         foreach(var unit in Icons.Market.Units)
         {
