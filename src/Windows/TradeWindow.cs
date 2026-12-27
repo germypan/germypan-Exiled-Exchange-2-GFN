@@ -12,10 +12,13 @@ sealed class TradeWindow : Form
     internal bool Dismissed {get;private set;}
     internal bool InsideOverlay(Point point) => Bounds.Contains(point) ||
         openMenu is {Visible:true} menu && (menu.Bounds.Contains(point) || menu.Items.OfType<ToolStripMenuItem>().Any(i=>i.HasDropDownItems && i.DropDown.Visible && i.DropDown.Bounds.Contains(point)));
+    bool retiring;
+    bool Inactive => retiring || IsDisposed || Disposing || filters is {IsDisposed:true} or {Disposing:true};
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
-        ages.Enabled=Visible && offers.Columns.Count==5;
+        if(Inactive) return;
+        ages.Enabled=Visible && offers.Parent!=null && !offers.IsDisposed && offers.Columns.Count==5;
         if(ages.Enabled) RefreshAges();
         outside?.Dispose();
         outside=null;
@@ -25,7 +28,17 @@ sealed class TradeWindow : Form
     }
     protected override void Dispose(bool disposing)
     {
-        if(disposing) {outside?.Dispose(); outside=null; ages.Dispose();}
+        if(disposing && !retiring)
+        {
+            retiring=true;
+            revision++;
+            outside?.Dispose();
+            outside=null;
+            ages.Dispose();
+            openMenu?.Dispose();
+            filters.Retire();
+            if(offers.Parent==null) offers.Dispose();
+        }
         base.Dispose(disposing);
     }
     internal event Action<ItemPanelSize>? PanelResized;
@@ -42,7 +55,7 @@ sealed class TradeWindow : Form
 
     void ArrangeRows()
     {
-        if (!itemOverlay || arranging || WindowState==FormWindowState.Minimized) return;
+        if (Inactive || !itemOverlay || arranging || WindowState==FormWindowState.Minimized) return;
         arranging=true;
         try
         {
@@ -66,7 +79,7 @@ sealed class TradeWindow : Form
 
     void FitItems(Rectangle area)
     {
-        if (!itemOverlay || WindowState!=FormWindowState.Normal) return;
+        if (Inactive || !itemOverlay || WindowState!=FormWindowState.Normal) return;
         int fixedWidth=layout.Padding.Horizontal+filters.Margin.Horizontal+Px(20)+
             filters.Columns.Cast<DataGridViewColumn>().Where(c=>c.Index!=1).Sum(c=>c.Width);
         int longest=current.Mods.Select(m=>TextRenderer.MeasureText(m.Name.Trim(),filters.Font).Width).DefaultIfEmpty().Max();
@@ -100,6 +113,7 @@ sealed class TradeWindow : Form
     readonly System.Windows.Forms.Timer ages=new() { Interval=15000 };
     void RefreshAges()
     {
+        if(Inactive || offers.IsDisposed) return;
         var now=DateTimeOffset.UtcNow;
         foreach(ListViewItem row in offers.Items)
             if(row.Tag is Offer offer) row.SubItems[2].Text=offer.Listed(now);
@@ -114,7 +128,7 @@ sealed class TradeWindow : Form
     void SearchMenu(Action<FilterEdit[]?> search)
     {
         var menu = new ContextMenuStrip { BackColor=Skin.Panel, ForeColor=Skin.Gold, ShowImageMargin=false, ShowCheckMargin=true };
-        menu.Closed += (_,_) => { if (!IsDisposed) BeginInvoke(new Action(menu.Dispose)); };
+        menu.Closed += (_,_) => { if (!Inactive && IsHandleCreated) BeginInvoke(new Action(menu.Dispose)); };
         void Choice(string name, bool chosen, SearchOptions next, bool preserve=false)
         {
             var entry = new ToolStripMenuItem(name) { Checked=chosen, Enabled=!chosen };
@@ -320,7 +334,7 @@ sealed class TradeWindow : Form
         };
         filters.CellValueChanged += (_,_) =>
         {
-            if (updating) return;
+            if (Inactive || updating) return;
             revision++;
             dirty = true;
             link=null;
@@ -383,6 +397,7 @@ sealed class TradeWindow : Form
 
     internal void Restyle(Preferences p)
     {
+        if(Inactive) return;
         Skin.Apply(this);
         filters.Restyle();
         preferred=p.ItemPanel;
@@ -393,6 +408,7 @@ sealed class TradeWindow : Form
 
     internal void ShowOverlay(Point cursor, Rectangle bar,IntPtr game=default)
     {
+        if(Inactive) return;
         var area = Screen.FromPoint(cursor).WorkingArea;
         StartPosition = FormStartPosition.Manual;
         overlay=true;
@@ -434,15 +450,18 @@ sealed class TradeWindow : Form
         FitLastColumn();
     }
 
-    internal string MarketWait(int seconds)
+    internal string MarketWait(int seconds,bool limited)
     {
-        var message=seconds>0 ? $"Trade rate limit · retrying automatically in {seconds} s" : "Looking up listings…";
-        if(!IsDisposed) summary.Text=message;
+        var message=seconds<=0 ? "Looking up listings…" : limited
+            ? $"Trade server limit · retrying in {seconds} s"
+            : $"Next request in {seconds} s · automatic pacing";
+        if(!Inactive) summary.Text=message;
         return message;
     }
 
     internal void UpdateEstimate(string message)
     {
+        if(Inactive) return;
         if (estimate.Parent != null)
         {
             estimate.Text = message;
@@ -450,7 +469,7 @@ sealed class TradeWindow : Form
         }
         layout.SuspendLayout();
         layout.Controls.Remove(offers);
-        offers.Dispose();
+        filters.ListingsView=null;
         layout.Controls.Add(estimate,0,4);
         link = null;
         site.Enabled = false;
@@ -468,6 +487,7 @@ sealed class TradeWindow : Form
 
     internal void UpdateResults(Query query, Listings? results, string message)
     {
+        if(Inactive) return;
         updating = true;
         if (results == null)
         {
@@ -487,8 +507,9 @@ sealed class TradeWindow : Form
         site.Enabled = link != null || TradeLink!=null;
         offers.Items.Clear();
         if (results == null) { FitLastColumn(); return; }
+        if(!dirty && results.FromCache) summary.Text="Cached · "+message;
         if (!dirty && results.Offers.FirstOrDefault() is { } first)
-            summary.Text = $"{results.PriceSummary(first,Icons.Market.Label(first.Currency))} · {message}";
+            summary.Text = $"{results.PriceSummary(first,Icons.Market.Label(first.Currency))} · {summary.Text}";
         var now=DateTimeOffset.UtcNow;
         foreach (var offer in results.Offers)
         {

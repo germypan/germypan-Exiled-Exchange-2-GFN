@@ -674,9 +674,10 @@ internal sealed partial class BridgeWindow
         toast?.Close(); toast = null;
         if (!keepWindow)
         {
-            results?.Dispose();
-            results = null;
-            showResults.Enabled = false;
+            var old=results;
+            results=null;
+            showResults.Enabled=false;
+            old?.Dispose();
         }
     }
     CancellationToken BeginSearch(bool keepWindow = false)
@@ -812,7 +813,7 @@ internal sealed partial class BridgeWindow
             }
             var panelForSearch=results;
             var found = await trade.Search(league,query,token,seconds=>{
-                if(Fresh() && panelForSearch==results) notice.Text=panelForSearch.MarketWait(seconds);
+                if(Fresh() && panelForSearch==results) notice.Text=panelForSearch.MarketWait(seconds,trade.ServerLimited);
             });
             if (!Fresh()) return;
             try

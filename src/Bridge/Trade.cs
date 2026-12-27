@@ -37,6 +37,7 @@ public sealed record Listings(string League, string Id, int Total, Offer[] Offer
     public string PriceSummary(Offer first,string label) => Reference(first.Currency) is decimal median
         ? $"Seller median: {median:0.########} {label}"
         : $"First listing: {first.Amount:0.########} {label}";
+    public bool FromCache {get;init;}
     public string[]? RelativeDates {get;init;}
     public string? PageUrl {get;init;}
     public string Link => Trade.Page(League)+"/"+Uri.EscapeDataString(Id);
@@ -49,8 +50,10 @@ public sealed class Trade : IDisposable
     readonly HttpClient http;
     readonly SemaphoreSlim gate = new(1,1);
     readonly TimeProvider clock;
-    DateTimeOffset next, blocked;
-    readonly Dictionary<(string League,string Payload),(DateTimeOffset Until,Listings Value)> recent=new();
+    DateTimeOffset blocked;
+    sealed record SearchPage(string Id,int Total,string[] Ids);
+    readonly Dictionary<(string League,string Payload),(DateTimeOffset Until,SearchPage Value)> searches=new();
+    readonly Dictionary<(string League,string Ids),(DateTimeOffset Until,Offer[] Value)> pages=new();
     TradeError Limited() => new($"Market rate limit. Retry in {Math.Max(1,Math.Ceiling((blocked-clock.GetUtcNow()).TotalSeconds))} s.");
     public Trade(HttpMessageHandler? handler = null, TimeProvider? time = null)
     {
@@ -59,13 +62,42 @@ public sealed class Trade : IDisposable
         {
             UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.37 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.38 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
     readonly Dictionary<HttpMethod,string> policies=new();
-    readonly Dictionary<string,DateTimeOffset> resume=new();
-
+    // EE2 RateLimiter: reserve before dispatch, release each hit independently.
+    // The search gate serializes changes, including replies to cancelled searches.
+    sealed class Window(int capacity,int seconds)
+    {
+        readonly Queue<DateTimeOffset> expires=new();
+        public int Capacity => capacity;
+        public int Free(DateTimeOffset now)
+        {
+            while(expires.Count>0 && expires.Peek()<=now) expires.Dequeue();
+            return capacity-expires.Count;
+        }
+        public DateTimeOffset Ready(DateTimeOffset now) => Free(now)>0 ? now : expires.Peek();
+        public void Reserve(DateTimeOffset now) => expires.Enqueue(now.AddSeconds(seconds));
+        public void Sync(DateTimeOffset now,int used)
+        {
+            // Include traffic seen by the server but not by this process.
+            int missing=Math.Min(used,capacity)-(capacity-Free(now));
+            for(int i=0;i<missing;i++) Reserve(now);
+        }
+    }
+    readonly Dictionary<string,Dictionary<(string,int),Window>> limits=new();
+    Dictionary<(string,int),Window> Rules(HttpMethod method)
+    {
+        var key=policies.GetValueOrDefault(method,method.Method);
+        if(!limits.TryGetValue(key,out var rules))
+            limits[key]=rules=new(){[("initial",5)]=new Window(1,5)};
+        return rules;
+    }
+    DateTimeOffset Ready(HttpMethod method,DateTimeOffset now) =>
+        Rules(method).Values.Select(w=>w.Ready(now)).Append(blocked).Max();
+    public bool ServerLimited => blocked>clock.GetUtcNow();
     void Observe(HttpMethod method,HttpResponseMessage response)
     {
         string Header(string name)=>response.Headers.TryGetValues(name,out var values)?string.Join(",",values):"";
@@ -73,6 +105,8 @@ public sealed class Trade : IDisposable
         if(policy.Length==0) policy=policies.GetValueOrDefault(method,method.Method);
         policies[method]=policy;
         var now=clock.GetUtcNow();
+        var previous=Rules(method);
+        var updated=new Dictionary<(string,int),Window>();
         foreach(var rule in Header("X-Rate-Limit-Rules").Split(',',StringSplitOptions.TrimEntries))
         {
             if(!Regex.IsMatch(rule,@"^[a-zA-Z0-9_-]{1,48}$")) continue;
@@ -85,22 +119,29 @@ public sealed class Trade : IDisposable
                    !int.TryParse(limit[1],out int period) || period<=0 ||
                    !int.TryParse(state[1],out int window) || window!=period ||
                    !int.TryParse(state[0],out int used) || used<0 || !int.TryParse(state[2],out int penalty)) continue;
-                // Space the remaining requests out. At capacity there is no
-                // timestamp for the oldest hit, so allow a full window.
-                var spacing=used>=max ? period+1d : (double)period/(max-used+1d);
-                var until=now.AddSeconds(Math.Max(spacing,penalty>0?penalty+1d:0));
-                if(until>resume.GetValueOrDefault(policy)) resume[policy]=until;
+                if(max>100000 || period>int.MaxValue-2) continue;
+                var key=(rule.ToLowerInvariant(),period);
+                if(!previous.TryGetValue(key,out var bucket) || bucket.Capacity!=max)
+                    bucket=new Window(max,period+2);
+                bucket.Sync(now,Math.Max(1,used));
+                updated[key]=bucket;
+                if(penalty>0 && now.AddSeconds(penalty+2d)>blocked)
+                    blocked=now.AddSeconds(penalty+2d);
             }
         }
+        if(updated.Count>0) limits[policy]=updated;
+        else foreach(var bucket in previous.Values) bucket.Sync(now,1);
     }
 
     async Task<JsonDocument> Send(HttpMethod method,string url,string? payload,CancellationToken token,Action<int>? countdown)
     {
         for(int attempt=0;;attempt++)
         {
-            var until=resume.GetValueOrDefault(policies.GetValueOrDefault(method,method.Method));
-            if(blocked>until) until=blocked;
-            var display=until-clock.GetUtcNow()>TimeSpan.FromSeconds(1);
+            var moment=clock.GetUtcNow();
+            var until=Ready(method,moment);
+            if(method==HttpMethod.Post && Ready(HttpMethod.Get,moment)>until)
+                until=Ready(HttpMethod.Get,moment);
+            var display=until-moment>=TimeSpan.FromMilliseconds(1500);
             while(until-clock.GetUtcNow() is var left && left>TimeSpan.Zero)
             {
                 token.ThrowIfCancellationRequested();
@@ -112,12 +153,15 @@ public sealed class Trade : IDisposable
             if(display) countdown?.Invoke(0);
             using var request=new HttpRequestMessage(method,url);
             if(payload!=null) request.Content=new StringContent(payload,Encoding.UTF8,"application/json");
+            token.ThrowIfCancellationRequested();
+            foreach(var bucket in Rules(method).Values) bucket.Reserve(clock.GetUtcNow());
             using var response=await http.SendAsync(request,token);
             Observe(method,response);
             if(response.StatusCode!=HttpStatusCode.TooManyRequests) return await Decode(response,token);
             var now=clock.GetUtcNow();
             var delay=response.Headers.RetryAfter?.Delta ?? response.Headers.RetryAfter?.Date-now ?? TimeSpan.FromMinutes(1);
-            blocked=now.AddSeconds(Math.Max(5,delay.TotalSeconds)+1);
+            var retry=now.AddSeconds(Math.Max(5,delay.TotalSeconds)+1);
+            if(retry>blocked) blocked=retry;
             if(countdown==null || attempt>0) throw Limited();
         }
     }
@@ -166,42 +210,70 @@ public sealed class Trade : IDisposable
         try
         {
             var now = clock.GetUtcNow();
-            foreach(var key in recent.Where(p=>p.Value.Until<=now).Select(p=>p.Key).ToArray()) recent.Remove(key);
-            if(recent.TryGetValue((league,payload),out var cached)) return cached.Value;
-            var found=await Lookup(league,payload,token,countdown);
-            recent[(league,payload)]=(clock.GetUtcNow().AddSeconds(20),found);
-            return found;
+            foreach(var key in searches.Where(p=>p.Value.Until<=now).Select(p=>p.Key).ToArray()) searches.Remove(key);
+            foreach(var key in pages.Where(p=>p.Value.Until<=now).Select(p=>p.Key).ToArray()) pages.Remove(key);
+            var reused=searches.TryGetValue((league,payload),out var cached);
+            if(!reused)
+            {
+                using var search=await Send(HttpMethod.Post,Api+"search/poe2/"+Uri.EscapeDataString(league),payload,token,countdown);
+                var root=search.RootElement;
+                var page=new SearchPage(Id(root.GetProperty("id"),4096),root.GetProperty("total").GetInt32(),
+                    root.GetProperty("result").EnumerateArray().Take(100).Select(x=>Id(x)).Distinct().ToArray());
+                searches[(league,payload)]=cached=(clock.GetUtcNow().AddMinutes(5),page);
+            }
+            var (id,total,ids)=cached.Value;
+            var offers=new List<Offer>();
+            int fetched=0;
+            foreach(var batch in ids.Chunk(10))
+            {
+                token.ThrowIfCancellationRequested();
+                if(fetched>=20 && Enough(offers)) break;
+                var list=string.Join(',',batch);
+                if(!pages.TryGetValue((league,list),out var chunk))
+                {
+                    var time=clock.GetUtcNow();
+                    if(offers.Count>0 && (Ready(HttpMethod.Get,time)>time.AddMilliseconds(1500) ||
+                        Rules(HttpMethod.Get).Values.Any(w=>w.Capacity>=4 && w.Free(time)<=Math.Max(1,w.Capacity/4)))) break;
+                    try
+                    {
+                        using var results=await Send(HttpMethod.Get,Api+"fetch/"+list+"?query="+id+"&realm=poe2",
+                            null,token,offers.Count==0 ? countdown : null);
+                        pages[(league,list)]=chunk=(clock.GetUtcNow().AddMinutes(5),ReadOffers(results));
+                    }
+                    catch(Exception ex) when(offers.Count>0 && !token.IsCancellationRequested &&
+                        ex is TradeError or HttpRequestException or TaskCanceledException) { break; }
+                }
+                else reused=true;
+                offers.AddRange(chunk.Value);
+                fetched+=batch.Length;
+            }
+            return new(league,id,total,offers.ToArray()){FromCache=reused};
         }
         finally { gate.Release(); }
     }
 
-    async Task<Listings> Lookup(string league,string payload,CancellationToken token,Action<int>? countdown)
+    static bool Enough(List<Offer> offers)
     {
-            var now=clock.GetUtcNow();
-            if (next > now) await Task.Delay(next - now, clock, token);
-            token.ThrowIfCancellationRequested();
-            next = clock.GetUtcNow().AddSeconds(5);
-            using var search = await Send(HttpMethod.Post,Api+"search/poe2/"+Uri.EscapeDataString(league),payload,token,countdown);
-            var root = search.RootElement;
-            var id = Id(root.GetProperty("id"), 4096);
-            var total = root.GetProperty("total").GetInt32();
-            var ids = root.GetProperty("result").EnumerateArray().Take(30).Select(x=>Id(x)).Distinct().ToArray();
-            if (ids.Length == 0) return new(league, id, total, []);
-            var offers = new List<Offer>();
-            foreach(var batch in ids.Chunk(10))
+        var groups=new List<(Offer Row,int Count)>();
+        foreach(var offer in offers)
+        {
+            int index=-1;
+            for(int i=0;i<groups.Count;i++)
             {
-            // Return the prices already collected if another page would
-            // require a long cooldown.
-            if(offers.Count>0 && resume.GetValueOrDefault(policies.GetValueOrDefault(HttpMethod.Get,"GET"))>
-                clock.GetUtcNow().AddSeconds(5)) break;
-            JsonDocument page;
-            try {
-                page=await Send(HttpMethod.Get,Api+"fetch/"+string.Join(',',batch)+"?query="+id+"&realm=poe2",null,token,
-                    offers.Count==0 ? countdown : null);
+                var other=groups[i].Row;
+                if(other.Seller==offer.Seller && (i>=groups.Count-2 ||
+                    (other.Amount==offer.Amount && other.Currency==offer.Currency)))
+                { index=i; break; }
             }
-            catch(Exception ex) when(offers.Count>0 && !token.IsCancellationRequested &&
-                ex is TradeError or HttpRequestException or TaskCanceledException) { break; }
-            using var results=page;
+            if(index<0) groups.Add((offer,1));
+            else groups[index]=(groups[index].Row,groups[index].Count+1);
+        }
+        return groups.Count>=10 && groups.Count(g=>g.Count<=2)>=7;
+    }
+
+    static Offer[] ReadOffers(JsonDocument results)
+    {
+            var offers=new List<Offer>();
             foreach (var row in results.RootElement.GetProperty("result").EnumerateArray().Take(10))
             {
                 if (row.ValueKind != JsonValueKind.Object || (row.TryGetProperty("gone",out var gone) && gone.ValueKind == JsonValueKind.True)
@@ -216,8 +288,7 @@ public sealed class Trade : IDisposable
                     stamp.ValueKind==JsonValueKind.String && stamp.TryGetDateTimeOffset(out var at) ? at : null;
                 offers.Add(new(amount, currency, seller, name,indexed));
             }
-            }
-            return new(league, id, total, offers.ToArray());
+            return offers.ToArray();
     }
     public void Dispose() => http.Dispose();
 }

@@ -36,13 +36,12 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.37**
+**Novità della 0.6.38**
 
-- Min e Max partono dal livello letto per gemme, abilità concesse e bonus ai livelli. Se manca un intervallo reale, la barra mostra una scala di ricerca modificabile.
-- Fino a 30 annunci con scorrimento indipendente. Con almeno cinque venditori nella stessa valuta, il riferimento è la mediana dei loro prezzi minimi. Il simbolo ! indica offerte sotto un terzo della mediana, senza nasconderle.
-- OrbScope tiene conto dei limiti comunicati da Trade, mostra il tempo di attesa e riusa per 20 secondi i risultati delle ricerche identiche.
-- Lettura delle rune nelle ricette con Ctrl+Alt+D e Ctrl+Alt+S. Il client nativo passa alla lettura OCR se gli appunti restano occupati.
-- Aggiunta l’icona di Orb of Chance.
+- OrbScope riutilizza separatamente le ricerche e gli annunci per cinque minuti. La dicitura Cached indica quando sono stati riusati dati recenti.
+- La gestione delle richieste segue i limiti comunicati da Trade e distingue le pause preventive dai blocchi del server. Il conto alla rovescia resta automatico.
+- Le pagine vengono caricate in sequenza, fino a 100 annunci se le offerte sono ripetitive e il limite lo consente.
+- La chiusura dell’overlay interrompe la modifica dei filtri e ignora le risposte tardive per prevenire gli errori FilterGrid.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

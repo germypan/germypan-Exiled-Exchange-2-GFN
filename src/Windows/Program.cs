@@ -562,6 +562,20 @@ internal sealed partial class BridgeWindow : Form
             !estimateTest.EstimateText.Contains("per unit") || !estimateTest.Controls[0].Controls.OfType<Label>().Any(l=>l.Visible && l.Text==estimateTest.EstimateText && l.Height>20))
             throw new InvalidOperationException("Currency estimate overlay failed.");
         estimateTest.Hide();
+        for(int pass=0;pass<4;pass++)
+        {
+            using var transientPanel=new TradeWindow(ring.Label,query,_=>{},itemOverlay:true);
+            transientPanel.Show();
+            var editing=transientPanel.Controls[0].Controls.OfType<FilterGrid>().Single();
+            var editable=editing.Rows.Cast<DataGridViewRow>().First(r=>!r.Cells[2].ReadOnly);
+            editing.CurrentCell=editable.Cells[2];
+            editing.BeginEdit(true);
+            transientPanel.Dispose();
+            transientPanel.UpdateResults(query,null,"Late response");
+            transientPanel.MarketWait(19,false);
+            Application.DoEvents();
+            if(!editing.IsDisposed || editing.ListingsView!=null) throw new Exception("Stale filter grid");
+        }
         using var resultsTest = new TradeWindow(ring.Label,query,_=>{},itemOverlay:true);
         resultsTest.Restyle(new Preferences());
         if (Math.Abs(resultsTest.Opacity-.88)>.001) throw new InvalidOperationException("Item opacity default failed.");

@@ -93,10 +93,23 @@ sealed class FilterGrid : DataGridView, IMessageFilter
 
     int wheelDelta;
     (int Row,int Column) wheelCell;
+    bool retired;
+    internal void Retire()
+    {
+        if(retired || IsDisposed || Disposing) return;
+        retired=true;
+        Application.RemoveMessageFilter(this);
+        ListingsView=null;
+        drag=null;
+        if(!IsHandleCreated) return;
+        ShowCellToolTips=false;
+        if(Capture) Capture=false;
+        if(IsCurrentCellInEditMode) CancelEdit();
+    }
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        Application.AddMessageFilter(this);
+        if(!retired) Application.AddMessageFilter(this);
     }
     protected override void OnHandleDestroyed(EventArgs e)
     {
@@ -107,7 +120,7 @@ sealed class FilterGrid : DataGridView, IMessageFilter
     int listWheel;
     public bool PreFilterMessage(ref Message message)
     {
-        if(message.Msg!=0x20A || !Visible || !Enabled || !IsHandleCreated ||
+        if(message.Msg!=0x20A || retired || IsDisposed || Disposing || !Visible || !Enabled || !IsHandleCreated ||
             Control.FromChildHandle(message.HWnd)?.FindForm()!=FindForm()) return false;
         long packed=message.LParam.ToInt64();
         var screenPoint=new Point(unchecked((short)packed),unchecked((short)(packed>>16)));
@@ -153,7 +166,7 @@ sealed class FilterGrid : DataGridView, IMessageFilter
     {
         CellValueChanged += (_,e) =>
         {
-            if (e.RowIndex>=0 && e.ColumnIndex is >=0 and <=3) InvalidateCell(4,e.RowIndex);
+            if (!retired && !Disposing && !IsDisposed && e.RowIndex>=0 && e.RowIndex<Rows.Count && e.ColumnIndex is >=0 and <=3) InvalidateCell(4,e.RowIndex);
         };
         CurrentCellDirtyStateChanged += (_,_) =>
         {
@@ -292,7 +305,7 @@ sealed class FilterGrid : DataGridView, IMessageFilter
     protected override void OnMouseCaptureChanged(EventArgs e)
     {
         base.OnMouseCaptureChanged(e);
-        if (!Capture && drag is { } d)
+        if (!retired && !Disposing && !IsDisposed && !Capture && drag is { } d && d.Row<Rows.Count)
         {
             drag=null;
             InvalidateCell(4,d.Row);
@@ -344,8 +357,9 @@ sealed class FilterGrid : DataGridView, IMessageFilter
 
     internal void Fill(Mod[] values)
     {
-        CancelEdit();
+        if(retired || Disposing || IsDisposed) return;
         drag=null;
+        CancelEdit();
         // Reapplying filters reparses compact OCR text without its Alt intervals.
         values=values.Select(m=>{
             if(m.Roll==null) return m;
