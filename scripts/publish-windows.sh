@@ -36,12 +36,11 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.38**
+**Novità della 0.6.39**
 
-- OrbScope riutilizza separatamente le ricerche e gli annunci per cinque minuti. La dicitura Cached indica quando sono stati riusati dati recenti.
-- La gestione delle richieste segue i limiti comunicati da Trade e distingue le pause preventive dai blocchi del server. Il conto alla rovescia resta automatico.
-- Le pagine vengono caricate in sequenza, fino a 100 annunci se le offerte sono ripetitive e il limite lo consente.
-- La chiusura dell’overlay interrompe la modifica dei filtri e ignora le risposte tardive per prevenire gli errori FilterGrid.
+- Dopo un errore HTTP 429, OrbScope rispetta il tempo indicato da Trade senza far ripartire inutilmente l’intera finestra di conteggio.
+- Il conto alla rovescia distingue il blocco del server dalla pausa locale e mostra le attese lunghe in minuti e secondi.
+- Quando restano poche richieste disponibili, OrbScope conserva gli annunci già ricevuti e limita il caricamento delle pagine aggiuntive.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

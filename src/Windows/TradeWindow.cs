@@ -450,11 +450,12 @@ sealed class TradeWindow : Form
         FitLastColumn();
     }
 
-    internal string MarketWait(int seconds,bool limited)
+    internal string MarketWait(int seconds,bool limited,string source="Trade")
     {
+        var duration=seconds>=60 ? $"{seconds/60}m {seconds%60:00}s" : $"{seconds}s";
         var message=seconds<=0 ? "Looking up listings…" : limited
-            ? $"Trade server limit · retrying in {seconds} s"
-            : $"Next request in {seconds} s · automatic pacing";
+            ? $"{source} · server pause {duration}"
+            : $"Local pacing · next request in {duration}";
         if(!Inactive) summary.Text=message;
         return message;
     }

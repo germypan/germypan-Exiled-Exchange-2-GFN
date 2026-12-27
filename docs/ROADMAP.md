@@ -27,6 +27,7 @@
 | 0.6.8 | Scorciatoie | Due tasti distinti per oggetti e valute con controllo della categoria prima della ricerca. |
 | 0.6.16 | Overlay e profili di gioco | Prezzi sulle icone, conversione F6, guida, configurazione iniziale e lettura dei frammenti. |
 | 0.6.17 | Tasti locali separati | F2 e F3 configurabili per PoE2 e Steam. Verifica in partita da completare. |
+| 0.6.39 | Trade | Gestione delle attese dopo HTTP 429 e conto alla rovescia in minuti e secondi. |
 | 0.6.38 | Trade e overlay | Cache di cinque minuti, limiti dinamici e chiusura dei filtri durante la modifica. |
 | 0.6.37 | Ricerca e prezzi | Livelli esatti, rune, gestione delle pause Trade, fino a 30 annunci e mediana per venditore. |
 | 0.6.36 | Aggiornamenti | Riavvio automatico da Install and restart. |

@@ -813,7 +813,7 @@ internal sealed partial class BridgeWindow
             }
             var panelForSearch=results;
             var found = await trade.Search(league,query,token,seconds=>{
-                if(Fresh() && panelForSearch==results) notice.Text=panelForSearch.MarketWait(seconds,trade.ServerLimited);
+                if(Fresh() && panelForSearch==results) notice.Text=panelForSearch.MarketWait(seconds,trade.ServerLimited,trade.WaitSource);
             });
             if (!Fresh()) return;
             try

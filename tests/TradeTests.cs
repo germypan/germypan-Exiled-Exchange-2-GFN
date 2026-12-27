@@ -11,6 +11,8 @@ public sealed class TradeTests : HttpMessageHandler
         public override DateTimeOffset GetUtcNow()=>Now;
     }
     bool pages, busyFetch, sameSeller, alternate;
+    bool longWindow;
+    int retrySeconds=5;
     bool throttleOnce, sharedLimit, fetchLimit;
     static readonly string QueryId = "H4sI" + new string('Z',290);
     string search = """{"total":2,"id":"Search123","result":["abc","def"]}""".Replace("Search123",QueryId);
@@ -28,7 +30,12 @@ public sealed class TradeTests : HttpMessageHandler
             if(throttleOnce && requests==1)
             {
                 var response=new HttpResponseMessage(HttpStatusCode.TooManyRequests);
-                response.Headers.RetryAfter=new(TimeSpan.FromSeconds(5));
+                if(longWindow){
+                    response.Headers.Add("X-Rate-Limit-Rules","ip");
+                    response.Headers.Add("X-Rate-Limit-Ip","100:600:60");
+                    response.Headers.Add("X-Rate-Limit-Ip-State","101:600:0");
+                }
+                response.Headers.RetryAfter=new(TimeSpan.FromSeconds(retrySeconds));
                 return response;
             }
             var ok=new HttpResponseMessage(status) { Content=new StringContent(search) };
@@ -142,11 +149,20 @@ public sealed class TradeTests : HttpMessageHandler
         using var retryFetch=new Trade(fetch);
         await retryFetch.Search("Test League",query,default,_=>{});
         check(fetch.requests==3,"trade: ripete solo il fetch dopo 429");
-        var transient=new TradeTests {throttleOnce=true};
+        var actualBlock=new TradeTests {throttleOnce=true,longWindow=true,retrySeconds=550};
+        using var locked=new Trade(actualBlock,new TestClock());
+        using var abort=new CancellationTokenSource();
+        try { await locked.Search("Test League",query,abort.Token,n=>{
+            check(n==551 && locked.ServerLimited,"trade: conserva una pausa reale di 550s con margine");
+            abort.Cancel();
+        }); throw new Exception(); }
+        catch(OperationCanceledException){ check(actualBlock.requests==1,"trade: nessuna richiesta durante il blocco"); }
+        var transient=new TradeTests {throttleOnce=true,longWindow=true};
         using var retry=new Trade(transient);
         var ticks=new List<int>();
         var recovered=await retry.Search("Test League",query,default,ticks.Add);
         check(transient.requests==3 && ticks.First() is >0 and <=6 && ticks.Last()==0 && recovered.Total==2,"trade: ripresa dopo Retry-After");
+        check(retry.WaitSource.Contains("Retry-After"),"trade: fonte della pausa verificata");
         using var stop=new CancellationTokenSource();
         var limit = new TradeTests {status=HttpStatusCode.TooManyRequests};
         using var limited = new Trade(limit);

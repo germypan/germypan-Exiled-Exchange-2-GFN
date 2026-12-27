@@ -74,7 +74,7 @@ internal sealed partial class BridgeWindow
         showResults.Enabled=true;
         OpenResults();
         try {
-            var found=await trade.Search(league,query,token,seconds=>panel.MarketWait(seconds,trade.ServerLimited));
+            var found=await trade.Search(league,query,token,seconds=>panel.MarketWait(seconds,trade.ServerLimited,trade.WaitSource));
             if(!token.IsCancellationRequested && !panel.IsDisposed)
                 panel.UpdateResults(query,found,$"Catalog · {league} · {found.Total:N0} listings · No modifier filters");
         } catch(Exception ex) {

@@ -51,6 +51,7 @@ public sealed class Trade : IDisposable
     readonly SemaphoreSlim gate = new(1,1);
     readonly TimeProvider clock;
     DateTimeOffset blocked;
+    public string WaitSource {get;private set;}="Trade";
     sealed record SearchPage(string Id,int Total,string[] Ids);
     readonly Dictionary<(string League,string Payload),(DateTimeOffset Until,SearchPage Value)> searches=new();
     readonly Dictionary<(string League,string Ids),(DateTimeOffset Until,Offer[] Value)> pages=new();
@@ -62,7 +63,7 @@ public sealed class Trade : IDisposable
         {
             UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.38 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.39 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
@@ -106,6 +107,8 @@ public sealed class Trade : IDisposable
         policies[method]=policy;
         var now=clock.GetUtcNow();
         var previous=Rules(method);
+        var rejected=response.StatusCode==HttpStatusCode.TooManyRequests;
+        var source=method==HttpMethod.Post ? "Search" : "Listings";
         var updated=new Dictionary<(string,int),Window>();
         foreach(var rule in Header("X-Rate-Limit-Rules").Split(',',StringSplitOptions.TrimEntries))
         {
@@ -123,14 +126,20 @@ public sealed class Trade : IDisposable
                 var key=(rule.ToLowerInvariant(),period);
                 if(!previous.TryGetValue(key,out var bucket) || bucket.Capacity!=max)
                     bucket=new Window(max,period+2);
-                bucket.Sync(now,Math.Max(1,used));
+                // A rejected request reports existing traffic, not a new
+                // burst at this instant. Preserve known reservations and
+                // respect Retry-After and all active penalties below.
+                if(penalty==0 && (!rejected || response.Headers.RetryAfter==null)) bucket.Sync(now,Math.Max(1,used));
                 updated[key]=bucket;
                 if(penalty>0 && now.AddSeconds(penalty+2d)>blocked)
+                {
                     blocked=now.AddSeconds(penalty+2d);
+                    WaitSource=source+" · "+rule;
+                }
             }
         }
         if(updated.Count>0) limits[policy]=updated;
-        else foreach(var bucket in previous.Values) bucket.Sync(now,1);
+        else if(!rejected) foreach(var bucket in previous.Values) bucket.Sync(now,1);
     }
 
     async Task<JsonDocument> Send(HttpMethod method,string url,string? payload,CancellationToken token,Action<int>? countdown)
@@ -146,7 +155,9 @@ public sealed class Trade : IDisposable
             {
                 token.ThrowIfCancellationRequested();
                 if(countdown==null && blocked>clock.GetUtcNow()) throw Limited();
-                if(display) countdown?.Invoke((int)Math.Min(int.MaxValue,Math.Ceiling(left.TotalSeconds)));
+                var serverLeft=blocked-clock.GetUtcNow();
+                var remaining=serverLeft>TimeSpan.Zero ? serverLeft : left;
+                if(display) countdown?.Invoke((int)Math.Min(int.MaxValue,Math.Ceiling(remaining.TotalSeconds)));
                 await Task.Delay(left.TotalSeconds>1 ? TimeSpan.FromSeconds(1) : left,clock,token);
             }
             token.ThrowIfCancellationRequested();
@@ -161,7 +172,12 @@ public sealed class Trade : IDisposable
             var now=clock.GetUtcNow();
             var delay=response.Headers.RetryAfter?.Delta ?? response.Headers.RetryAfter?.Date-now ?? TimeSpan.FromMinutes(1);
             var retry=now.AddSeconds(Math.Max(5,delay.TotalSeconds)+1);
-            if(retry>blocked) blocked=retry;
+            if(retry>blocked)
+            {
+                blocked=retry;
+                WaitSource=(method==HttpMethod.Post ? "Search" : "Listings")+
+                    (response.Headers.RetryAfter==null ? " · HTTP 429 fallback" : " · Retry-After");
+            }
             if(countdown==null || attempt>0) throw Limited();
         }
     }
@@ -233,7 +249,7 @@ public sealed class Trade : IDisposable
                 {
                     var time=clock.GetUtcNow();
                     if(offers.Count>0 && (Ready(HttpMethod.Get,time)>time.AddMilliseconds(1500) ||
-                        Rules(HttpMethod.Get).Values.Any(w=>w.Capacity>=4 && w.Free(time)<=Math.Max(1,w.Capacity/4)))) break;
+                        Rules(HttpMethod.Get).Values.Any(w=>w.Capacity>=4 && w.Free(time)<=Math.Max(2,w.Capacity/2)))) break;
                     try
                     {
                         using var results=await Send(HttpMethod.Get,Api+"fetch/"+list+"?query="+id+"&realm=poe2",
