@@ -69,6 +69,31 @@ sealed class Engine : IDisposable
     internal Task<Query> ReadPositions(ScreenLine[] positioned, string league, CancellationToken token, int x=-1, int y=-1, ScanTarget target=ScanTarget.Any, ScreenLine[]? enhanced=null, ScreenLine[]? inspection=null) =>
         Execute<Query>(new { positioned,enhanced,inspection,league,options=Defaults,grouped=true,pointer=new {x,y},target=target.ToString() }, token);
 
+    internal static string? ReadRemnant(ScreenLine[] rows,int x,int y)
+    {
+        static bool Title(string s) => System.Text.RegularExpressions.Regex.IsMatch(s.Trim(),
+            @"^(?:(?:verisium|expedition|runic)\s+)?remnant[s]?$",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var headers=rows.Where(r=>Title(r.Text)).OrderBy(r=>Math.Abs(r.X+r.W/2-x)+Math.Abs(r.Y-y)).ToArray();
+        foreach(var header in headers)
+        {
+            double h=Math.Max(header.H,12), center=header.X+header.W/2;
+            if(Math.Abs(center-x)>h*26 || Math.Abs(header.Y-y)>h*32) continue;
+            var lines=new List<string>();
+            double bottom=header.Y+header.H;
+            foreach(var r in rows.Where(r=>r.Y>=header.Y+header.H*.6 && Math.Abs(r.X+r.W/2-center)<h*13).OrderBy(r=>r.Y))
+            {
+                if(r.Y-bottom>h*2.7 || Title(r.Text)) break;
+                if(r.Text.Trim().Length<3) continue;
+                lines.Add(r.Text.Trim());
+                bottom=Math.Max(bottom,r.Y+r.H);
+            }
+            if(lines.Any(l=>System.Text.RegularExpressions.Regex.IsMatch(l,
+                @"monsters?|excavated|runic|chests?|immune|artifacts?|logbooks?",System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+                return "Expedition · Remnant\n"+string.Join("\n",lines);
+        }
+        return null;
+    }
+
     internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token, ScanTarget target=ScanTarget.Any, SkiaSharp.SKBitmap? early=null)
     {
         try
@@ -88,6 +113,9 @@ sealed class Engine : IDisposable
                     try { inspection=await Task.Run(()=>MaxOverlayOcr.Read(early,token),token).ConfigureAwait(false); }
                     catch (Exception) when (!token.IsCancellationRequested) { /* use primary only */ }
                 }
+                if(target==ScanTarget.Items && (ReadRemnant(rows,x,y) ?? ReadRemnant(enhanced??[],x,y)
+                    ?? ReadRemnant(inspection??[],x,y)) is { } remnant)
+                    return new Query(default,[],null,0,Remnant:remnant);
                 var native = await ReadPositions(rows,league,token,x,y,target,enhanced,inspection).ConfigureAwait(false);
                 if(enhanced is {Length: > 0} && native.ScreenText==null && !native.Ambiguous && !native.WrongTarget && native.Currencies==null)
                     native=await ReadPositions(rows,league,token,x,y,target,inspection:inspection).ConfigureAwait(false);

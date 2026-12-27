@@ -19,7 +19,7 @@ public sealed class Source : IDisposable
     })
     { Timeout = TimeSpan.FromSeconds(18) };
     readonly ConcurrentDictionary<Uri, SKColor[]> cached = new();
-    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.34 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+    public Source() => http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.35 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
 
     async Task<byte[]> Get(Uri uri, int limit, CancellationToken cancel)
     {
@@ -74,9 +74,11 @@ public sealed class Source : IDisposable
         }
         if (entries.Count == 0) throw new InvalidDataException("Nessun dato per questa lega.");
         if (!loadIcons) return new(league, DateTimeOffset.Now, [], 0, failed.ToArray(), entries.ToArray());
-        var groups = entries.GroupBy(q => q.Icon).ToArray();
+        var icons = new ConcurrentBag<Icon>(Bundled(entries));
+        var included=icons.SelectMany(i=>i.Entries).Select(q=>q.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var groups = entries.Where(q=>!included.Contains(q.Name)).GroupBy(q => q.Icon).ToArray();
         if (groups.Length > 1200) throw new InvalidDataException("Catalogo troppo grande.");
-        var icons = new ConcurrentBag<Icon>();
+        int bundled=icons.Count;
         int completed = 0;
         await Parallel.ForEachAsync(groups, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = token },
             async (group, ct) =>
@@ -95,7 +97,42 @@ public sealed class Source : IDisposable
                 if (n % 10 == 0) progress.Report($"Icone: {n} / {groups.Length}");
             });
         if (icons.IsEmpty) throw new InvalidDataException("Nessuna icona caricata.");
-        return new(league, DateTimeOffset.Now, icons.ToArray(), groups.Length - icons.Count, failed.ToArray(), entries.ToArray());
+        return new(league, DateTimeOffset.Now, icons.ToArray(), groups.Length + bundled - icons.Count, failed.ToArray(), entries.ToArray());
     }
+    // The vendor reuses sprites across tiers. Keep every possible name and
+    // never transfer the price of an active tier to an unquoted one.
+    static readonly Lazy<(string[] Names,Uri Url,SKColor[] Pixels)[]> templates=new(()=>
+    {
+        using var stream=typeof(Source).Assembly.GetManifestResourceStream("OrbScope.exchange.json")!;
+        using var data=System.Text.Json.JsonDocument.Parse(stream);
+        return data.RootElement.EnumerateArray().Select(row=>(
+            row.GetProperty("names").EnumerateArray().Select(n=>n.GetString()!).ToArray(),
+            new Uri(row.GetProperty("url").GetString()!),
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte,SKColor>(row.GetProperty("pixels").GetBytesFromBase64().AsSpan()).ToArray()
+        )).ToArray();
+    });
+
+    public static Icon[] Bundled(List<Quote> entries)
+    {
+        var index=entries.ToLookup(q=>q.Name,StringComparer.OrdinalIgnoreCase);
+        var result=new List<Icon>();
+        foreach(var (names,url,pixels) in templates.Value)
+        {
+            var choices=new List<Quote>();
+            foreach(var name in names)
+            {
+                if(index.Contains(name)) choices.AddRange(index[name]);
+                else
+                {
+                    var unknown=new Quote(name,url,new());
+                    entries.Add(unknown);
+                    choices.Add(unknown);
+                }
+            }
+            result.Add(new Icon(pixels,choices.ToArray()));
+        }
+        return result.ToArray();
+    }
+
     public void Dispose() => http.Dispose();
 }

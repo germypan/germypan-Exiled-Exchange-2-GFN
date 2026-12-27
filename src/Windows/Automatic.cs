@@ -202,12 +202,12 @@ internal sealed partial class BridgeWindow
                 catch (Exception) when (!token.IsCancellationRequested) { rows = []; }
                 if (!Active()) return true;
                 // Prefer a named key or fragment tooltip to an ambiguous grid icon.
-                if (rows.Any(r=>IsKeyTitle(r.Text)))
+                if (rows.Any(r=>IsKeyTitle(r.Text) || TradeCatalog.Commodities.Contains(r.Text.Trim())))
                 {
                     var exact=await engine.ReadPositions(rows,league,token,Cursor.Position.X-bounds.X,
                         Cursor.Position.Y-bounds.Y,ScanTarget.Currency);
                     if (!Active()) return true;
-                    if (exact.ScreenText!=null && Item.Parse(exact.ScreenText) is {IsFragmentOrKey:true} key)
+                    if (exact.ScreenText!=null && Item.Parse(exact.ScreenText) is {IsCommodity:true} key)
                     {
                         Current.Clear();
                         Current.Add(key with {FromScreen=true});
@@ -466,6 +466,13 @@ internal sealed partial class BridgeWindow
             {
                 if(await GridFallback()) return;
                 if(copyStatus=="Other item") { WrongTarget(target,cursor); return; }
+                if(target==ScanTarget.Items && GameInput.Active==window && game==window && mode==GameClient.Local &&
+                   copyStatus is "No copy" or "Invalid item" or "Empty copy")
+                {
+                    copying=false;
+                    await ScanTooltip(window,target:target);
+                    return;
+                }
                 SetOcrState(copyStatus,Color.OrangeRed);
                 var reason=copyStatus switch
                 {
@@ -563,6 +570,13 @@ internal sealed partial class BridgeWindow
                 SetOcrState("Currency matched",Color.FromArgb(128,197,143));
                 if (preferences.FullResults) results.ShowOverlay(cursor,BarBounds,OverlayGame);
                 else Present(batch.Summary,cursor);
+                return;
+            }
+            if(query.Remnant is { } remnant)
+            {
+                read=true;
+                SetOcrState("Expedition",Skin.Gold);
+                Present(remnant,cursor);
                 return;
             }
             if (query.WrongTarget)

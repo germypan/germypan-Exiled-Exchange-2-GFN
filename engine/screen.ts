@@ -73,6 +73,8 @@ function index() {
   for(const name of catalog.fragments)
     items.set(key(name),[{name,namespace:'ITEM',craftable:{category:'Currency'}}])
   closest=nameMatcher(items)
+  for(const name of catalog.commodities)
+    items.set(key(name),[{name,namespace:'ITEM',craftable:{category:'Currency'}}])
   // Extra catalog matches must be exact. Keep them out of fuzzy matching.
   for(const row of catalog.items) {
     if(row.disc || row.name || !['currency','gem'].includes(row.category)) continue

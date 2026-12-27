@@ -4,6 +4,10 @@ public static class AutomaticTests
 {
     public static void Run(Action<bool, string> check)
     {
+        var quotes=new List<Gfn.Icons.Quote>();
+        var sprites=Gfn.Icons.Source.Bundled(quotes);
+        check(sprites.Length==683 && quotes.Count==746 && quotes.All(q=>q.Prices.Count==0),"Vendor icons");
+        check(quotes.Any(q=>q.Name=="Waystone (Tier 1)") && quotes.Any(q=>q.Name=="Lavish Wombgift"),"Vendor tiers and Breach");
         check(TradeCatalog.Items.Length==4445 && TradeCatalog.Items.All(entry=>{
             var query=entry.Search().Body.GetProperty("query");
             bool Matches(string field,string value) {
@@ -13,6 +17,10 @@ public static class AutomaticTests
             }
             return Matches("type",entry.Type) && (entry.Name==null ? !query.TryGetProperty("name",out _) : Matches("name",entry.Name));
         }),"catalog queries retain every title and variant");
+        foreach(var name in TradeCatalog.Commodities) {
+            var commodity=Item.Parse($"Item Class: Miscellaneous\nRarity: Normal\n{name}\n--------\nStack Size: 1/10\n");
+            check(commodity is {IsCommodity:true} && AutoLookup.Matches(ScanTarget.Currency,commodity) && AutoLookup.Route(commodity)==LookupKind.Market,name);
+        }
         foreach(var name in TradeCatalog.Fragments) {
             var fragment=Item.Parse($"Item Class: Miscellaneous\nRarity: Normal\n{name}\n--------\nStack Size: 1/10\n");
             check(fragment is {IsFragmentOrKey:true} && AutoLookup.Matches(ScanTarget.Currency,fragment),name);

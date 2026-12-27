@@ -14,7 +14,7 @@ public sealed class Icon
     {
         using var buffer = SKData.CreateCopy(encoded);
         using var codec = SKCodec.Create(buffer) ?? throw new InvalidDataException();
-        if (codec.EncodedFormat != SKEncodedImageFormat.Webp || codec.Info.Width > 512 || codec.Info.Height > 512 ||
+        if (codec.EncodedFormat is not (SKEncodedImageFormat.Webp or SKEncodedImageFormat.Png) || codec.Info.Width > 512 || codec.Info.Height > 512 ||
             codec.Info.Width < 30 || codec.Info.Height < 30 || Math.Abs(codec.Info.Width - codec.Info.Height) > 3)
             throw new InvalidDataException();
         using var bitmap = SKBitmap.Decode(codec) ?? throw new InvalidDataException();

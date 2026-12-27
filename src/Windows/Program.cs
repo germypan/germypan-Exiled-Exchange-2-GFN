@@ -400,6 +400,13 @@ internal sealed partial class BridgeWindow : Form
             throw new InvalidOperationException("OCR: "+recognized.Error+" "+recognized.ScreenText);
         var positioned = new[] { "DOOM LOOP","RUBY RING","RING","ITEM LEVEL: 78","+98 TO MAXIMUM LIFE","+37% TO COLD RESISTANCE" }
             .Select((s,i)=>new ScreenLine(s,330,180+i*45,280,30)).ToArray();
+        ScreenLine[] remnantRows=[new("VERISIUM REMNANT",200,80,180,18),
+            new("Monsters are Immune to Fire Damage",130,112,320,16),
+            new("40% increased Rarity in Excavated Chests",110,148,360,16),
+            new("Stash",250,450,80,16)];
+        var info=Engine.ReadRemnant(remnantRows,290,185);
+        if(info==null || !info.Contains("Immune") || !info.Contains("Chests") || info.Contains("Stash")
+            || Engine.ReadRemnant(remnantRows,1600,180)!=null) throw new Exception("Remnant OCR");
         var byPosition = engine.ReadPositions(positioned,"Standard",default).GetAwaiter().GetResult();
         if (byPosition.ScreenText != recognized.ScreenText)
             throw new InvalidOperationException("Positioned OCR did not select the same tooltip.");

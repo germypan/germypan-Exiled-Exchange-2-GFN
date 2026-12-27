@@ -20,12 +20,13 @@ public sealed record CatalogItem(string Category,string Type,string? Name=null,s
 public static class TradeCatalog
 {
     public static readonly CatalogItem[] Items;
-    public static readonly HashSet<string> Fragments;
+    public static readonly HashSet<string> Fragments, Commodities;
     static TradeCatalog()
     {
         using var stream=typeof(TradeCatalog).Assembly.GetManifestResourceStream("OrbScope.catalog.json")!;
         using var data=JsonDocument.Parse(stream);
         Items=data.RootElement.GetProperty("items").Deserialize<CatalogItem[]>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Commodities=new(data.RootElement.GetProperty("commodities").Deserialize<string[]>()!,StringComparer.OrdinalIgnoreCase);
         Fragments=new(data.RootElement.GetProperty("fragments").Deserialize<string[]>()!,StringComparer.OrdinalIgnoreCase);
     }
 }

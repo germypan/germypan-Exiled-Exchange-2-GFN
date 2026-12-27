@@ -6,6 +6,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="exchange.json" LogicalName="OrbScope.exchange.json" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
   </ItemGroup>
 </Project>

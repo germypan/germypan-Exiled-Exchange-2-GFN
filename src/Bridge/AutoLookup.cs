@@ -8,7 +8,7 @@ public static class AutoLookup
     public static bool Matches(ScanTarget target, Item item) => target switch
     {
         ScanTarget.Items => item.Rarity != "Currency" && !item.IsFragmentOrKey,
-        ScanTarget.Currency => item.Rarity == "Currency" || item.IsFragmentOrKey,
+        ScanTarget.Currency => item.Rarity == "Currency" || item.IsCommodity,
         _ => true
     };
 
@@ -16,7 +16,7 @@ public static class AutoLookup
     public static LookupKind Route(Item item)
     {
         if (item.Language != "en") return LookupKind.Equipment;
-        if (item.IsFragmentOrKey) return LookupKind.Market;
+        if (item.IsCommodity) return LookupKind.Market;
         return item.Rarity switch
         {
             "Currency" or "Gem" or "Divination Card" when item.Label == item.Name => LookupKind.Market,

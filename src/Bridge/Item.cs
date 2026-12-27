@@ -32,7 +32,8 @@ public sealed record Item(string Text, string Name, string Class, string Rarity,
             return null;
         }
     }
-    public bool IsCommodity => Language == "en" && (Rarity == "Currency" || IsFragmentOrKey) && Name == Label;
+    public bool IsCommodity => Language == "en" && (Rarity == "Currency" || IsFragmentOrKey ||
+        (Rarity is "Normal" or "Wombgift" && TradeCatalog.Commodities.Contains(Name))) && Name == Label;
 
     public static Item? Parse(string raw)
     {
@@ -47,7 +48,7 @@ public sealed record Item(string Text, string Name, string Class, string Rarity,
         if (split < 3 || split > 6 || !lines.Skip(split + 1).Any(l => !string.IsNullOrWhiteSpace(l) && l != "--------"))
             return null;
         var names = lines[2..split];
-        if (names.Any(n => string.IsNullOrWhiteSpace(n) || n.Length > 160 || (n.Contains(':') && !TradeCatalog.Fragments.Contains(n)))) return null;
+        if (names.Any(n => string.IsNullOrWhiteSpace(n) || n.Length > 160 || (n.Contains(':') && !TradeCatalog.Commodities.Contains(n)))) return null;
         return new Item(text + "\n", names[^1].Trim(), lines[0][lang.Class.Length..].Trim(),
             lines[1][lang.Rarity.Length..].Trim(), lang.Code, string.Join(" · ", names.Select(x => x.Trim())));
     }

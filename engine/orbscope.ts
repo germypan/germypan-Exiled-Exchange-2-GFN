@@ -123,12 +123,13 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
   if (!text.startsWith("Item Class: ") || !text.includes("\nRarity: ")) return {error:"Incomplete item text."}
   let parsed
   try { parsed=parseClipboard(text) } catch { /* try the exact trade title */ }
-  if (!parsed?.isOk()) {
+  const single=text.split(/\r?\n--------/)[0].split(/\r?\n/)
+  if (!parsed?.isOk() || (single.length===3 && catalog.items.some(e=>e.category==='wombgift' && e.type===single[2]))) {
     const [,rarity,...title]=text.split(/\r?\n--------/)[0].split(/\r?\n/)
     const type=title.at(-1)
     const name=title.length===2 && rarity==='Rarity: Unique' ? title[0] : undefined
     if(type && (title.length===1 || name) &&
-       (catalog.fragments.includes(type) || catalog.items.some(e=>!e.disc && e.type===type && e.name===name)))
+       (catalog.commodities.includes(type) || catalog.items.some(e=>!e.disc && e.type===type && e.name===name)))
       return {body:{query:{status:{option:'any'},type,name,stats:[{type:'and',filters:[]}]},sort:{price:'asc'}},
         mods:[],unknown:0,listing:'any',screenText:screen?.text,catalogOnly:true}
   }
