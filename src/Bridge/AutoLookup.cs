@@ -7,7 +7,7 @@ public static class AutoLookup
 {
     public static bool Matches(ScanTarget target, Item item) => target switch
     {
-        ScanTarget.Items => item.Rarity != "Currency" && !item.IsFragmentOrKey,
+        ScanTarget.Items => (item.Rarity != "Currency" && !item.IsFragmentOrKey) || (item.IsCommodity && TradeCatalog.Runes.Contains(item.Name)),
         ScanTarget.Currency => item.Rarity == "Currency" || item.IsCommodity,
         _ => true
     };
@@ -24,6 +24,10 @@ public static class AutoLookup
             _ => LookupKind.Unsupported
         };
     }
+
+    public static bool NeedsNativeOcr(ScanTarget target,string status) =>
+        target is ScanTarget.Items or ScanTarget.Currency &&
+        status is "Clipboard busy" or "Other clipboard" or "No copy" or "Invalid item" or "Empty copy";
 
     public static bool IsFresh(uint before, uint after) => before != after && after != 0;
     // Some Windows clipboard writes have no owner HWND. Reject a known foreign owner.

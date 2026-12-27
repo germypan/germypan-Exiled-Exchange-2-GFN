@@ -106,7 +106,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
     // Resolve the pointed tooltip first. A shortcut must never select a different item
     // elsewhere on the screen just because its class matches the requested mode.
     const currency = screen.rarity==='Currency'
-    if ((target==='Items' && currency) || (target==='Currency' && !currency))
+    if ((target==='Items' && currency && !catalog.runes.includes(screen.name)) || (target==='Currency' && !currency))
       return {error:'Wrong shortcut for this tooltip.',wrongTarget:true}
     // Never combine adjacent items. Require the exact parsed title, base,
     // rarity, and agreement on the visible rolls before using Alt metadata.
@@ -135,6 +135,11 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
   }
   if (!parsed?.isOk()) return {error:'Unrecognized item. Set PoE2 to English and press Ctrl+Alt+D.'}
   const item = parsed._unsafeUnwrap()
+  // Only a standalone gem's Level line, never Requires or Item Level.
+  if(grouped && /^Rarity: Gem\r?$/m.test(text)) {
+    const level=Number(text.match(/^Level:\s*(\d{1,2})\b/im)?.[1])
+    if(level>0 && level<=40) item.gemLevel=level
+  }
   const listing=options?.listing ?? 'securable'
   const range=options?.range ?? 10
   if(!['securable','available','online','any'].includes(listing) ||
@@ -206,6 +211,13 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
     if(!filters.awardedAscendancyPoints)
       details('areaLevel','Area Level: #',item.areaLevel,'misc_filters','area_level')
 
+    for(const s of stats) {
+      if(!s.roll || !Number.isInteger(s.roll.value) || s.roll.value<1) continue
+      const bonus=/# to (?:the )?level of .*?(skills?|gems?)\b/i.test(s.text)
+      if(!bonus && fields.get(s)?.key!=='gemLevel' && !(s.tag==='skill' && /level #/i.test(s.text))) continue
+      s.roll.min=s.roll.max=s.roll.value
+      if(!options?.none) s.disabled=false
+    }
     const classes=['property','rune','enchant','implicit','explicit','variant','corrupted','pseudo']
     const rank=(s:StatFilter)=>{
       const tag=s.tag==='added-rune'?'rune':s.tag??'explicit'
@@ -242,7 +254,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
       if(groups[group]?.filters) delete groups[group].filters[field]
       continue
     }
-    if(!edits && groups[group]?.filters?.[field]) continue
+    if(!edits && field!=='gem_level' && groups[group]?.filters?.[field]) continue
     const bucket=groups[group]??={filters:{}}
     bucket.filters[field]={min:row.roll?.min,max:row.roll?.max}
   }

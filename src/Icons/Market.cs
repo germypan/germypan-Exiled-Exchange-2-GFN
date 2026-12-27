@@ -91,6 +91,7 @@ public static class Market
         "alch" or "alchemy" => "Alch",
         "aug" or "augmentation" => "Aug",
         "transmute" or "transmutation" => "Trans",
+        "chance" or "orb of chance" => "Chance",
         "regal" => "Reg",
         "vaal" => "Vaal",
         "annul" or "annulment" => "Annul",

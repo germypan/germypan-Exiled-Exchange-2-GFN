@@ -90,7 +90,7 @@ sealed class TradeWindow : Form
     readonly FlowLayoutPanel buttons;
     readonly Button dismiss = new() { Text="Hide", AutoSize=true };
     internal string EstimateText => estimate.Text;
-    readonly ListView offers = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+    readonly ListView offers = new() { Scrollable=true,ShowItemToolTips=true,Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
     readonly PriceLabel summary = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
     readonly Button apply = new() { Text = "Apply filters", AutoSize = true };
     readonly Button site = new() { Text = "Open trade", AutoSize = true };
@@ -184,7 +184,7 @@ sealed class TradeWindow : Form
         Options=defaults??new();
         this.itemOverlay = itemOverlay;
         unread=(query.Unread??[]).Select(line=>new Mod(-1,line,false,null,null,Tag:"unread")).ToArray();
-        filters = new FilterGrid(query.Mods);
+        filters = new FilterGrid(query.Mods) { ListingsView=offers };
         foreach (var scroll in filters.Controls.OfType<ScrollBar>()) ThemeScroll(scroll);
         ThemeScroll(offers);
         Text = "OrbScope · OCR10 · " + label;
@@ -434,6 +434,13 @@ sealed class TradeWindow : Form
         FitLastColumn();
     }
 
+    internal string MarketWait(int seconds)
+    {
+        var message=seconds>0 ? $"Trade rate limit · retrying automatically in {seconds} s" : "Looking up listings…";
+        if(!IsDisposed) summary.Text=message;
+        return message;
+    }
+
     internal void UpdateEstimate(string message)
     {
         if (estimate.Parent != null)
@@ -481,12 +488,15 @@ sealed class TradeWindow : Form
         offers.Items.Clear();
         if (results == null) { FitLastColumn(); return; }
         if (!dirty && results.Offers.FirstOrDefault() is { } first)
-            summary.Text = $"First listing: {first.Amount:0.########} {Icons.Market.Label(first.Currency)} · {message}";
+            summary.Text = $"{results.PriceSummary(first,Icons.Market.Label(first.Currency))} · {message}";
         var now=DateTimeOffset.UtcNow;
         foreach (var offer in results.Offers)
         {
             var listed=results.RelativeDates?.ElementAtOrDefault(offers.Items.Count)??offer.Listed(now);
-            offers.Items.Add(new ListViewItem(new[]{offer.Amount.ToString("0.########"),Icons.Market.Label(offer.Currency),listed,offer.Name,offer.Seller}) {Tag=offer});
+            var low=results.Reference(offer.Currency) is decimal median && offer.Amount<median/3;
+            offers.Items.Add(new ListViewItem(new[]{(low?"! ":"")+offer.Amount.ToString("0.########"),Icons.Market.Label(offer.Currency),listed,offer.Name,offer.Seller}) {
+                Tag=offer,ToolTipText=low?"Below one third of the seller median in this currency. Verify availability.":""
+            });
         }
         FitLastColumn();
     }

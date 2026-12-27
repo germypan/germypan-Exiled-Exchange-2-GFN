@@ -68,6 +68,7 @@ sealed class FilterGrid : DataGridView, IMessageFilter
             if (m.Roll is decimal roll)
                 row.Cells[4].ToolTipText=m.Low is decimal lo && m.High is decimal hi && lo<hi
                     ? $"Item: {roll:0.#####}   ·   {lo:0.#####} – {hi:0.#####}   ·   {(roll-lo)/(hi-lo):P0}"
+                    : LevelScale(m)>0 ? $"Level: {roll} · Search scale only (not item roll bounds)"
                     : $"Item: {roll:0.#####}   ·   Roll bounds unavailable";
             row.Cells[1].ToolTipText = tag + title;
             row.Cells[1].Style.Padding = new Padding(6,0,0,0);
@@ -102,12 +103,24 @@ sealed class FilterGrid : DataGridView, IMessageFilter
         Application.RemoveMessageFilter(this);
         base.OnHandleDestroyed(e);
     }
+    internal ListView? ListingsView {get;set;}
+    int listWheel;
     public bool PreFilterMessage(ref Message message)
     {
         if(message.Msg!=0x20A || !Visible || !Enabled || !IsHandleCreated ||
             Control.FromChildHandle(message.HWnd)?.FindForm()!=FindForm()) return false;
         long packed=message.LParam.ToInt64();
-        var point=PointToClient(new Point(unchecked((short)packed),unchecked((short)(packed>>16))));
+        var screenPoint=new Point(unchecked((short)packed),unchecked((short)(packed>>16)));
+        if(ListingsView is {IsDisposed:false,Visible:true} list && list.ClientRectangle.Contains(list.PointToClient(screenPoint)))
+        {
+            listWheel+=unchecked((short)(message.WParam.ToInt64()>>16));
+            int steps=listWheel/120;
+            listWheel%=120;
+            if(steps!=0 && list.TopItem is { } top)
+                list.TopItem=list.Items[Math.Clamp(top.Index-steps*3,0,list.Items.Count-1)];
+            return true;
+        }
+        var point=PointToClient(screenPoint);
         var hit=HitTest(point.X,point.Y);
         if(hit.Type!=DataGridViewHitTestType.Cell || hit.ColumnIndex is not (2 or 3) ||
             hit.RowIndex<0 || Rows[hit.RowIndex].Cells[hit.ColumnIndex].ReadOnly) return false;
@@ -194,14 +207,22 @@ sealed class FilterGrid : DataGridView, IMessageFilter
         }
     }
     (int Row, bool Upper, TrackScale Track)? drag;
+    // A fixed tier has no variable roll. Give it a search scale only.
+    static int LevelScale(Mod mod) => mod.Name.StartsWith("Gem Level:") ||
+        (mod.Tag=="skill" && mod.Name.Contains("Level #")) ? 20 :
+        System.Text.RegularExpressions.Regex.IsMatch(mod.Name,@"# to (?:the )?level of .*?(skills?|gems?)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? 10 : 0;
+
     bool Track(int row,int width,out TrackScale scale,out FilterEdit edit)
     {
         scale=default;
         var mod=mods[row];
         var cells=Rows[row].Cells;
         if(!FilterEdit.TryCreate(mod,cells[0].Value is true,cells[2].Value?.ToString(),cells[3].Value?.ToString(),
-            out edit,out _) || !mod.Editable || mod.Low is not decimal lo || mod.High is not decimal hi ||
-            mod.Roll is not decimal actual || lo>=hi || actual<lo || actual>hi) return false;
+            out edit,out _) || !mod.Editable || mod.Roll is not decimal actual) return false;
+        decimal lo=mod.Low??0, hi=mod.High??0;
+        if(lo>=hi && LevelScale(mod)>0) { lo=1; hi=Math.Max(actual,LevelScale(mod)); }
+        if(lo>=hi || actual<lo || actual>hi) return false;
         int inset=Math.Max(2,3*DeviceDpi/96);
         scale=new(lo,hi,mod.DecimalRoll || lo%1!=0 || hi%1!=0 || actual%1!=0,inset,Math.Max(1,width-2*inset));
         return true;

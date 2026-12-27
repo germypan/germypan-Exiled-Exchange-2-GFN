@@ -633,11 +633,30 @@ function recoverRows(input:PositionedLine[], extra:PositionedLine[]) {
   }
   return merged
 }
+const runeNames=new Map(catalog.runes.map(n=>[key(n),n] as const))
 export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:PositionedLine[]):string[][] {
   index()
   if(extra?.length) input=recoverRows(input,extra)
   const rows=input.filter(l=>l.h>0 && l.w>0 && l.text.length<180)
     .map(l=>({...l,cx:l.x+l.w/2,cy:l.y+l.h/2,original:l.text,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
+  // A runeshape recipe holds the quantity outside the tooltip. Match the
+  // centred Rune class to its exact title, never just a recipe or a price.
+  const runeTips=rows.flatMap(title=>{
+    const name=runeNames.get(key(title.text))
+    if(!name || rows.some(r=>listingUI(r.text) && Math.abs(r.cy-title.cy)<170 && Math.abs(r.cx-title.cx)<220)) return []
+    const rune=rows.find(r=>/^rune$/i.test(r.text) && Math.abs(r.cx-title.cx)<title.h*3 &&
+      r.cy>title.cy && r.cy-title.cy<title.h*4)
+    if(!rune) return []
+    const body=rows.filter(r=>r.cy>rune.cy && r.cy<rune.cy+title.h*13 && Math.abs(r.cx-title.cx)<title.h*5)
+    if(!body.some(r=>/^(limited to|requires|place into an empty)/i.test(r.text))) return []
+    const recipe=rows.some(r=>/^1[x×]\s*/i.test(r.original) && key(r.original.replace(/^1[x×]\s*/i,''))===key(name)
+      && r.cy>title.cy && r.cy<title.cy+title.h*18 && Math.abs(r.cx-title.cx)<title.h*45)
+    if(pointer && !recipe && (Math.abs(pointer.x-title.cx)>title.h*20 || Math.abs(pointer.y-title.cy)>title.h*20)) return []
+    const stack=body.find(r=>/^stack size\s*:/i.test(r.text))
+    return [{name,recipe,stack:stack?.text}]
+  })
+  if(runeTips.length===1 && (runeTips[0].recipe || pointer))
+    return [[runeTips[0].name,'Rune',runeTips[0].stack??'Stack Size: 1/1']]
   // The tier can be a separate OCR box far from the centred tooltip text.
   for(const marker of rows.filter(r=>tierHeader(r.original) && r.w<r.h*6)) {
     const same=rows.filter(r=>r!==marker && Math.abs(r.cy-marker.cy)<r.h*.55 &&

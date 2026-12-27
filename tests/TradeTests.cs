@@ -5,6 +5,8 @@ using Gfn;
 public sealed class TradeTests : HttpMessageHandler
 {
     int requests;
+    bool pages;
+    bool throttleOnce, sharedLimit, fetchLimit;
     static readonly string QueryId = "H4sI" + new string('Z',290);
     string search = """{"total":2,"id":"Search123","result":["abc","def"]}""".Replace("Search123",QueryId);
     string results = """{"result":[{"listing":{"price":{"amount":1.5,"currency":"divine"},"account":{"name":"seller"}},"item":{"name":"Ring","typeLine":"Ruby Ring"}},{"gone":true},null,{"listing":{}},{"listing":{"price":{"amount":0,"currency":"exalted"}}}]}""";
@@ -18,21 +20,55 @@ public sealed class TradeTests : HttpMessageHandler
         {
             if (req.RequestUri.AbsolutePath != "/api/trade2/search/poe2/Test%20League" ||
                 await req.Content!.ReadAsStringAsync(token) != """{"query":{"type":"Ruby Ring"}}""") throw new Exception("Query");
-            return new(status) { Content = new StringContent(search) };
+            if(throttleOnce && requests==1)
+            {
+                var response=new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                response.Headers.RetryAfter=new(TimeSpan.FromSeconds(5));
+                return response;
+            }
+            var ok=new HttpResponseMessage(status) { Content=new StringContent(search) };
+            if(sharedLimit && requests==1){
+                ok.Headers.Add("X-Rate-Limit-Policy","search");
+                ok.Headers.Add("X-Rate-Limit-Rules","ip");
+                ok.Headers.Add("X-Rate-Limit-Ip","4:10:30,10:60:60");
+                ok.Headers.Add("X-Rate-Limit-Ip-State","4:10:0,4:60:0");
+            }
+            return ok;
+        }
+        if(pages){
+            var batch=req.RequestUri.AbsolutePath.Split('/').Last().Split(',');
+            if(batch.Length!=10 || batch[0]!="id"+((requests-2)*10)) throw new Exception("batch");
+            return new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(new {
+                result=batch.Select(id=>new {listing=new {price=new {amount=1,currency="chance"},account=new {name=id}},item=new {name=id}})}))};
         }
         if (req.RequestUri.PathAndQuery != "/api/trade2/fetch/abc,def?query=" + QueryId + "&realm=poe2") throw new Exception("Fetch");
+        if(fetchLimit && requests==2) {
+            var busy=new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            busy.Headers.RetryAfter=new(TimeSpan.FromSeconds(5));
+            return busy;
+        }
         return new(status) { Content = new StringContent(results) };
     }
 
     public static async Task Run(Action<bool,string> check)
     {
         var query = new Query(JsonSerializer.Deserialize<JsonElement>("""{"query":{"type":"Ruby Ring"}}"""),[],null,0);
+        var sample=new Listings("Test","test",7,[new(1,"divine","one",""),new(1,"divine","one",""),
+            new(8,"divine","two",""),new(9,"divine","three",""),new(10,"divine","four",""),
+            new(11,"divine","five",""),new(20,"exalted","six","")]);
+        check(sample.Reference("divine")==9 && sample.Reference("exalted")==null,"trade: mediana per venditore e valuta");
+        check(Gfn.Icons.Market.Label("chance")=="Chance","chance label");
+        var many=new TradeTests {pages=true, search=JsonSerializer.Serialize(new {id="abc",total=50,result=Enumerable.Range(0,50).Select(n=>"id"+n)})};
+        using var paged=new Trade(many);
+        var page=await paged.Search("Test League",query,default);
+        check(page.Offers.Length==30 && page.Total==50 && many.requests==4,"trade: 30 annunci in tre pagine");
         var mock = new TradeTests();
         using var trade = new Trade(mock);
         var found = await trade.Search("Test League",query,default);
         check(mock.requests==2 && found.Total==2 && found.Offers.Length==1,"trade: solo annunci disponibili con prezzo");
         check(found.Offers[0]==new Offer(1.5m,"divine","seller","Ring Ruby Ring"),"trade: valuta, decimali, venditore");
         check(found.Link=="https://www.pathofexile.com/trade2/search/poe2/Test%20League/" + QueryId,"trade: link con lega");
+        check(await trade.Search("Test League",query,default)==found && mock.requests==2,"trade: cache ricerca identica");
         var filters=query with { Body=JsonSerializer.Deserialize<JsonElement>("""{"query":{"name":"A & B #1","stats":[{"type":"and","filters":[{"id":"explicit.stat_1","value":{"min":51,"max":62}}]}]},"sort":{"price":"asc"}}""") };
         var url=Trade.FilterLink("Test League",filters);
         check(url.StartsWith("https://www.pathofexile.com/trade2/search/poe2/Test%20League?q=") &&
@@ -58,8 +94,26 @@ public sealed class TradeTests : HttpMessageHandler
         using var invalid = new Trade(bad);
         try { await invalid.Search("Test League",query,default); throw new Exception(); }
         catch (InvalidDataException) { check(bad.requests==1,"trade: ID non valido"); }
+        var constrained=new TradeTests {sharedLimit=true,search="""{"total":0,"id":"None","result":[]}"""};
+        using var paced=new Trade(constrained);
+        using var cancelWait=new CancellationTokenSource();
+        await paced.Search("Test League",query,default);
+        try { await paced.Search("Test League",filters,cancelWait.Token,n=>{check(n>0,"trade: pausa preventiva");cancelWait.Cancel();});throw new Exception(); }
+        catch(OperationCanceledException){check(constrained.requests==1,"trade: limite IP rispettato prima del 429");}
+        var fetch=new TradeTests {fetchLimit=true};
+        using var retryFetch=new Trade(fetch);
+        await retryFetch.Search("Test League",query,default,_=>{});
+        check(fetch.requests==3,"trade: ripete solo il fetch dopo 429");
+        var transient=new TradeTests {throttleOnce=true};
+        using var retry=new Trade(transient);
+        var ticks=new List<int>();
+        var recovered=await retry.Search("Test League",query,default,ticks.Add);
+        check(transient.requests==3 && ticks.First() is >0 and <=6 && ticks.Last()==0 && recovered.Total==2,"trade: ripresa dopo Retry-After");
+        using var stop=new CancellationTokenSource();
         var limit = new TradeTests {status=HttpStatusCode.TooManyRequests};
         using var limited = new Trade(limit);
+        try { await limited.Search("Test League",query,stop.Token,n=>{check(n is >0 and <=61,"trade: countdown");stop.Cancel();});throw new Exception(); }
+        catch(OperationCanceledException){check(limit.requests==1,"trade: annullamento durante la pausa");}
         for (int i=0;i<2;i++)
             try { await limited.Search("Test League",query,default); throw new Exception(); }
             catch (TradeError) { check(limit.requests==1,"trade: blocco temporaneo dopo 429"); }

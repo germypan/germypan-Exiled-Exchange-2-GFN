@@ -29,6 +29,34 @@ try {
   assert.ok((await from(['Doom Loop','Ruby RIng','+98 to maximum Life','+37% to Cold Resistance'],['Exalted Orb'])).error)
   const pos=(text,x,y,w=230,h=28)=>({text,x,y,w,h})
   const column=ring.map((text,i)=>pos(text,355,180+i*45))
+  const levelGem=await globalThis.orbQuery({league,grouped:true,lines:[['FIREBALL','SPELL','LEVEL: 14','REQUIRES: LEVEL 50']]})
+  assert.deepEqual(levelGem.body.query.filters.misc_filters.filters.gem_level,{min:14,max:14})
+  const staffLevels=await globalThis.orbQuery({league,grouped:true,text:`Item Class: Staves
+Rarity: Rare
+Morbid Post
+Gelid Staff
+--------
+Grants Skill: Level 14 Freezing Shards
+--------
+Item Level: 67
+--------
+Gain 29% of Damage as Extra Fire Damage
+Gain 37% of Damage as Extra Lightning Damage
++1 to Level of all Cold Spell Skills
+Gain 18 Life per enemy killed
+`})
+  for(const [id,n] of [['skill.freezing_shards',14],['explicit.stat_2254480358',1]]){
+    const value=staffLevels.body.query.stats[0].filters.find(s=>s.id===id).value
+    assert.deepEqual([value.min,value.max],[n,n])
+  }
+  const recipeRows=[pos("1x Farrul's Rune of the Chase",281,200,245,16),
+    pos("FARRUL'S RUNE OF THE CHASE",653,69,279,18),pos("RUNE",771,110,43,14),
+    pos("LIMITED TO:",737,132,90,14),pos("REQUIRES: LEVEL 50",715,162,160,14),
+    pos("ABYSSAL CUIRASS",725,464),pos("MASKED GREATHELM",685,580)]
+  for(const target of ['Items','Currency']){
+    const hit=await globalThis.orbQuery({league,target,positioned:recipeRows,pointer:{x:340,y:206}})
+    assert.ok(hit.screenText?.includes("Farrul's Rune of the Chase"))
+  }
   const scan=(...positioned)=>globalThis.orbQuery({league,positioned})
   const byPosition=await scan(pos('CHAT',4,220,84),pos('+44% TO FIRE RESISTANCE',25,410,248),
     ...column.reverse(),pos('+88 TO MAXIMUM LIFE',355,680),pos('WORLD MAP',940,125))

@@ -33,6 +33,10 @@ public static class AutomaticTests
         check((stack with {Text=stack.Text.Replace("1,234","0")}).StackCount==null &&
               (stack with {Text=stack.Text.Replace("1,234","1,2")}).StackCount==null &&
               ring.StackCount==null,"missing or malformed stack count never creates a total");
+        foreach(var rune in TradeCatalog.Runes) {
+            var item=Item.Parse($"Item Class: Runes\nRarity: Currency\n{rune}\n--------\nLimited to: 1\n");
+            check(item!=null && AutoLookup.Matches(ScanTarget.Items,item) && AutoLookup.Matches(ScanTarget.Currency,item),rune);
+        }
         var coin = ring with { Rarity = "Currency", Label = "Chaos Orb", Name = "Chaos Orb" };
         check(AutoLookup.Matches(ScanTarget.Items,ring) && !AutoLookup.Matches(ScanTarget.Currency,ring), "shortcuts: item only");
         check(AutoLookup.Matches(ScanTarget.Currency,coin) && !AutoLookup.Matches(ScanTarget.Items,coin), "shortcuts: currency only");
@@ -45,6 +49,12 @@ public static class AutomaticTests
         check(AutoLookup.Route(ring with { Rarity = "Currency", Label = ring.Name }) == LookupKind.Market, "valuta per nome");
         check(AutoLookup.Route(ring with { Language = "fr" }) == LookupKind.Equipment, "lingua non inglese: parser");
         check(!AutoLookup.IsFresh(5, 5) && AutoLookup.IsFresh(5, 6) && !AutoLookup.IsFresh(5, 0), "solo copia nuova");
+        foreach(var target in new[]{ScanTarget.Items,ScanTarget.Currency})
+        {
+            check(AutoLookup.NeedsNativeOcr(target,"Clipboard busy"),"native: busy clipboard -> OCR "+target);
+            check(AutoLookup.NeedsNativeOcr(target,"Other clipboard"),"native: foreign clipboard -> OCR "+target);
+            check(!AutoLookup.NeedsNativeOcr(target,"Other item"),"native: wrong shortcut "+target);
+        }
         check(AutoLookup.CanReadCopy(20,21,34,34),"copia del client locale");
         check(AutoLookup.CanReadCopy(20,21,34,null),"nuova copia senza finestra proprietaria");
         check(!AutoLookup.CanReadCopy(20,21,34,56) && !AutoLookup.CanReadCopy(20,21,34,0),"altra app o processo non identificato");

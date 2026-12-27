@@ -195,19 +195,20 @@ internal sealed partial class BridgeWindow
             var bounds = IconWindow.PrimaryBounds;
             using var frame = await CaptureScreen(bounds,token);
             if (!Active()) return true;
-            if (!native)
+            // The native recipe panel may not provide clipboard text either.
             {
                 ScreenLine[] rows;
                 try { rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token); }
                 catch (Exception) when (!token.IsCancellationRequested) { rows = []; }
                 if (!Active()) return true;
                 // Prefer a named key or fragment tooltip to an ambiguous grid icon.
-                if (rows.Any(r=>IsKeyTitle(r.Text) || TradeCatalog.Commodities.Contains(r.Text.Trim())))
+                if (rows.Any(r=>r.Text.Trim().Equals("Rune",StringComparison.OrdinalIgnoreCase) ||
+                    (!native && (IsKeyTitle(r.Text) || TradeCatalog.Commodities.Contains(r.Text.Trim())))))
                 {
                     var exact=await engine.ReadPositions(rows,league,token,Cursor.Position.X-bounds.X,
                         Cursor.Position.Y-bounds.Y,ScanTarget.Currency);
                     if (!Active()) return true;
-                    if (exact.ScreenText!=null && Item.Parse(exact.ScreenText) is {IsCommodity:true} key)
+                    if (exact.ScreenText!=null && Item.Parse(exact.ScreenText) is {IsCommodity:true} key && (!native || TradeCatalog.Runes.Contains(key.Name)))
                     {
                         Current.Clear();
                         Current.Add(key with {FromScreen=true});
@@ -432,6 +433,8 @@ internal sealed partial class BridgeWindow
         copying = true;
         var stamp = ++copyTime;
         // A visible stash icon must never take precedence over a fresh native copy.
+        bool StillActive() => !closing && automatic.Checked && stamp==copyTime &&
+            game==window && GameInput.Active==window && mode==GameClient.Local;
         async Task<bool> GridFallback()
         {
             if(target!=ScanTarget.Currency) return false;
@@ -446,10 +449,19 @@ internal sealed partial class BridgeWindow
             if (closing || !automatic.Checked || game != window || !copying || stamp != copyTime) return;
             sequence = GameInput.GetClipboardSequenceNumber();
             copyStatus = "No copy";
-            if (sequence==0 || !GameInput.CopyOnce(window,key))
+            if(sequence==0)
+            {
+                // No reliable baseline: never accept stale clipboard text.
+                copying=false;
+                CancelSearch();
+                if(await GridFallback() || !StillActive()) return;
+                await ScanTooltip(window,target:target);
+                return;
+            }
+            if (!GameInput.CopyOnce(window,key))
             {
                 if(await GridFallback()) return;
-                SetOcrState(sequence==0 ? "Clipboard busy" : "Input blocked",Color.OrangeRed);
+                SetOcrState("Input blocked",Color.OrangeRed);
                 Present("Could not send Ctrl+C. Release other keys and run both apps at the same privilege level.",cursor);
                 return;
             }
@@ -460,14 +472,14 @@ internal sealed partial class BridgeWindow
             {
                 await Task.Delay(45);
                 MonitorGame();
-                if(copyStatus=="Other item") break;
+                if(copyStatus=="Other item" || (i>=5 && copyStatus=="Clipboard busy")) break;
             }
             if (copying && !closing && automatic.Checked && stamp == copyTime)
             {
                 if(await GridFallback()) return;
                 if(copyStatus=="Other item") { WrongTarget(target,cursor); return; }
-                if(target==ScanTarget.Items && GameInput.Active==window && game==window && mode==GameClient.Local &&
-                   copyStatus is "No copy" or "Invalid item" or "Empty copy")
+                if(!StillActive()) return;
+                if(AutoLookup.NeedsNativeOcr(target,copyStatus))
                 {
                     copying=false;
                     await ScanTooltip(window,target:target);
@@ -798,7 +810,10 @@ internal sealed partial class BridgeWindow
                 Present(hint,cursor,!results.Visible);
                 return;
             }
-            var found = await trade.Search(league,query,token);
+            var panelForSearch=results;
+            var found = await trade.Search(league,query,token,seconds=>{
+                if(Fresh() && panelForSearch==results) notice.Text=panelForSearch.MarketWait(seconds);
+            });
             if (!Fresh()) return;
             try
             {
@@ -816,7 +831,7 @@ internal sealed partial class BridgeWindow
             if (query.Listing == "securable") description = "Instant · " + description;
             if (!results.IsDisposed) results.UpdateResults(query,found,description + warning);
             string message = found.Offers.FirstOrDefault() is { } first
-                ? $"First listing: {first.Amount:0.########} {Icons.Market.Label(first.Currency)} · {found.Total} results\n{item.Name} · {league}"
+                ? $"{found.PriceSummary(first,Icons.Market.Label(first.Currency))} · {found.Total} results\n{item.Name} · {league}"
                 : description;
             Present(message + warning, cursor, !results.Dismissed && (results.IsDisposed || !results.Visible));
         }

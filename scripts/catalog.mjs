@@ -16,5 +16,6 @@ const icons=exchange.filter(g=>!['Waystones','UncutGems'].includes(g.id))
     .map(e=>({name:e.text,path:e.image})))
 const commodities=new Set([...fragments,...icons.map(e=>e.name),...items
   .filter(e=>!e.name&&!e.disc&&['currency','wombgift'].includes(e.category)).map(e=>e.type)])
-writeFileSync('engine/trade-catalog.json','{\n"commodities":'+JSON.stringify([...commodities].sort())+',\n"icons":'+JSON.stringify(icons)+',\n"fragments":'+JSON.stringify([...fragments].sort())+',\n"items":[\n'+items.map(x=>JSON.stringify(x)).join(',\n')+'\n]}\n')
+const runes=exchange.find(g=>g.id==='Runes').entries.filter(e=>e.image).map(e=>e.text)
+writeFileSync('engine/trade-catalog.json','{\n"runes":'+JSON.stringify(runes)+',\n"commodities":'+JSON.stringify([...commodities].sort())+',\n"icons":'+JSON.stringify(icons)+',\n"fragments":'+JSON.stringify([...fragments].sort())+',\n"items":[\n'+items.map(x=>JSON.stringify(x)).join(',\n')+'\n]}\n')
 console.log(items.length,fragments.size)
