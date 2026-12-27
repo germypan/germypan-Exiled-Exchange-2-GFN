@@ -108,7 +108,7 @@ internal static class GitHubUpdate
     }
 
     // The running image can be renamed on Windows. The next launch uses the
-    // verified replacement, without an elevated helper or a relaunch mid-game.
+    // verified replacement. The UI decides whether to restart after shutdown.
     internal static void Apply(string target, Pending pending)
     {
         var marker=Path.Combine(Path.GetDirectoryName(target)!,"OrbScope.sha256");

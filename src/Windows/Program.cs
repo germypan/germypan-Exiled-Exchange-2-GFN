@@ -29,7 +29,22 @@ internal static class Program
             MessageBox.Show("OrbScope is already running. Close it before opening another copy.", "OrbScope");
             return;
         }
-        if (BridgeWindow.FirstRun()) Application.Run(new BridgeWindow());
+        if (!BridgeWindow.FirstRun()) return;
+        using var window=new BridgeWindow();
+        Application.Run(window);
+        if(window.RestartTarget is not { } target) return;
+        // The replacement checks this named mutex immediately at startup.
+        session.Dispose();
+        try
+        {
+            using var child=Process.Start(new ProcessStartInfo(target) {
+                UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(target)!
+            }) ?? throw new InvalidOperationException("The process did not start.");
+        }
+        catch(Exception ex)
+        {
+            MessageBox.Show($"Update installed. Open OrbScope manually from:\n{target}\n\n{ex.Message}","OrbScope");
+        }
     }
 }
 

@@ -36,11 +36,11 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.35**
+**Novità della 0.6.36**
 
-- Ctrl+Alt+D legge via OCR i modificatori e le ricompense dei Remnant di Expedition. Sul client nativo interviene se la copia non restituisce un oggetto. Verificato con un tooltip simulato, da provare in gioco.
-- Ctrl+Alt+S riconosce i cinque Wombgift. Aggiunte le quotazioni degli Idols e la ricerca Trade per i Wombgift senza quotazione.
-- 683 icone integrate per 746 voci dello scambio. Alcuni livelli condividono la stessa immagine. Le voci senza prezzo restano escluse dal totale.
+- Con **Updates → Install and restart** OrbScope si riapre automaticamente dopo un aggiornamento riuscito.
+- La X installa gli aggiornamenti pronti e lascia il programma chiuso.
+- Chi aggiorna dalla 0.6.35 con **Close and install** deve riaprire OrbScope manualmente questa volta. Il nuovo comando sarà disponibile dal prossimo aggiornamento.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 

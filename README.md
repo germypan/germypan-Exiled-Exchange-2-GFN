@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.35
+# OrbScope · Prezzi PoE2 — 0.6.36
 
 - Ctrl+Alt+D legge via OCR i modificatori e le ricompense dei Remnant di Expedition. Sul client nativo interviene se la copia non restituisce un oggetto. Verificato con un tooltip simulato, da provare in gioco.
 - Ctrl+Alt+S riconosce i cinque Wombgift. Aggiunte le quotazioni degli Idols e la ricerca Trade per i Wombgift senza quotazione.

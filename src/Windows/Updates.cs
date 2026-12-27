@@ -10,6 +10,8 @@ internal sealed partial class BridgeWindow
     CancellationTokenSource? updateCancel;
     Task? updateTask;
     bool manualUpdate;
+    bool requestRestart;
+    internal string? RestartTarget { get; private set; }
     string updateState="Not checked yet";
 
     void InitUpdates()
@@ -26,7 +28,11 @@ internal sealed partial class BridgeWindow
             menu.Items.Add("Check and download now",null,(_,_)=>CheckRelease(true)).Enabled=updateCancel==null && preparedUpdate==null;
             menu.Items.Add("GitHub releases",null,(_,_)=>OpenUpdates());
             if(preparedUpdate!=null)
-                menu.Items.Add("Close and install",null,(_,_)=>Close());
+                menu.Items.Add("Install and restart",null,(_,_)=>{
+                    if(closing || preparedUpdate==null) return;
+                    requestRestart=true;
+                    Close();
+                });
             menu.Closed+=(_,_)=>{if(!IsDisposed && IsHandleCreated) BeginInvoke(new Action(menu.Dispose));};
             menu.Show(updates,new Point(0,updates.Height));
         };
@@ -98,7 +104,12 @@ internal sealed partial class BridgeWindow
         updateTimer.Dispose();
         if(updateTask!=null) await updateTask;
         if(preparedUpdate is not {} next) return;
-        try { await Task.Run(()=>GitHubUpdate.Apply(Environment.ProcessPath!,next)); }
+        try
+        {
+            var target=Environment.ProcessPath!;
+            await Task.Run(()=>GitHubUpdate.Apply(target,next));
+            if(requestRestart) RestartTarget=target;
+        }
         catch(Exception ex)
         {
             GitHubUpdate.Discard(next.FileName);
