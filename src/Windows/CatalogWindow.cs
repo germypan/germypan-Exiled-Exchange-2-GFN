@@ -67,7 +67,7 @@ internal sealed partial class BridgeWindow
         var league=marketLeague.Text;
         var token=BeginSearch();
         var query=choice.Search();
-        var panel=results=new TradeWindow(choice.Label,query,_=>{});
+        var panel=results=new TradeWindow(choice.Label,query,(_,_)=>{});
         panel.TradeLink=(_,_,_)=>Task.FromResult(Trade.FilterLink(league,query));
         panel.Restyle(preferences);
         panel.UpdateResults(query,null,"Looking up listings in "+league+"…");

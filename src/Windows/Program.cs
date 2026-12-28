@@ -553,7 +553,7 @@ internal sealed partial class BridgeWindow : Form
         _ = settingsTest.Handle;
         if (settingsTest.Value != new Preferences {Theme="Slate",Key="K",CurrencyKey="L",Unit=2,Opacity=75,ItemOpacity=81,LocalItemKey=5,LocalCurrencyKey=9,LocalOcr=true,CloudOcr=false,BrowserOcr=false,ExtraOcrWindows=true,FloatingBar=false,BarScale=135,BarOpacity=55,BarLocation=new(350,150),ItemPanel=new(945,812),CurrencyIcons=true,StartWithoutMods=true,AutoUpdate=false})
             throw new InvalidOperationException("Settings mismatch.");
-        using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),_=>{});
+        using var estimateTest = new TradeWindow("Chaos Orb",new Query(default,[],null,0),(_,_)=>{});
         estimateTest.UpdateEstimate("Looking up Standard…");
         estimateTest.ShowOverlay(Screen.PrimaryScreen!.Bounds.Location,Rectangle.Empty);
         estimateTest.UpdateEstimate("poe.ninja · Chaos Orb\n1 Ex per unit · Standard");
@@ -564,7 +564,7 @@ internal sealed partial class BridgeWindow : Form
         estimateTest.Hide();
         for(int pass=0;pass<4;pass++)
         {
-            using var transientPanel=new TradeWindow(ring.Label,query,_=>{},itemOverlay:true);
+            using var transientPanel=new TradeWindow(ring.Label,query,(_,_)=>{},itemOverlay:true);
             transientPanel.Show();
             var editing=transientPanel.Controls[0].Controls.OfType<FilterGrid>().Single();
             var editable=editing.Rows.Cast<DataGridViewRow>().First(r=>!r.Cells[2].ReadOnly);
@@ -576,7 +576,20 @@ internal sealed partial class BridgeWindow : Form
             Application.DoEvents();
             if(!editing.IsDisposed || editing.ListingsView!=null) throw new Exception("Stale filter grid");
         }
-        using var resultsTest = new TradeWindow(ring.Label,query,_=>{},itemOverlay:true);
+        var submissions = new List<bool>();
+        using (var preview = new TradeWindow(ring.Label,query,(_,submit)=>submissions.Add(submit),itemOverlay:true))
+        {
+            preview.TradeLink=(_,_,_)=>Task.FromResult("");
+            preview.UpdateResults(query,null,"Preview");
+            preview.Show();
+            var actions=preview.Controls[0].Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Button>();
+            actions.Single(b=>b.Text=="Reset").PerformClick();
+            preview.UpdateResults(query with { Mods=[] },null,"Preview");
+            actions.Single(b=>b.Text=="Apply filters").PerformClick();
+            if (!submissions.SequenceEqual(new[]{false,true}))
+                throw new InvalidOperationException("Preview, reset or empty modifier submission failed.");
+        }
+        using var resultsTest = new TradeWindow(ring.Label,query,(_,_)=>{},itemOverlay:true);
         resultsTest.Restyle(new Preferences());
         if (Math.Abs(resultsTest.Opacity-.88)>.001) throw new InvalidOperationException("Item opacity default failed.");
         resultsTest.Restyle(settingsTest.Value);

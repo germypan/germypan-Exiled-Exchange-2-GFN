@@ -575,7 +575,7 @@ internal sealed partial class BridgeWindow
                 if (!Active()) return;
                 read = true;
                 results?.Dispose();
-                results = new TradeWindow($"Currency · {stacks.Length} stacks", new Query(default,[],null,0), _=>{});
+                results = new TradeWindow($"Currency · {stacks.Length} stacks", new Query(default,[],null,0), (_,_)=>{});
                 results.Restyle(preferences);
                 results.ShowCurrencies(batch.Summary,batch.Rows,prices.Unit);
                 showResults.Enabled = true;
@@ -727,7 +727,7 @@ internal sealed partial class BridgeWindow
             {
                 // Show the item immediately, not just a transient toast after the network request.
                 var estimateQuery = new Query(default,[],null,0);
-                results = new TradeWindow(item.Label,estimateQuery,_=>{});
+                results = new TradeWindow(item.Label,estimateQuery,(_,_)=>{});
                 results.Restyle(preferences);
                 results.UpdateEstimate(marketLeague.SelectedIndex < 0 ? "Select a league in OrbScope." : "Looking up " + league + "…");
                 ShowPanel();
@@ -737,7 +737,7 @@ internal sealed partial class BridgeWindow
                 Present("Select a league in OrbScope.", cursor, results is not {Visible:true});
                 return;
             }
-            notice.Text = $"Searching: {item.Label}…";
+            notice.Text = market || submit ? $"Searching: {item.Label}…" : $"Preparing filters: {item.Label}…";
             if (market)
             {
                 string? price = null;
@@ -784,7 +784,7 @@ internal sealed partial class BridgeWindow
             if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",Hotkey(ScanTarget.Items)));
             if (results == null || results.IsDisposed)
             {
-                results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true, options:results?.Options,submit:selected!=null),
+                results = new TradeWindow(item.Label, query, (selected,apply) => Search(receipt, selected, true, options:results?.Options,submit:apply),
                     itemOverlay: AutoLookup.Route(item) != LookupKind.Market, defaults:engine.Defaults);
                 results.TradeLink = async (snapshot,changes,options) =>
                 {
@@ -800,23 +800,13 @@ internal sealed partial class BridgeWindow
                 };
             }
             results.Restyle(preferences);
-            results.UpdateResults(query,null,"Looking up listings in " + league + "…");
+            // Parsing, changing presets and resetting filters must never submit a Trade query.
+            const string previewHint="Review the item and press Apply filters to search.";
+            results.UpdateResults(query,null,submit ? "Looking up listings in " + league + "…" : previewHint);
             ShowPanel();
-            // EE2 previews identified equipment before spending a search request.
-            if(!submit && !market && !query.AutoSearch && query.Mods.Length>0 && results.Visible)
+            if (!submit)
             {
-                const string previewHint="EE2 · Review modifiers and press Apply filters to search.";
-                results.UpdateResults(query,null,previewHint);
-                Present(previewHint,cursor,false);
-                return;
-            }
-            // A category alone is not a useful automatic quote for a rolled rare.
-            if (!submit && !refine && !engine.Defaults.None && item.Rarity=="Rare" && query.Active=="filters.preset_pseudo" &&
-                query.Mods.Length>0 && !query.Mods.Any(m=>m.Enabled))
-            {
-                const string hint="Select modifiers and apply filters, or choose EE2 → All visible mods.";
-                results.UpdateResults(query,null,hint);
-                Present(hint,cursor,!results.Visible);
+                Present(results.Visible ? previewHint : "Open Results and press Apply filters to search.",cursor,!results.Visible);
                 return;
             }
             var panelForSearch=results;

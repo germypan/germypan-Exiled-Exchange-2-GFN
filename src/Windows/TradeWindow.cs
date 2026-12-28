@@ -125,7 +125,7 @@ sealed class TradeWindow : Form
     readonly Button ee2 = new() { Text="EE2 ▾", AutoSize=true };
     readonly Mod[] unread;
     Query current = null!;
-    void SearchMenu(Action<FilterEdit[]?> search)
+    void SearchMenu(Action<FilterEdit[]?,bool> search)
     {
         var menu = new ContextMenuStrip { BackColor=Skin.Panel, ForeColor=Skin.Gold, ShowImageMargin=false, ShowCheckMargin=true };
         menu.Closed += (_,_) => { if (!Inactive && IsHandleCreated) BeginInvoke(new Action(menu.Dispose)); };
@@ -141,7 +141,7 @@ sealed class TradeWindow : Form
                     if (edits==null) { summary.Text=error; return; }
                 }
                 Options=next;
-                search(edits);
+                search(edits,false);
             };
             menu.Items.Add(entry);
         }
@@ -165,7 +165,7 @@ sealed class TradeWindow : Form
                     var updated=new Dictionary<string,bool>(Options.Switches??new());
                     updated[id]=!on;
                     Options=Options with {Switches=updated};
-                    search(edits);
+                    search(edits,false);
                 };
                 parameters.DropDownItems.Add(option);
             }
@@ -193,7 +193,7 @@ sealed class TradeWindow : Form
         menu.Show(ee2,new Point(0,ee2.Height));
     }
 
-    internal TradeWindow(string label, Query query, Action<FilterEdit[]?> search, bool itemOverlay=false, SearchOptions? defaults=null)
+    internal TradeWindow(string label, Query query, Action<FilterEdit[]?,bool> search, bool itemOverlay=false, SearchOptions? defaults=null)
     {
         Options=defaults??new();
         this.itemOverlay = itemOverlay;
@@ -287,9 +287,9 @@ sealed class TradeWindow : Form
         {
             var changes = filters.Read(out var error);
             if (changes == null) { summary.Text = error; return; }
-            search(changes);
+            search(changes,true);
         };
-        reset.Click += (_,_) => { Options=defaults??new(); search(null); };
+        reset.Click += (_,_) => { Options=defaults??new(); search(null,false); };
         site.Click += async (_,_) =>
         {
             if(opening || (filters.IsCurrentCellInEditMode && !filters.EndEdit())) return;
@@ -496,8 +496,8 @@ sealed class TradeWindow : Form
             current=query;
             filters.Visible=query.Mods.Length>0;
             if (!itemOverlay) layout.RowStyles[2].Height=query.Mods.Length>0 ? 55 : 0;
-            apply.Enabled=query.Mods.Length>0;
-            reset.Enabled=apply.Enabled || query.Presets!=null;
+            apply.Enabled=TradeLink!=null || query.Mods.Length>0;
+            reset.Enabled=query.Mods.Length>0 || query.Presets!=null;
             filters.Fill(query.Mods);
             if (itemOverlay && Visible) FitItems(Screen.FromControl(this).WorkingArea);
             dirty = false;

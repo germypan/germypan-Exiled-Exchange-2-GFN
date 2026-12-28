@@ -36,11 +36,11 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.40**
+**Novità della 0.6.41**
 
-- OrbScope usa le priorità di EE2 per ordinare e preselezionare le mod.
-- Per gli equipaggiamenti rari identificati con filtri modificabili, premi **Apply filters** per cercare. La ricerca degli unici resta automatica.
-- Dopo HTTP 429, OrbScope mostra quando riprovare e rispetta la pausa del server senza reinviare automaticamente la richiesta.
+- L’apertura del pannello oggetti mostra i filtri senza avviare una ricerca Trade, anche per gli unici e gli oggetti senza mod.
+- Premi **Apply filters** per cercare. Reset e le opzioni del menu EE2 aggiornano solo l’anteprima.
+- Le stime delle currency restano automatiche.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 
