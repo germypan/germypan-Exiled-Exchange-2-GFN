@@ -187,7 +187,7 @@ internal sealed partial class BridgeWindow : Form
         steam.Click += async (_, _) => await SelectTunnel();
         stop.Click += async (_, _) => await Stop();
         copyLink.Click += (_, _) => Write(url.Text, "Indirizzo copiato. Non condividerlo.");
-        retry.Click += (_, _) => { if (displayed is { } item) Search(item); };
+        retry.Click += (_, _) => { if (displayed is { } item) Search(item,submit:true); };
         showResults.Click += (_, _) => OpenResults();
         ocrButton.Click += async (_, _) => await ScanTooltip(null);
         paste.Click += (_, _) => PasteLocal();

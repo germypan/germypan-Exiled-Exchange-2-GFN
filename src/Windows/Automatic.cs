@@ -698,7 +698,7 @@ internal sealed partial class BridgeWindow
         }
     }
 
-    async void Search(Receipt receipt, FilterEdit[]? edits = null, bool refine = false, Query? prepared = null, SearchOptions? options = null)
+    async void Search(Receipt receipt, FilterEdit[]? edits = null, bool refine = false, Query? prepared = null, SearchOptions? options = null, bool submit=false)
     {
         var token = BeginSearch(refine);
         var inbox = Current;
@@ -784,7 +784,7 @@ internal sealed partial class BridgeWindow
             if (query.Error != null) throw new TradeError(query.Error.Replace("Ctrl+Alt+D",Hotkey(ScanTarget.Items)));
             if (results == null || results.IsDisposed)
             {
-                results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true, options:results?.Options),
+                results = new TradeWindow(item.Label, query, selected => Search(receipt, selected, true, options:results?.Options,submit:selected!=null),
                     itemOverlay: AutoLookup.Route(item) != LookupKind.Market, defaults:engine.Defaults);
                 results.TradeLink = async (snapshot,changes,options) =>
                 {
@@ -802,8 +802,16 @@ internal sealed partial class BridgeWindow
             results.Restyle(preferences);
             results.UpdateResults(query,null,"Looking up listings in " + league + "…");
             ShowPanel();
+            // EE2 previews identified equipment before spending a search request.
+            if(!submit && !market && !query.AutoSearch && query.Mods.Length>0 && results.Visible)
+            {
+                const string previewHint="EE2 · Review modifiers and press Apply filters to search.";
+                results.UpdateResults(query,null,previewHint);
+                Present(previewHint,cursor,false);
+                return;
+            }
             // A category alone is not a useful automatic quote for a rolled rare.
-            if (!refine && !engine.Defaults.None && item.Rarity=="Rare" && query.Active=="filters.preset_pseudo" &&
+            if (!submit && !refine && !engine.Defaults.None && item.Rarity=="Rare" && query.Active=="filters.preset_pseudo" &&
                 query.Mods.Length>0 && !query.Mods.Any(m=>m.Enabled))
             {
                 const string hint="Select modifiers and apply filters, or choose EE2 → All visible mods.";

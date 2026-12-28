@@ -3,11 +3,11 @@ import catalog from './trade-catalog.json'
 import { mergeInspection, fromScreen, tooltipColumns, type PositionedLine, type Pointer } from './screen'
 import { readCrops, type Crop } from './ocr'
 import { init } from '@/assets/data'
-import { parseClipboard } from '@/parser'
+import { parseClipboard, ItemCategory, ItemRarity } from '@/parser'
 import { calculatedStatToFilter } from '@/web/price-check/filters/create-stat-filters'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { apiToSatisfySearch } from '@/web/price-check/trade/common'
-import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
+import { createTradeRequest, CATEGORY_TO_TRADE_ID } from '@/web/price-check/trade/pathofexile-trade'
 
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 
@@ -151,6 +151,11 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
   const preset=presets.find(p=>p.id===(options?.preset ?? active))
   if(!preset) return {error:'Preset unavailable. Reset the search.'}
   const {filters, stats}=preset
+  const ee2=grouped && options?.all===false && !options?.none
+  // CheckedItem.vue initial search policy. Keep manual and bulk paths separate.
+  const autoSearch=item.rarity===ItemRarity.Unique || item.category===ItemCategory.HeistBlueprint ||
+    item.category===ItemCategory.SanctumRelic || item.category===ItemCategory.Charm ||
+    !CATEGORY_TO_TRADE_ID.has(item.category!) || item.isUnidentified || !!item.isVeiled
   // Expose the switches supported by this particular EE2 preset. Keep
   // non-applicable fields absent and let its request builder resolve conflicts.
   const switches:Record<string,boolean>={}
@@ -165,7 +170,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
     if(filters.corrupted) {
       const key=filters.corrupted.value?'corrupted':'uncorrupted'
       switches[key]=options?.switches?.[key]??(!filters.corrupted.value || !!filters.corrupted.exact)
-      if(switches[key]) filters.corrupted.exact=true
+      if(switches[key] && (!ee2 || options?.switches?.[key]===true)) filters.corrupted.exact=true
       else if(options?.switches?.[key]===false) delete filters.corrupted
     }
     if(filters.fractured?.value===false) {
@@ -197,7 +202,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
       const actual=value??source?.value
       if(!Number.isFinite(actual) || actual<=0) return
       const row={text:name,statRef:name,tag:'property',tradeId:['meta.'+key],sources:[],
-        disabled:source?.disabled??true,roll:{value:actual,min:source?.value??actual,max:source?.max}} as StatFilter
+        disabled:ee2 ? (!source || !!source.disabled) : source?.disabled??true,roll:{value:actual,min:source?.value??actual,max:source?.max}} as StatFilter
       fields.set(row,{key,group,field})
       stats.push(row)
     }
@@ -212,7 +217,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
       details('areaLevel','Area Level: #',item.areaLevel,'misc_filters','area_level')
 
     for(const s of stats) {
-      if(!s.roll || !Number.isInteger(s.roll.value) || s.roll.value<1) continue
+      if(ee2 || !s.roll || !Number.isInteger(s.roll.value) || s.roll.value<1) continue
       const bonus=/# to (?:the )?level of .*?(skills?|gems?)\b/i.test(s.text)
       if(!bonus && fields.get(s)?.key!=='gemLevel' && !(s.tag==='skill' && /level #/i.test(s.text))) continue
       s.roll.min=s.roll.max=s.roll.value
@@ -224,13 +229,18 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
       const index=classes.indexOf(tag)
       return index<0?classes.length:index
     }
-    stats.sort((a,b)=>rank(a)-rank(b)||String(a.tag).localeCompare(String(b.tag)))
+    if(!ee2) stats.sort((a,b)=>rank(a)-rank(b)||String(a.tag).localeCompare(String(b.tag)))
     if(options?.none) for(const stat of stats) stat.disabled=true
     else if(options?.all) for(const stat of stats) stat.disabled=false
   }
   // Match EE2 CheckedItem: Instant listings for equipment, Online for bulk.
   if(apiToSatisfySearch(item,stats.filter(s=>!fields.has(s)),filters)==='bulk') filters.trade.listingType='online'
   if (enabled) stats.forEach((s,i)=>s.disabled = !enabled.includes(i))
+  if(ee2 && edits?.length===stats.length && edits.every((e,i)=>{
+    const s=stats[i]
+    return e.index===i && e.enabled===!s.disabled && (!editable(s) ||
+      (e.min===(s.roll?.min??null) && e.max===(s.roll?.max??null)))
+  })) edits=undefined
   if (edits) {
     if (!Array.isArray(edits) || edits.length !== stats.length) return {error:'Filters changed. Reset and try again.'}
     for (const [i,s] of stats.entries()) {
@@ -249,6 +259,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
     return {error:'No reliable modifiers. Try a larger tooltip.'}
   const body=createTradeRequest(filters,stats.filter(s=>!fields.has(s) && (original.has(s) || !s.disabled)),item)
   for(const [row,{group,field}] of fields) {
+    if(ee2 && !edits) continue
     const groups=body.query.filters as any
     if(row.disabled) {
       if(groups[group]?.filters) delete groups[group].filters[field]
@@ -259,7 +270,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
     bucket.filters[field]={min:row.roll?.min,max:row.roll?.max}
   }
   return {
-    body,switches,
+    body,switches,autoSearch,
     presets:presets.map(p=>p.id), active:preset.id, listing:filters.trade.listingType,
     mods:stats.map((s,i)=>({index:i,name:s.text,display:damageLabel(s,text),enabled:!s.disabled,editable:editable(s),
       ...rollInfo(s,screen?.ranges),tiers:tierLabel(s,screen?.tiers),tag:s.tag,affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()})),

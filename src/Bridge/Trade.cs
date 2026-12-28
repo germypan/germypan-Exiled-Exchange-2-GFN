@@ -7,10 +7,10 @@ namespace Gfn;
 
 public sealed record Mod(int Index, string Name, bool Enabled, string? Min, string? Max, bool Editable = false, string? Affix = null, string? Tag = null, decimal? Roll = null, decimal? Low = null, decimal? High = null, string? Display = null, bool DecimalRoll = false, string? Tiers = null);
 public sealed record CurrencyStack(string Name, int? Count);
-public sealed record SearchOptions(string? Preset = null, string Listing = "securable", bool All = true, int Range = 10, bool Collapse = true, bool None = false, Dictionary<string,bool>? Switches = null);
+public sealed record SearchOptions(string? Preset = null, string Listing = "securable", bool All = false, int Range = 10, bool Collapse = true, bool None = false, Dictionary<string,bool>? Switches = null);
 public sealed record Query(JsonElement Body, Mod[] Mods, string? Error, int Unknown, string? ScreenText = null, string? Ocr = null, bool Ambiguous = false,
     bool ApsCorrected = false, bool WrongTarget = false, CurrencyStack[]? Currencies = null,
-    string[]? Presets = null, string? Active = null, string? Listing = null, string[]? Unread = null, double? TotalDps = null, Dictionary<string,bool>? Switches = null, bool CatalogOnly=false, string? Remnant=null);
+    string[]? Presets = null, string? Active = null, string? Listing = null, string[]? Unread = null, double? TotalDps = null, Dictionary<string,bool>? Switches = null, bool CatalogOnly=false, string? Remnant=null,bool AutoSearch=true);
 public sealed record Offer(decimal Amount, string Currency, string Seller, string Name, DateTimeOffset? Indexed=null)
 {
     public string Listed(DateTimeOffset now)
@@ -55,7 +55,14 @@ public sealed class Trade : IDisposable
     sealed record SearchPage(string Id,int Total,string[] Ids);
     readonly Dictionary<(string League,string Payload),(DateTimeOffset Until,SearchPage Value)> searches=new();
     readonly Dictionary<(string League,string Ids),(DateTimeOffset Until,Offer[] Value)> pages=new();
-    TradeError Limited() => new($"Market rate limit. Retry in {Math.Max(1,Math.Ceiling((blocked-clock.GetUtcNow()).TotalSeconds))} s.");
+    TradeError Limited(DateTimeOffset until,Action<int>? report,CancellationToken token)
+    {
+        int seconds=(int)Math.Clamp(Math.Ceiling((until-clock.GetUtcNow()).TotalSeconds),1,int.MaxValue);
+        report?.Invoke(seconds);
+        token.ThrowIfCancellationRequested();
+        var reason=ServerLimited ? WaitSource : "Trade pacing";
+        return new($"{reason} · retry after {until.ToLocalTime():HH:mm:ss}");
+    }
     public Trade(HttpMessageHandler? handler = null, TimeProvider? time = null)
     {
         clock = time ?? TimeProvider.System;
@@ -63,7 +70,7 @@ public sealed class Trade : IDisposable
         {
             UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.39 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.40 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
@@ -144,24 +151,15 @@ public sealed class Trade : IDisposable
 
     async Task<JsonDocument> Send(HttpMethod method,string url,string? payload,CancellationToken token,Action<int>? countdown)
     {
-        for(int attempt=0;;attempt++)
-        {
-            var moment=clock.GetUtcNow();
-            var until=Ready(method,moment);
-            if(method==HttpMethod.Post && Ready(HttpMethod.Get,moment)>until)
-                until=Ready(HttpMethod.Get,moment);
-            var display=until-moment>=TimeSpan.FromMilliseconds(1500);
-            while(until-clock.GetUtcNow() is var left && left>TimeSpan.Zero)
-            {
-                token.ThrowIfCancellationRequested();
-                if(countdown==null && blocked>clock.GetUtcNow()) throw Limited();
-                var serverLeft=blocked-clock.GetUtcNow();
-                var remaining=serverLeft>TimeSpan.Zero ? serverLeft : left;
-                if(display) countdown?.Invoke((int)Math.Min(int.MaxValue,Math.Ceiling(remaining.TotalSeconds)));
-                await Task.Delay(left.TotalSeconds>1 ? TimeSpan.FromSeconds(1) : left,clock,token);
-            }
-            token.ThrowIfCancellationRequested();
-            if(display) countdown?.Invoke(0);
+        var moment=clock.GetUtcNow();
+        var until=Ready(method,moment);
+        if(method==HttpMethod.Post && Ready(HttpMethod.Get,moment)>until)
+            until=Ready(HttpMethod.Get,moment);
+        // EE2 preflight: do not queue stale requests for later dispatch.
+        if(ServerLimited || until-moment>=TimeSpan.FromMilliseconds(1500))
+            throw Limited(until,countdown,token);
+        if(until>moment) await Task.Delay(until-moment,clock,token);
+        token.ThrowIfCancellationRequested();
             using var request=new HttpRequestMessage(method,url);
             if(payload!=null) request.Content=new StringContent(payload,Encoding.UTF8,"application/json");
             token.ThrowIfCancellationRequested();
@@ -178,8 +176,7 @@ public sealed class Trade : IDisposable
                 WaitSource=(method==HttpMethod.Post ? "Search" : "Listings")+
                     (response.Headers.RetryAfter==null ? " · HTTP 429 fallback" : " · Retry-After");
             }
-            if(countdown==null || attempt>0) throw Limited();
-        }
+            throw Limited(blocked,countdown,token);
     }
 
     static async Task<JsonDocument> Decode(HttpResponseMessage result,CancellationToken token)

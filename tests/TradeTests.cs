@@ -146,8 +146,12 @@ public sealed class TradeTests : HttpMessageHandler
         try { await paced.Search("Test League",filters,cancelWait.Token,n=>{check(n>0 && !paced.ServerLimited,"trade: pausa preventiva distinta dal blocco");cancelWait.Cancel();});throw new Exception(); }
         catch(OperationCanceledException){check(constrained.requests==1,"trade: limite IP rispettato prima del 429");}
         var fetch=new TradeTests {fetchLimit=true};
-        using var retryFetch=new Trade(fetch);
-        await retryFetch.Search("Test League",query,default,_=>{});
+        var fetchClock=new TestClock();
+        using var retryFetch=new Trade(fetch,fetchClock);
+        try { await retryFetch.Search("Test League",query,default,_=>{}); throw new Exception(); }
+        catch(TradeError) { check(fetch.requests==2,"trade: no automatic fetch after 429"); }
+        fetchClock.Now=fetchClock.Now.AddSeconds(7);
+        await retryFetch.Search("Test League",query,default);
         check(fetch.requests==3,"trade: ripete solo il fetch dopo 429");
         var actualBlock=new TradeTests {throttleOnce=true,longWindow=true,retrySeconds=550};
         using var locked=new Trade(actualBlock,new TestClock());
@@ -158,10 +162,14 @@ public sealed class TradeTests : HttpMessageHandler
         }); throw new Exception(); }
         catch(OperationCanceledException){ check(actualBlock.requests==1,"trade: nessuna richiesta durante il blocco"); }
         var transient=new TradeTests {throttleOnce=true,longWindow=true};
-        using var retry=new Trade(transient);
+        var retryTime=new TestClock();
+        using var retry=new Trade(transient,retryTime);
         var ticks=new List<int>();
+        try { await retry.Search("Test League",query,default,ticks.Add);throw new Exception(); }
+        catch(TradeError){check(transient.requests==1 && ticks.Single()==6,"trade: no automatic replay");}
+        retryTime.Now=retryTime.Now.AddSeconds(7);
         var recovered=await retry.Search("Test League",query,default,ticks.Add);
-        check(transient.requests==3 && ticks.First() is >0 and <=6 && ticks.Last()==0 && recovered.Total==2,"trade: ripresa dopo Retry-After");
+        check(transient.requests==3 && recovered.Total==2,"trade: ripresa dopo Retry-After");
         check(retry.WaitSource.Contains("Retry-After"),"trade: fonte della pausa verificata");
         using var stop=new CancellationTokenSource();
         var limit = new TradeTests {status=HttpStatusCode.TooManyRequests};
