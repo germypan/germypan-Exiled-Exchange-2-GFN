@@ -1,0 +1,51 @@
+name: Pubblica OrbScope v0.2.2
+on:
+  push:
+    branches: [release/orbscope-v0.2.2]
+    paths: [.github/workflows/publish-orbscope-0.2.2.yml]
+permissions:
+  actions: read
+  contents: write
+concurrency: orbscope-release-0.2.2
+jobs:
+  publish:
+    if: github.repository == 'germypan/germypan-Exiled-Exchange-2-GFN'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v0.2.2
+      SOURCE: 4ac4e530565effc2d1f54403bae7c31a45739a6a
+      FILE: OrbScope-0.2.2-win-x64.zip
+      DIGEST: b6d9b471f588da59dba28d87e53ca289c68587b953428f69330ab464301c3da6
+    steps:
+      - name: Verifica il pacchetto della build Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/17772541495/zip" > "$FILE"
+          echo "$DIGEST  $FILE" | sha256sum -c -
+          unzip -tq "$FILE"
+          unzip -p "$FILE" OrbScope.exe > OrbScope.exe
+          unzip -p "$FILE" SHA256SUMS.txt > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          unzip -Z1 "$FILE" | grep -Fx Installa.ps1
+          echo "$DIGEST  $FILE" > "$FILE.sha256"
+      - name: Pubblica la versione di prova
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'END'
+          **OrbScope per Windows 11 x64 — versione di prova.** Estrai lo ZIP e avvia OrbScope.exe. L’installer è facoltativo. Scegli la lega e attiva **Ctrl+D / Ctrl+C in gioco** per le scorciatoie.
+          
+          - **PoE2 locale:** Ctrl+C cerca il nuovo oggetto. Ctrl+D, se libero, richiede una singola copia.
+          - **GeForce NOW:** Ctrl+D prova il nome nel tooltip con OCR inglese e l’icona sotto il cursore. Non valuta gli affissi da un’immagine.
+          - **Testo completo e affissi:** la ricerca parte all’incolla. Con GFN e Steam usa Sessione Steam. La lettura al ritorno nell’overlay è facoltativa e dipende dal permesso del browser. Se non funziona, usa Ctrl+V. Per i modificatori serve il pannello Price check di EE2 in inglese, visibile e accessibile. Copia per EE2 resta disponibile come riserva.
+          
+          Non ancora collaudato durante una partita reale. Vedi PROVA.md e INSTALLAZIONE.md. L’eseguibile non è firmato.
+          
+          [Compilazione Windows](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/actions/runs/51595193661) · SHA-256 dello ZIP: `b6d9b471f588da59dba28d87e53ca289c68587b953428f69330ab464301c3da6`
+          END
+          gh release create "$TAG" "$FILE" "$FILE.sha256" --target "$SOURCE" --prerelease --title "OrbScope v0.2.2 – Ricerca automatica (Windows x64)" --notes-file notes.md
+          gh release view "$TAG" --json url,isDraft,assets
