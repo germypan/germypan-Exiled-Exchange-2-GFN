@@ -49,6 +49,7 @@ public sealed class TradeError(string message) : Exception(message);
 public sealed class Trade : IDisposable
 {
     const string Api = "https://www.pathofexile.com/api/trade2/";
+    readonly bool recordTraffic;
     readonly HttpClient http;
     readonly SemaphoreSlim gate = new(1,1);
     readonly TimeProvider clock;
@@ -62,17 +63,18 @@ public sealed class Trade : IDisposable
         int seconds=(int)Math.Clamp(Math.Ceiling((until-clock.GetUtcNow()).TotalSeconds),1,int.MaxValue);
         report?.Invoke(seconds);
         token.ThrowIfCancellationRequested();
-        var reason=ServerLimited ? WaitSource : "Trade pacing";
+        var reason=ServerLimited ? "Server pause · "+WaitSource : "Local pacing";
         return new($"{reason} · retry after {until.ToLocalTime():HH:mm:ss}");
     }
     public Trade(HttpMessageHandler? handler = null, TimeProvider? time = null)
     {
+        recordTraffic=handler==null;
         clock = time ?? TimeProvider.System;
         http = new HttpClient(handler ?? new HttpClientHandler
         {
-            UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
+            UseCookies = true, CookieContainer = new CookieContainer(), AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.43 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.44 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
@@ -83,6 +85,7 @@ public sealed class Trade : IDisposable
     {
         readonly Queue<DateTimeOffset> expires=new();
         public int Capacity => capacity;
+        public double Interval => (double)seconds/(capacity>=4 ? capacity-1 : capacity);
         public int Free(DateTimeOffset now)
         {
             while(expires.Count>0 && expires.Peek()<=now) expires.Dequeue();
@@ -111,7 +114,9 @@ public sealed class Trade : IDisposable
             limits[key]=rules=new(){[("initial",5)]=new Window(1,5)};
         return rules;
     }
-    DateTimeOffset nextSearch;
+    readonly Dictionary<HttpMethod,DateTimeOffset> nextRequest=new();
+    double Interval(HttpMethod method) => Math.Max(method==HttpMethod.Post ? 3 : 0,
+        Rules(method).Values.Max(w=>w.Interval));
     public int WaitSeconds(bool more=false)
     {
         var now=clock.GetUtcNow();
@@ -120,7 +125,7 @@ public sealed class Trade : IDisposable
         return (int)Math.Clamp(Math.Ceiling((until-now).TotalSeconds),0,int.MaxValue);
     }
     DateTimeOffset Ready(HttpMethod method,DateTimeOffset now) =>
-        Rules(method).Values.Select(w=>w.Ready(now)).Append(blocked).Append(method==HttpMethod.Post ? nextSearch : now).Max();
+        Rules(method).Values.Select(w=>w.Ready(now)).Append(blocked).Append(nextRequest.GetValueOrDefault(method)).Max();
     public bool ServerLimited => blocked>clock.GetUtcNow();
     void Observe(HttpMethod method,HttpResponseMessage response)
     {
@@ -132,20 +137,25 @@ public sealed class Trade : IDisposable
         var previous=Rules(method);
         var rejected=response.StatusCode==HttpStatusCode.TooManyRequests;
         var source=method==HttpMethod.Post ? "Search" : "Listings";
+        var counters=new List<string>();
         var updated=new Dictionary<(string,int),Window>();
         foreach(var rule in Header("X-Rate-Limit-Rules").Split(',',StringSplitOptions.TrimEntries))
         {
             if(!Regex.IsMatch(rule,@"^[a-zA-Z0-9_-]{1,48}$")) continue;
             var name="X-Rate-Limit-"+rule;
-            foreach(var pair in Header(name).Split(',').Zip(Header(name+"-State").Split(',')))
+            var states=Header(name+"-State").Split(',').Select(s=>s.Split(':')).ToArray();
+            foreach(var spec in Header(name).Split(','))
             {
-                var limit=pair.First.Split(':');
-                var state=pair.Second.Split(':');
-                if(limit.Length!=3 || state.Length!=3 || !int.TryParse(limit[0],out int max) || max<=0 ||
+                var limit=spec.Split(':');
+                if(limit.Length!=3 || !int.TryParse(limit[0],out int max) || max<=0 ||
                    !int.TryParse(limit[1],out int period) || period<=0 ||
-                   !int.TryParse(state[1],out int window) || window!=period ||
-                   !int.TryParse(state[0],out int used) || used<0 || !int.TryParse(state[2],out int penalty)) continue;
-                if(max>100000 || period>int.MaxValue-2) continue;
+                   max>100000 || period>int.MaxValue-2) continue;
+                // Counters can arrive in a different order or be missing.
+                var state=states.FirstOrDefault(row=>row.Length==3 && int.TryParse(row[1],out int window) && window==period);
+                int used=1, penalty=0;
+                if(state!=null && int.TryParse(state[0],out int hits) && hits>=0) used=hits;
+                if(state!=null && int.TryParse(state[2],out int remaining) && remaining>0) penalty=remaining;
+                counters.Add($"{rule} {used}/{max} in {period}s penalty={penalty}s");
                 var key=(rule.ToLowerInvariant(),period);
                 if(!previous.TryGetValue(key,out var bucket) || bucket.Capacity!=max)
                     bucket=new Window(max,period+2);
@@ -163,6 +173,20 @@ public sealed class Trade : IDisposable
         }
         if(updated.Count>0) limits[policy]=updated;
         else if(!rejected) foreach(var bucket in previous.Values) bucket.Sync(now,1);
+        if(!rejected) nextRequest[method]=now.AddSeconds(Interval(method));
+        if(recordTraffic)
+        {
+            // Exclude URLs, item data, account identifiers, cookies and response bodies.
+            try
+            {
+                var dir=Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbScope"));
+                var path=Path.Combine(dir.FullName,"trade-limits.log");
+                if(new FileInfo(path) is {Exists:true,Length:>131072}) File.Move(path,path+".old",true);
+                var retry=response.Headers.RetryAfter?.ToString()??"-";
+                File.AppendAllText(path,$"{now:O} {source} HTTP {(int)response.StatusCode} {string.Join("; ",counters)} retry={retry} spacing={Interval(method):F2}s{Environment.NewLine}");
+            }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException or NotSupportedException) {}
+        }
     }
 
     async Task<JsonDocument> Send(HttpMethod method,string url,string? payload,CancellationToken token,Action<int>? countdown)
@@ -180,7 +204,7 @@ public sealed class Trade : IDisposable
             if(payload!=null) request.Content=new StringContent(payload,Encoding.UTF8,"application/json");
             token.ThrowIfCancellationRequested();
             foreach(var bucket in Rules(method).Values) bucket.Reserve(clock.GetUtcNow());
-            if(method==HttpMethod.Post) nextSearch=clock.GetUtcNow().AddSeconds(3);
+            nextRequest[method]=clock.GetUtcNow().AddSeconds(Interval(method));
             using var response=await http.SendAsync(request,token);
             Observe(method,response);
             if(response.StatusCode!=HttpStatusCode.TooManyRequests) return await Decode(response,token);

@@ -11,7 +11,7 @@ public sealed class TradeTests : HttpMessageHandler
         public override DateTimeOffset GetUtcNow()=>Now;
     }
     bool pages, busyFetch, sameSeller, alternate;
-    bool longWindow,nearLimit;
+    bool longWindow,nearLimit,series;
     int retrySeconds=5;
     bool throttleOnce, sharedLimit, fetchLimit;
     static readonly string QueryId = "H4sI" + new string('Z',290);
@@ -39,6 +39,12 @@ public sealed class TradeTests : HttpMessageHandler
                 return response;
             }
             var ok=new HttpResponseMessage(status) { Content=new StringContent(search) };
+            if(series){
+                ok.Headers.Add("X-Rate-Limit-Policy","search");
+                ok.Headers.Add("X-Rate-Limit-Rules","ip");
+                ok.Headers.Add("X-Rate-Limit-Ip","4:10:30,10:60:60");
+                ok.Headers.Add("X-Rate-Limit-Ip-State",$"{Math.Min(requests,9)}:60:0,{Math.Min(requests,2)}:10:0");
+            }
             if(sharedLimit && requests==1){
                 ok.Headers.Add("X-Rate-Limit-Policy","search");
                 ok.Headers.Add("X-Rate-Limit-Rules","ip");
@@ -158,7 +164,17 @@ public sealed class TradeTests : HttpMessageHandler
         catch(TradeError) {check(near.requests==1,"trade: nessun POST durante pausa locale");}
         nearClock.Now=nearClock.Now.AddSeconds(13);
         await safe.Search("Test League",filters,default);
-        check(near.requests==2 && safe.WaitSeconds()==3,"trade: pausa breve dopo invio");
+        check(near.requests==2 && safe.WaitSeconds()==7,"trade: pausa breve dopo invio");
+        var seriesClock=new TestClock();
+        var sequence=new TradeTests {series=true,alternate=true,search=constrained.search};
+        using var sustained=new Trade(sequence,seriesClock);
+        for(int i=0;i<30;i++)
+        {
+            var next=query with { Body=JsonSerializer.SerializeToElement(new {query=new {name="Test "+i}}) };
+            await sustained.Search("Test League",next,default);
+            check(sustained.WaitSeconds()==7 && sequence.requests==i+1,"trade: ritmo sostenibile con finestre sovrapposte");
+            seriesClock.Now=seriesClock.Now.AddSeconds(sustained.WaitSeconds());
+        }
         var fetch=new TradeTests {fetchLimit=true};
         var fetchClock=new TestClock();
         using var retryFetch=new Trade(fetch,fetchClock);
