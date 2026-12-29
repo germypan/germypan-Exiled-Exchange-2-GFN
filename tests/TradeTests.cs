@@ -159,12 +159,11 @@ public sealed class TradeTests : HttpMessageHandler
         var nearClock=new TestClock();
         using var safe=new Trade(near,nearClock);
         await safe.Search("Test League",query,default);
-        check(safe.WaitSeconds()==12 && !safe.ServerLimited,"trade: conserva una ricerca di margine");
-        try { await safe.Search("Test League",filters,default);throw new Exception(); }
-        catch(TradeError) {check(near.requests==1,"trade: nessun POST durante pausa locale");}
-        nearClock.Now=nearClock.Now.AddSeconds(13);
+        check(safe.WaitSeconds()==0 && !safe.ServerLimited,"trade: ultima ricerca disponibile subito");
         await safe.Search("Test League",filters,default);
-        check(near.requests==2 && safe.WaitSeconds()==7,"trade: pausa breve dopo invio");
+        check(near.requests==2 && safe.WaitSeconds()==10,"trade: attesa solo a quota raggiunta");
+        nearClock.Now=nearClock.Now.AddSeconds(10);
+        check(safe.WaitSeconds()==0,"trade: ripresa alla scadenza senza margine aggiuntivo");
         var seriesClock=new TestClock();
         var sequence=new TradeTests {series=true,alternate=true,search=constrained.search};
         using var sustained=new Trade(sequence,seriesClock);
@@ -172,7 +171,7 @@ public sealed class TradeTests : HttpMessageHandler
         {
             var next=query with { Body=JsonSerializer.SerializeToElement(new {query=new {name="Test "+i}}) };
             await sustained.Search("Test League",next,default);
-            check(sustained.WaitSeconds()==7 && sequence.requests==i+1,"trade: ritmo sostenibile con finestre sovrapposte");
+            check(sequence.requests==i+1 && (i>=3 || sustained.WaitSeconds()==0),"trade: richieste immediate entro le quote sovrapposte");
             seriesClock.Now=seriesClock.Now.AddSeconds(sustained.WaitSeconds());
         }
         var fetch=new TradeTests {fetchLimit=true};

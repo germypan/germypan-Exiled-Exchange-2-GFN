@@ -63,7 +63,7 @@ public sealed class Trade : IDisposable
         int seconds=(int)Math.Clamp(Math.Ceiling((until-clock.GetUtcNow()).TotalSeconds),1,int.MaxValue);
         report?.Invoke(seconds);
         token.ThrowIfCancellationRequested();
-        var reason=ServerLimited ? "Server pause · "+WaitSource : "Local pacing";
+        var reason=ServerLimited ? "Server pause · "+WaitSource : "Trade quota exhausted";
         return new($"{reason} · retry after {until.ToLocalTime():HH:mm:ss}");
     }
     public Trade(HttpMessageHandler? handler = null, TimeProvider? time = null)
@@ -74,7 +74,7 @@ public sealed class Trade : IDisposable
         {
             UseCookies = true, CookieContainer = new CookieContainer(), AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
         }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4_000_000 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.44 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OrbScope/0.6.45 (+https://github.com/germypan/germypan-Exiled-Exchange-2-GFN)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
@@ -85,7 +85,6 @@ public sealed class Trade : IDisposable
     {
         readonly Queue<DateTimeOffset> expires=new();
         public int Capacity => capacity;
-        public double Interval => (double)seconds/(capacity>=4 ? capacity-1 : capacity);
         public int Free(DateTimeOffset now)
         {
             while(expires.Count>0 && expires.Peek()<=now) expires.Dequeue();
@@ -93,10 +92,7 @@ public sealed class Trade : IDisposable
         }
         public DateTimeOffset Ready(DateTimeOffset now)
         {
-            // Leave one slot for traffic not yet visible in the last response.
-            int reserve=capacity>=4 ? 1 : 0;
-            int needed=reserve-Free(now);
-            return needed<0 ? now : expires.ElementAt(needed);
+            return Free(now)>0 ? now : expires.Peek();
         }
         public void Reserve(DateTimeOffset now) => expires.Enqueue(now.AddSeconds(seconds));
         public void Sync(DateTimeOffset now,int used)
@@ -111,12 +107,9 @@ public sealed class Trade : IDisposable
     {
         var key=policies.GetValueOrDefault(method,method.Method);
         if(!limits.TryGetValue(key,out var rules))
-            limits[key]=rules=new(){[("initial",5)]=new Window(1,5)};
+            limits[key]=rules=new();
         return rules;
     }
-    readonly Dictionary<HttpMethod,DateTimeOffset> nextRequest=new();
-    double Interval(HttpMethod method) => Math.Max(method==HttpMethod.Post ? 3 : 0,
-        Rules(method).Values.Max(w=>w.Interval));
     public int WaitSeconds(bool more=false)
     {
         var now=clock.GetUtcNow();
@@ -125,7 +118,7 @@ public sealed class Trade : IDisposable
         return (int)Math.Clamp(Math.Ceiling((until-now).TotalSeconds),0,int.MaxValue);
     }
     DateTimeOffset Ready(HttpMethod method,DateTimeOffset now) =>
-        Rules(method).Values.Select(w=>w.Ready(now)).Append(blocked).Append(nextRequest.GetValueOrDefault(method)).Max();
+        Rules(method).Values.Select(w=>w.Ready(now)).Append(blocked).Append(now).Max();
     public bool ServerLimited => blocked>clock.GetUtcNow();
     void Observe(HttpMethod method,HttpResponseMessage response)
     {
@@ -158,7 +151,7 @@ public sealed class Trade : IDisposable
                 counters.Add($"{rule} {used}/{max} in {period}s penalty={penalty}s");
                 var key=(rule.ToLowerInvariant(),period);
                 if(!previous.TryGetValue(key,out var bucket) || bucket.Capacity!=max)
-                    bucket=new Window(max,period+2);
+                    bucket=new Window(max,period);
                 // A rejected request reports existing traffic, not a new
                 // burst at this instant. Preserve known reservations and
                 // respect Retry-After and all active penalties below.
@@ -173,7 +166,6 @@ public sealed class Trade : IDisposable
         }
         if(updated.Count>0) limits[policy]=updated;
         else if(!rejected) foreach(var bucket in previous.Values) bucket.Sync(now,1);
-        if(!rejected) nextRequest[method]=now.AddSeconds(Interval(method));
         if(recordTraffic)
         {
             // Exclude URLs, item data, account identifiers, cookies and response bodies.
@@ -183,7 +175,7 @@ public sealed class Trade : IDisposable
                 var path=Path.Combine(dir.FullName,"trade-limits.log");
                 if(new FileInfo(path) is {Exists:true,Length:>131072}) File.Move(path,path+".old",true);
                 var retry=response.Headers.RetryAfter?.ToString()??"-";
-                File.AppendAllText(path,$"{now:O} {source} HTTP {(int)response.StatusCode} {string.Join("; ",counters)} retry={retry} spacing={Interval(method):F2}s{Environment.NewLine}");
+                File.AppendAllText(path,$"{now:O} {source} HTTP {(int)response.StatusCode} {string.Join("; ",counters)} retry={retry}{Environment.NewLine}");
             }
             catch(Exception e) when(e is IOException or UnauthorizedAccessException or NotSupportedException) {}
         }
@@ -204,7 +196,6 @@ public sealed class Trade : IDisposable
             if(payload!=null) request.Content=new StringContent(payload,Encoding.UTF8,"application/json");
             token.ThrowIfCancellationRequested();
             foreach(var bucket in Rules(method).Values) bucket.Reserve(clock.GetUtcNow());
-            nextRequest[method]=clock.GetUtcNow().AddSeconds(Interval(method));
             using var response=await http.SendAsync(request,token);
             Observe(method,response);
             if(response.StatusCode!=HttpStatusCode.TooManyRequests) return await Decode(response,token);

@@ -36,12 +36,10 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.44**
+**Novità della 0.6.45**
 
-- OrbScope adatta gli intervalli tra le richieste alle quote comunicate da Trade e distingue le pause locali dai blocchi del server.
-- Le richieste Trade mantengono i cookie della sessione di OrbScope in memoria.
-- Il registro locale in %LOCALAPPDATA%\OrbScope\trade-limits.log contiene orari, codici HTTP, quote e tempi di attesa. Esclude cookie e dati degli oggetti.
-- Il server può ancora imporre pause. La verifica automatica include una simulazione di 30 ricerche consecutive.
+- Rimossa la pausa preventiva tra le ricerche e tra le pagine di annunci. Apply filters e +10 sono disponibili finché Trade ha quota disponibile.
+- Le attese per quota esaurita e le pause richieste dal server con Retry-After restano attive.
 
 **OCR sul mercato:** una valuta indicata nel prezzo di un annuncio non deve sostituire l’oggetto. Windows OCR separa le colonne e gestisce i requisiti STR, DEX e INT in maiuscolo. Se il riquadro puntato non è leggibile, riprova sul nome dell’oggetto.
 
