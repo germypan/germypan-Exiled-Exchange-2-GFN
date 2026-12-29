@@ -800,6 +800,7 @@ internal sealed partial class BridgeWindow
                 };
             }
             results.Restyle(preferences);
+            results.BindMarket(trade,token);
             // Parsing, changing presets and resetting filters must never submit a Trade query.
             const string previewHint="Review the item and press Apply filters to search.";
             results.UpdateResults(query,null,submit ? "Looking up listings in " + league + "…" : previewHint);

@@ -11,7 +11,7 @@ public sealed class TradeTests : HttpMessageHandler
         public override DateTimeOffset GetUtcNow()=>Now;
     }
     bool pages, busyFetch, sameSeller, alternate;
-    bool longWindow;
+    bool longWindow,nearLimit;
     int retrySeconds=5;
     bool throttleOnce, sharedLimit, fetchLimit;
     static readonly string QueryId = "H4sI" + new string('Z',290);
@@ -43,7 +43,7 @@ public sealed class TradeTests : HttpMessageHandler
                 ok.Headers.Add("X-Rate-Limit-Policy","search");
                 ok.Headers.Add("X-Rate-Limit-Rules","ip");
                 ok.Headers.Add("X-Rate-Limit-Ip","4:10:30,10:60:60");
-                ok.Headers.Add("X-Rate-Limit-Ip-State","4:10:0,4:60:0");
+                ok.Headers.Add("X-Rate-Limit-Ip-State",nearLimit?"3:10:0,3:60:0":"4:10:0,4:60:0");
             }
             return ok;
         }
@@ -84,10 +84,14 @@ public sealed class TradeTests : HttpMessageHandler
         var many=new TradeTests {pages=true, search=JsonSerializer.Serialize(new {id="abc",total=50,result=Enumerable.Range(0,50).Select(n=>"id"+n)})};
         using var paged=new Trade(many);
         var page=await paged.Search("Test League",query,default);
+        check(page.Offers.Length==10 && page.HasMore && many.requests==2,"trade: una sola pagina iniziale");
+        page=await paged.More(page,default);
         check(page.Offers.Length==20 && page.Total==50 && many.requests==3,"trade: due pagine sufficienti");
         var repeated=new TradeTests {pages=true,sameSeller=true,search=JsonSerializer.Serialize(new {id="abc",total=120,result=Enumerable.Range(0,120).Select(n=>"id"+n)})};
         using var duplicateTrade=new Trade(repeated);
         var full=await duplicateTrade.Search("Test League",query,default);
+        check(full.Offers.Length==10 && repeated.requests==2,"trade: niente raffica per venditori ripetuti");
+        while(full.HasMore) full=await duplicateTrade.More(full,default);
         check(full.Offers.Length==100 && repeated.requests==11,"trade: fino a 100 per venditori ripetuti");
         var busy=new TradeTests {pages=true,busyFetch=true,search=many.search};
         using var light=new Trade(busy);
@@ -145,6 +149,16 @@ public sealed class TradeTests : HttpMessageHandler
         await paced.Search("Test League",query,default);
         try { await paced.Search("Test League",filters,cancelWait.Token,n=>{check(n>0 && !paced.ServerLimited,"trade: pausa preventiva distinta dal blocco");cancelWait.Cancel();});throw new Exception(); }
         catch(OperationCanceledException){check(constrained.requests==1,"trade: limite IP rispettato prima del 429");}
+        var near=new TradeTests {sharedLimit=true,nearLimit=true,alternate=true,search=constrained.search};
+        var nearClock=new TestClock();
+        using var safe=new Trade(near,nearClock);
+        await safe.Search("Test League",query,default);
+        check(safe.WaitSeconds()==12 && !safe.ServerLimited,"trade: conserva una ricerca di margine");
+        try { await safe.Search("Test League",filters,default);throw new Exception(); }
+        catch(TradeError) {check(near.requests==1,"trade: nessun POST durante pausa locale");}
+        nearClock.Now=nearClock.Now.AddSeconds(13);
+        await safe.Search("Test League",filters,default);
+        check(near.requests==2 && safe.WaitSeconds()==3,"trade: pausa breve dopo invio");
         var fetch=new TradeTests {fetchLimit=true};
         var fetchClock=new TestClock();
         using var retryFetch=new Trade(fetch,fetchClock);

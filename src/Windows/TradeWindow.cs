@@ -35,6 +35,7 @@ sealed class TradeWindow : Form
             outside?.Dispose();
             outside=null;
             ages.Dispose();
+            pacing.Dispose();
             openMenu?.Dispose();
             filters.Retire();
             if(offers.Parent==null) offers.Dispose();
@@ -105,6 +106,52 @@ sealed class TradeWindow : Form
     internal string EstimateText => estimate.Text;
     readonly ListView offers = new() { Scrollable=true,ShowItemToolTips=true,Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
     readonly PriceLabel summary = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+    readonly Button more = new() { Text="+10",AutoSize=true,Visible=false };
+    readonly System.Windows.Forms.Timer pacing=new() { Interval=500 };
+    Trade? marketClient;
+    CancellationToken lookup;
+    Listings? displayedPage;
+    bool loadingPage;
+    internal void BindMarket(Trade client,CancellationToken token,bool canApply=true)
+    {
+        itemSearch=canApply;
+        marketClient=client;
+        lookup=token;
+        pacing.Start();
+        RefreshPacing();
+    }
+    void RefreshPacing()
+    {
+        if(Inactive || marketClient==null || !Visible) return;
+        var wait=marketClient.WaitSeconds();
+        apply.Text=wait>0 ? $"Apply ({wait}s)" : "Apply filters";
+        apply.Enabled=wait==0 && !loadingPage && itemSearch;
+        var delay=marketClient.WaitSeconds(true);
+        more.Text=delay>0 ? $"+10 ({delay}s)" : "+10";
+        more.Enabled=!loadingPage && delay==0;
+    }
+    bool itemSearch=true;
+    async void NextPage(object? sender,EventArgs e)
+    {
+        if(Inactive || loadingPage || dirty || marketClient==null || displayedPage is not {HasMore:true} page) return;
+        var version=revision;
+        var token=lookup;
+        loadingPage=true;
+        RefreshPacing();
+        try
+        {
+            var next=await marketClient.More(page,token);
+            if(Inactive || token.IsCancellationRequested || version!=revision) return;
+            UpdateResults(current,next,$"{next.Offers.Length} priced listings out of {next.Total} results in {next.League}.");
+            if(offers.Items.Count>page.Offers.Length) offers.EnsureVisible(page.Offers.Length);
+        }
+        catch(Exception ex)
+        {
+            if(!Inactive && !token.IsCancellationRequested && version==revision)
+                summary.Text=ex is TradeError ? ex.Message : "Could not load additional listings.";
+        }
+        finally { loadingPage=false; RefreshPacing(); }
+    }
     readonly Button apply = new() { Text = "Apply filters", AutoSize = true };
     readonly Button site = new() { Text = "Open trade", AutoSize = true };
     readonly Button reset = new() { Text = "Reset", AutoSize = true };
@@ -217,7 +264,10 @@ sealed class TradeWindow : Form
         current=query;
         ee2.Visible=query.Presets is { Length: >0 };
         ee2.Click += (_,_) => SearchMenu(search);
-        buttons.Controls.AddRange([ee2, apply, reset, site, dismiss]);
+        buttons.Controls.AddRange([ee2, apply, reset, site, dismiss, more]);
+        more.Click+=NextPage;
+        pacing.Tick+=(_,_)=>RefreshPacing();
+        Shown+=(_,_)=>RefreshPacing();
         if(query.ScreenText is string captured) {
             var details=new Button {Text="OCR",AutoSize=true};
             details.Click+=(_,_)=> {
@@ -337,6 +387,7 @@ sealed class TradeWindow : Form
             if (Inactive || updating) return;
             revision++;
             dirty = true;
+            more.Visible=false;
             link=null;
             summary.Text = "Filters changed. Click Apply filters to refresh.";
             site.Enabled = TradeLink!=null;
@@ -503,6 +554,9 @@ sealed class TradeWindow : Form
             dirty = false;
         }
         updating = false;
+        displayedPage=results;
+        more.Visible=!dirty && results is {HasMore:true} && marketClient!=null;
+        RefreshPacing();
         summary.Text = dirty ? "Filters changed. Click Apply filters to refresh." : message;
         link = dirty ? null : results?.PageUrl ?? results?.Link;
         site.Enabled = link != null || TradeLink!=null;
