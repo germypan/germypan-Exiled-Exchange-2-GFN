@@ -42,7 +42,8 @@ public static class ScreenReader
     static Crop[] Find(SKBitmap frame, int x, int y, bool pointed, CancellationToken token)
     {
         int reach = Math.Clamp(frame.Height*2/3,680,1300);
-        int left = pointed ? Math.Max(0,x-reach) : 0, right = pointed ? Math.Min(frame.Width,x+reach) : frame.Width;
+        int span=Math.Max(reach,frame.Height);
+        int left = pointed ? Math.Max(0,x-span) : 0, right = pointed ? Math.Min(frame.Width,x+span) : frame.Width;
         var marks = new List<(int left,int right,int y,int score)>();
         using var pixmap = frame.PeekPixels();
         var row = new byte[frame.Width*4];
@@ -68,7 +69,7 @@ public static class ScreenReader
                     if (j-last<9) continue;
                 }
                 int width=last-start+1;
-                if (start>=0 && width>=min && count>=width*0.72 && width<=reach && (width<right-left-5 || frame.Width<=reach))
+                if (start>=0 && width>=min && count>=width*0.72 && width<=span && (width<right-left-5 || frame.Width<=reach))
                 {
                     int delta = Math.Max(0, Math.Max(start-x,x-last));
                     if (!pointed || (delta<reach/2 && Math.Abs(i-y)<reach))

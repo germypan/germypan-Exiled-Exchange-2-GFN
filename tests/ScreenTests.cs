@@ -28,6 +28,19 @@ public static class ScreenTests
 
     public static void Run(Action<bool,string> check, string? output)
     {
+        // Wide Ritual tooltip flush against the left edge, pointer below the panel.
+        using (var ritual = new SKBitmap(1812,1043))
+        using (var canvas = new SKCanvas(ritual))
+        using (var brush = new SKPaint { Color=SKColors.Black })
+        {
+            canvas.Clear(new SKColor(110,110,110));
+            canvas.DrawRect(0,361,799,361,brush);
+            brush.Color=new SKColor(170,125,75);
+            canvas.DrawRect(0,361,799,5,brush);
+            canvas.DrawRect(0,414,799,4,brush);
+            var crop=ScreenReader.Capture(ritual,310,747,default);
+            check(crop.Length==1 && crop[0].Width==787 && crop[0].Height>330,"Ritual: wide tooltip near screen edge");
+        }
         using var bitmap = Sample();
         var crops = ScreenReader.Capture(bitmap,802,340,default);
         check(crops.Length==1 && crops[0].Width is >500 and <570 && crops[0].Height is >300 and <380, "tooltip: crop by cursor");

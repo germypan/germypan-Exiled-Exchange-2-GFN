@@ -359,6 +359,7 @@ export function fromScreen(input:string[]) {
   if(rarity==='Rare' && (!label||label.length>65||label===base.name)) return
   if(!unique && candidates.some(x=>x.i>i && x.entries[0].namespace==='ITEM' && x.entries[0].name!==base.name)) return
   let partialElemental=''
+  const granted:string[]=[]
   const raw:string[]=[]
   const requirements:string[]=[]
   const itemLevel:string[]=[]
@@ -383,6 +384,13 @@ export function fromScreen(input:string[]) {
     if(/^corrupted$/i.test(line)) {flags.push('Corrupted'); continue}
     if(/^unidentified$/i.test(line)) {flags.push('Unidentified'); continue}
     if(listingNote(line) || /^~|^\(?[a-z]\/o\b/i.test(line)) break
+    // The skill icon can become a stray character in front of Grants Skill.
+    if (/^cost\s*:?$/i.test(line) && lines[n+1]?.match(/\btribute\b/i)) break
+    const grant=line.match(/^(?:\S{1,2}\s+)?(grants skill:\s*level\s+\d+\s+.+)$/i)
+    if(grant) {
+      const skill=mod(grant[1],false,ModifierType.Skill)
+      if(skill) { granted.push(skill); continue }
+    }
     const pair = line.match(/^([^:]{1,42}):\s*(.+)$/)
     if(pair && properties.has(key(pair[1].split('(')[0]))) {
       const field=properties.get(key(pair[1].split('(')[0]))
@@ -522,7 +530,7 @@ export function fromScreen(input:string[]) {
   }
   const scourge=explicitLines.filter(l=>l.endsWith(' (scourge)'))
   const sections=[enchantLines,runeLines,implicitLines,scourge,explicitLines.filter(l=>!l.endsWith(' (scourge)'))]
-  const blocks=[raw,requirements,sockets,itemLevel,...sections,flags]
+  const blocks=[raw,requirements,sockets,itemLevel,granted,...sections,flags]
   const parts=[['Item Class: '+itemClass,'Rarity: '+rarity,name],...blocks.slice(0,-1),...flags.map(f=>[f])].filter(x=>x.length)
   if(parts.length<2 && currency) parts.push(['Stack Size: 1/1'])
   if(parts.length<2) return

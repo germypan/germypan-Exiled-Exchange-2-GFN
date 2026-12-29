@@ -27,6 +27,7 @@
 | 0.6.8 | Scorciatoie | Due tasti distinti per oggetti e valute con controllo della categoria prima della ricerca. |
 | 0.6.16 | Overlay e profili di gioco | Prezzi sulle icone, conversione F6, guida, configurazione iniziale e lettura dei frammenti. |
 | 0.6.17 | Tasti locali separati | F2 e F3 configurabili per PoE2 e Steam. Verifica in partita da completare. |
+| 0.6.42 | OCR | Riconoscimento dei tooltip larghi e delle abilità in Ritual – Favours. |
 | 0.6.41 | Trade | Anteprima manuale per tutti gli oggetti, inclusi unici e basi senza mod. |
 | 0.6.40 | Trade | Priorità delle mod di EE2 e riduzione delle richieste automatiche. |
 | 0.6.39 | Trade | Gestione delle attese dopo HTTP 429 e conto alla rovescia in minuti e secondi. |

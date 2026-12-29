@@ -20,6 +20,13 @@ try {
   assert.ok(magic.screenText.includes('Energy Shield: 239') && magic.screenText.includes('+86 to maximum Energy Shield'))
   assert.ok(magic.mods.some(m=>m.name.includes('Mana Regeneration') && m.min==='43'))
   assert.equal(magic.body.query.filters.type_filters.filters.category.option,'armour.chest')
+  const ritual=await from(['> LIGURIUM TALISMAN gE','Lapis AMULET ~~','VAAL AMULET','REQUIRES: LEVEL 35',
+    'N GRANTS SKILL: LEVEL 18 SELF SACRIFICE','+11 TO INTELLIGENCE','+30 TO MAXIMUM ENERGY SHIELD',
+    '+33 TO SPIRIT','+22 TO INTELLIGENCE','LIFE REGENERATION IS APPLIED TO ENERGY SHIELD INSTEAD',
+    'Cost','1,425xX ¥ TRIBUTE','+90 to maximum Life'])
+  assert.match(ritual.screenText,/Ligurium Talisman\nLapis Amulet/)
+  assert.match(ritual.screenText,/Grants Skill: Level 18 Self Sacrifice/)
+  assert.doesNotMatch(ritual.screenText,/Tribute|maximum Life/i)
   verify(await from(ring))
   verify(await from(['Doom Loop Ruby Ring','Item Level: 78','+98 to maximum Life +37% to Cold Resistance']))
   verify(await from(['Doom Loop','Ruby Rlng','Item Level: 78','+98 to maximum Life','+37% to Cold Resistance']))
