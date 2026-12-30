@@ -66,6 +66,33 @@ internal sealed class NeuralOcr
         return confidence>=.85*text.Length ? text.ToString().Trim() : "";
     }
 
+    // Revisit only lines rejected by the parser. Never change any numeric token.
+    internal static ScreenLine[]? Review(SKBitmap frame,ScreenLine[] input,string[] unread,CancellationToken token)
+    {
+        static string Key(string s)=>Regex.Replace(s.ToLowerInvariant(),"[^a-z0-9]","");
+        static string Numbers(string s)=>string.Join("|",Regex.Matches(s,@"[+-]?\d+(?:[.,]\d+)?%?").Select(m=>m.Value));
+        var keys=unread.Select(Key).Where(k=>k.Length>=8).ToHashSet();
+        ScreenLine[]? result=null;
+        int remaining=3;
+        for(int i=0;i<input.Length && remaining>0;i++)
+        {
+            var r=input[i];
+            if(r.H<8 || r.H>65 || !keys.Contains(Key(r.Text)) || Numbers(r.Text)=="") continue;
+            remaining--;
+            token.ThrowIfCancellationRequested();
+            var rect=new SKRectI(Math.Max(0,(int)r.X-5),Math.Max(0,(int)r.Y-2),
+                Math.Min(frame.Width,(int)(r.X+r.W)+5),Math.Min(frame.Height,(int)(r.Y+r.H)+3));
+            var reader=Reader.Value;
+            string line;
+            lock(reader) line=reader.Read(frame,rect);
+            if(line.Length<8 || Math.Abs(r.Text.Length-line.Length)>6 || Numbers(line)!=Numbers(r.Text) ||
+                line.Equals(r.Text,StringComparison.OrdinalIgnoreCase)) continue;
+            result??=input.ToArray();
+            result[i]=r with { Text=line };
+        }
+        return result;
+    }
+
     internal static bool Repair(SKBitmap frame,ScreenLine[] rows,CancellationToken token)
     {
         bool changed=false;
