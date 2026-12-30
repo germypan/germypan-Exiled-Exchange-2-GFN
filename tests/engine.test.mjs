@@ -151,6 +151,25 @@ Corrupted
     assert.deepEqual(single.mods.filter(m=>m.enabled).map(m=>m.index),[index])
     assert.equal(filters(single).length,1)
   }
+  // Synthetic tooltips check identity and routing independently of actual item rolls.
+  const leagueData=JSON.parse(readFileSync('engine/league-data.json','utf8'))
+  for(const entry of leagueData.items.filter(x=>x.unique)) {
+    const lines=[entry.name,entry.unique.base,'Item Level: 80','+30 to maximum Life']
+    const parsed=await globalThis.orbQuery({league:'Standard',lines:[lines]})
+    assert.equal(parsed.body?.query?.name,entry.name)
+    assert.equal(parsed.body?.query?.type,entry.unique.base)
+  }
+  for(const [line,id] of [['Greater Forgemark (Jewellery)','explicit.forgemarked|8'],
+      ['Grants Skill: Level 18 Stormhunt','skill.stormhunt'],
+      ['Grants Skill: Level 18 Kinetic Overload','skill.kinetic_overload']]) {
+    const lines=['Doom Loop','Ruby Ring',line]
+    for(const input of [{lines:[lines]},{text:ring.replace('+98 to maximum Life',line)}]) {
+      const q=await globalThis.orbQuery({league:'Standard',...input,options:{all:true}})
+      assert.ok(q.body?.query.stats.some(group=>group.filters.some(f=>f.id===id)),id)
+    }
+  }
+  const runeCheck=await globalThis.orbQuery({league:'Standard',lines:[['Lesser Charging Rune','Stack Size: 1/10']]})
+  assert.equal(runeCheck.body?.query.type,'Lesser Charging Rune')
   const startup=readFileSync('src/Windows/Engine.cs','utf8').split('"""')[1]
   const input=JSON.stringify({text:ring,league:'Standard',options:{all:true}})+'\n'+readFileSync('src/Windows/Generated/engine.js','utf8')
   const run=spawnSync(process.execPath,['--no-addons','--eval',startup],{input,encoding:'utf8',timeout:12000})

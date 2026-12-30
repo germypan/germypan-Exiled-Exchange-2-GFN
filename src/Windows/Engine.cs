@@ -98,19 +98,22 @@ sealed class Engine : IDisposable
     {
         try
         {
-            var rows = await Task.Run(()=>MaxOverlayOcr.Read(frame,token),token).ConfigureAwait(false);
+            var rows = await Task.Run(()=>target==ScanTarget.Currency ? MaxOverlayOcr.Read(frame,token) : MaxOverlayOcr.ReadItem(frame,token),token).ConfigureAwait(false);
             if (rows.Length>0)
             {
                 ScreenLine[]? enhanced=null;
+                bool repaired=false;
                 if(target!=ScanTarget.Currency)
                 {
+                    try { repaired=await Task.Run(()=>NeuralOcr.Repair(frame,rows,token),token).ConfigureAwait(false); }
+                    catch(Exception) when (!token.IsCancellationRequested) { /* WinML unavailable */ }
                     try { enhanced=await Task.Run(()=>MaxOverlayOcr.ReadModifiers(frame,token),token).ConfigureAwait(false); }
                     catch (Exception) when (!token.IsCancellationRequested) { /* retain original OCR */ }
                 }
                 ScreenLine[]? inspection=null;
                 if(early!=null && target!=ScanTarget.Currency)
                 {
-                    try { inspection=await Task.Run(()=>MaxOverlayOcr.Read(early,token),token).ConfigureAwait(false); }
+                    try { inspection=await Task.Run(()=>MaxOverlayOcr.ReadItem(early,token),token).ConfigureAwait(false); }
                     catch (Exception) when (!token.IsCancellationRequested) { /* use primary only */ }
                 }
                 if(target==ScanTarget.Items && (ReadRemnant(rows,x,y) ?? ReadRemnant(enhanced??[],x,y)
@@ -121,7 +124,7 @@ sealed class Engine : IDisposable
                     native=await ReadPositions(rows,league,token,x,y,target,inspection:inspection).ConfigureAwait(false);
                 if (native.Currencies is {Length: > 0} || native.Ambiguous || native.WrongTarget) return native;
                 if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
-                    return native with { Ocr = "Windows OCR" };
+                    return native with { Ocr = repaired ? "Windows + PP-OCRv4" : "Windows OCR" };
             }
         }
         catch (Exception) when (!token.IsCancellationRequested)

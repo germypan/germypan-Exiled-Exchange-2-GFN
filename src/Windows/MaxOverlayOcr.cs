@@ -12,6 +12,25 @@ internal sealed record ScreenLine(string Text, double X, double Y, double W, dou
 
 internal static class MaxOverlayOcr
 {
+    // WinRT drops words when the first row touches the image boundary.
+    // Restore screen coordinates before merging with the blue pass and pointer.
+    internal static async Task<ScreenLine[]> ReadItem(SKBitmap frame,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        const int margin=24;
+        int limit=(int)OcrEngine.MaxImageDimension;
+        if(frame.Height+margin+8>limit || (frame.Height<=limit/2 && frame.Height+margin+8>limit/2))
+            return await Read(frame,token).ConfigureAwait(false);
+        using var padded=new SKBitmap(frame.Width,frame.Height+margin+8);
+        using(var canvas=new SKCanvas(padded))
+        {
+            canvas.Clear(SKColors.Black);
+            canvas.DrawBitmap(frame,0,margin);
+        }
+        var rows=await Read(padded,token).ConfigureAwait(false);
+        return rows.Select(row=>row with {Y=Math.Max(0,row.Y-margin)}).ToArray();
+    }
+
     // Violet text is low contrast in luminance, but bright in the blue channel.
     // Re-read the same capture without the red and green background detail.
     internal static async Task<ScreenLine[]> ReadModifiers(SKBitmap frame,CancellationToken token)

@@ -8,7 +8,7 @@ public static class AutomaticTests
         var sprites=Gfn.Icons.Source.Bundled(quotes);
         check(sprites.Length==683 && quotes.Count==746 && quotes.All(q=>q.Prices.Count==0),"Vendor icons");
         check(quotes.Any(q=>q.Name=="Waystone (Tier 1)") && quotes.Any(q=>q.Name=="Lavish Wombgift"),"Vendor tiers and Breach");
-        check(TradeCatalog.Items.Length==4445 && TradeCatalog.Items.All(entry=>{
+        check(TradeCatalog.Items.Length==4446 && TradeCatalog.Items.All(entry=>{
             var query=entry.Search().Body.GetProperty("query");
             bool Matches(string field,string value) {
                 var part=query.GetProperty(field);

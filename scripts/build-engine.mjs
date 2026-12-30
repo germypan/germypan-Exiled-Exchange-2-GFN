@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { resolve, join } from 'node:path'
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 
@@ -8,9 +8,36 @@ const renderer = resolve(process.env.EE2_ROOT || 'upstream/ee2', 'renderer')
 const require = createRequire(join(renderer, 'package.json'))
 const out = resolve('src/Windows/Generated')
 mkdirSync(out, { recursive: true })
-const { makeIndexFiles } = await import(pathToFileURL(join(renderer, 'src/assets/make-index-files.mjs')))
-makeIndexFiles()
-const data = join(renderer, 'public/data')
+// Apply the English data delta from Kvan7/Exiled-Exchange-2 (revision in
+// league-data.json) and exact Trade entries without changing the pinned renderer.
+// Integer entries refer to zero-based rows of the verified upstream snapshot.
+const league=JSON.parse(readFileSync('engine/league-data.json','utf8'))
+const data=join(renderer,'public/data')
+const generated=join(out,'league')
+mkdirSync(join(generated,'en'),{recursive:true})
+for (const name of ['items','stats']) {
+  const base=readFileSync(join(data,'en',name+'.ndjson'),'utf8').trim().split(/\r?\n/)
+  if(createHash('sha256').update(base.join('\n')).digest('hex')!==league.sourceHashes[name]) throw Error('Wrong EE2 base: '+name)
+  const lines=league[name].map(row=>{
+    if(typeof row!=='number') return JSON.stringify(row)
+    if(!base[row]) throw Error('Invalid EE2 snapshot index')
+    return base[row]
+  })
+  writeFileSync(join(generated,'en',name+'.ndjson'),lines.join('\n')+'\n')
+}
+// Use EE2's own indexer on the staged files, leaving all upstream files intact.
+const temp=mkdtempSync(join(renderer,'.orb-index-'))
+try {
+  const indexer=readFileSync(join(renderer,'src/assets/make-index-files.mjs'),'utf8')
+    .replace(/const LANGUAGES = \[[\s\S]*?\];/, 'const LANGUAGES = ["en"];')
+    .replace('const __dirname = path.dirname(fileURLToPath(import.meta.url));',
+      'const __dirname = '+JSON.stringify(generated)+';')
+    .replaceAll('../../public/data','.')
+  const script=join(temp,'index.mjs')
+  writeFileSync(script,indexer)
+  const {makeIndexFiles}=await import(pathToFileURL(script))
+  makeIndexFiles()
+} finally { rmSync(temp,{recursive:true,force:true}) }
 const files = ['item-drop.json','patrons.json','en/items.ndjson','en/stats.ndjson',
   'en/items-name.index.bin','en/items-ref.index.bin','en/stats-ref.index.bin','en/stats-matcher.index.bin']
 const modules = {
@@ -27,7 +54,7 @@ const modules = {
     }}`,
   '@/web/background/Prices': `export const CoreCurrency = {}, DivCurrency = {}, displayRounding = () => {}, usePoeninja = () => {}`
 }
-const sources = files.map((name,i)=>`import data${i} from ${JSON.stringify(join(data,name))}`).join('\n')
+const sources = files.map((name,i)=>`import data${i} from ${JSON.stringify(join(name.startsWith('en/')?generated:data,name))}`).join('\n')
 // Reuse the pinned EE2 component's link builder with the already serialized
 // trade request. No Vue runtime or unrelated component state is needed.
 const tradeSource=readFileSync(join(renderer,'src/web/price-check/trade/TradeListing.vue'),'utf8').replaceAll('\r\n','\n')
@@ -67,7 +94,23 @@ const bundle = await require('esbuild').build({
       const source = readFileSync(args.path,'utf8').replaceAll('\r\n','\n')
       const target = 'if (!recognizedLine) {\n    return "SECTION_SKIPPED";'
       if (source.split(target).length !== 2) throw new Error('Parser EE2 non compatibile')
-      return {contents:source.replace(target, 'if (!recognizedLine) {\n    if (item.rawText.split(/\\r?\\n/).some(line=>isModInfoLine(line))) return "SECTION_SKIPPED";\n    return parseModifiersPoe2(section, item);'),loader:'ts'}
+      // The compact parser otherwise splits reconstructed multi-line stats again.
+      // Consume consecutive lines only for an exact dictionary translation.
+      const single='for (const statLines of section) {'
+      if(source.split(single).length!==2) throw Error('Unexpected compact stat parser')
+      const grouped=source.replace(single,String.raw`for (let pos=0; pos<section.length; pos++) {
+        let statLines=section[pos]
+        if(!tryParseTranslation({string:statLines,unscalable:false},ModifierType.Explicit)){
+          for(let end=pos+1;end<Math.min(section.length,pos+4);end++){
+            const combined=section.slice(pos,end+1).join("\n")
+            if(tryParseTranslation({string:combined,unscalable:false},ModifierType.Explicit)){
+              statLines=combined
+              pos=end
+              break
+            }
+          }
+        }`)
+      return {contents:grouped.replace(target, 'if (!recognizedLine) {\n    if (item.rawText.split(/\\r?\\n/).some(line=>isModInfoLine(line))) return "SECTION_SKIPPED";\n    return parseModifiersPoe2(section, item);'),loader:'ts'}
     })
     build.onResolve({filter:/.*/}, args => Object.hasOwn(modules,args.path) ? {path:args.path,namespace:'adapter'} : null)
     build.onLoad({filter:/.*/,namespace:'adapter'},args=>({contents:modules[args.path],resolveDir:renderer}))

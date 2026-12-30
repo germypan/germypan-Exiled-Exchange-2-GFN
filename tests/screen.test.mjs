@@ -350,6 +350,19 @@ Zealot's Oath
   const enhancedWeapon=[{text:'PHYSICAL DAMAGE:',x:340,y:115,w:150,h:14},
     {text:'42-89',x:495,y:115,w:42,h:15},{text:'ATTACKS PER SECOND: 1.50',x:335,y:182,w:211,h:15}]
   const defaults={league,grouped:true,options:{all:true}}
+  {
+  const edge=weaponRows.map(l=>({...l,y:l.y-9,text:l.text.replace('KALGUURAN','LGUURAN').replace('REQUIRES:', 'UIRES:')}))
+  const top=await globalThis.orbQuery({...defaults,positioned:edge,target:'Items'})
+  assert.match(top.screenText,/Rarity: Rare\nAGONY SCALPEL\nKalguuran Shortsword/)
+  assert.equal(top.totalDps,431.25)
+  const wrapped=await globalThis.orbQuery({...defaults,lines:[ring.concat(
+    '15% CHANCE WHEN YOU SPAWN A REMNANT FOR IT TO','BE A POWER CHARGE REMNANT INSTEAD')]})
+  assert.ok(wrapped.mods.some(m=>m.name.includes('Power Charge Remnant instead') && m.roll===15))
+  const incomplete=await globalThis.orbQuery({...defaults,lines:[ring.concat(
+    '15% CHANCE WHEN YOU SPAWN A REMNANT FOR IT TO','+24% TO FIRE RESISTANCE')]})
+  assert.ok(!incomplete.mods.some(m=>m.name.includes('Power Charge Remnant instead')))
+  assert.ok(incomplete.mods.some(m=>m.name.includes('Fire Resistance') && m.roll===24))
+  }
   const faded=weaponRows.map(l=>({...l,text:l.text.replace('QUALITY:', 'QUALITY;')
     .replace('ELEMENTAL DAMAGE: 90-135,','MENTAL DAMAGE: 90-135/')
     .replace('CRITICAL HIT CHANCE:', 'RITICAL HIT CHANCE:')}))

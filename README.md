@@ -1,4 +1,4 @@
-# OrbScope · Prezzi PoE2 — 0.6.45
+# OrbScope · Prezzi PoE2 — 0.6.46
 
 - Ctrl+Alt+D legge via OCR i modificatori e le ricompense dei Remnant di Expedition. Sul client nativo interviene se la copia non restituisce un oggetto. Verificato con un tooltip simulato, da provare in gioco.
 - Ctrl+Alt+S riconosce i cinque Wombgift. Aggiunte le quotazioni degli Idols e la ricerca Trade per i Wombgift senza quotazione.
@@ -10,7 +10,7 @@ Puoi digitare **Min** e **Max** anche fuori dai limiti della barra. I tier dispo
 
 Sul client nativo punta una valuta per valutarne lo stack. Per tutta la griglia, sposta il cursore fuori dagli oggetti prima di premere la scorciatoia Currency.
 
-Usa **Catalog** per cercare tra 4.445 voci per nome, base o categoria. Seleziona **Fragments** per frammenti e chiavi. **Search prices** cerca nella lega selezionata senza filtri sulle mod.
+Usa **Catalog** per cercare tra 4.446 voci per nome, base o categoria. Seleziona **Fragments** per frammenti e chiavi. **Search prices** cerca nella lega selezionata senza filtri sulle mod.
 
 **OrbScope è autonomo su Windows 11 x64.** Non servono Exiled Exchange 2 (EE2), Node.js o .NET installati. Il parser e i filtri di EE2 1.0.104 sono integrati. OrbScope mostra gli annunci nella propria finestra e usa poe.ninja per le quotazioni per nome.
 

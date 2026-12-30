@@ -25,7 +25,7 @@ const clean=(s:string)=>s.trim()
   .replace(/^quality\s*:?\s*\+?\s*(\d{1,2})\s*(?:%|0\/[0o]|96)$/i,'Quality: +$1%')
   .replace(/^\W*(?:dd|d)?s (?=\d+ to \d+ (?:fire|cold|lightning|physical|chaos) dama)/i,'Adds ')
   .replace(/^(?:in|n|ain) (?=\d+ (?:mana|life) per enemy killed)/i,'Gain ')
-  .replace(/^equires:/i,'Requires:')
+  .replace(/^(?:eq|q)?uires:\s*(?=level\s+\d)/i,'Requires: ')
   .replace(/^X?DDS (?=\d+ TO )/i,'Adds ')
   .replace(/\bdamace\b/gi,'Damage')
   .replace(/^critical hit chance:\s*([\d.]+%)\)$/i,'Critical Hit Chance: $1')
@@ -86,7 +86,7 @@ function index() {
   for(const entry of STATS_ITERATOR('"matchers":')) {
     for(const stat of ('stats' in entry ? entry.stats : [entry])) {
       for(const match of stat.matchers) {
-        if(match.advanced||match.string.includes('\n')) continue
+        if(match.advanced && !match.string.includes('\n')) continue
         const id=norm(match.string)
         if (!modifiers.has(id)) modifiers.set(id,new Set())
         modifiers.get(id)!.add(match.string.trim())
@@ -207,6 +207,7 @@ function mod(line:string, fuzzy=false,type=ModifierType.Explicit) {
       return observed??''
     })
     if(!valid || i!==values.length) continue
+    if(pattern.includes('\n') && norm(pattern)!==id) continue
     const parsed=tryParseTranslation({string:value,unscalable:false},type)
     if(parsed && (type===ModifierType.Explicit || parsed.stat.trade.ids?.[type]?.length))
       resolved.add(value)
@@ -485,7 +486,7 @@ export function fromScreen(input:string[]) {
     else if (!currency&&!gem && /\d/.test(line) && /[a-z]{3}/i.test(line) && !/^requires|^level|^quality/i.test(line)) {missed++; unread.push(partialLabel(line)??line)}
   }
   const plain=rarity==='Normal' && !missed && raw.some(r=>/^(Armour|Energy Shield|Evasion Rating|Physical Damage|Elemental Damage|Block Chance):/.test(r))
-  if(!plain&&!currency&&!gem&&!unique && !base.map && !affixes.length && !flags.includes('Unidentified')) return
+  if(!plain&&!currency&&!gem&&!unique && !base.map && !granted.length && !affixes.length && !flags.includes('Unidentified')) return
   // A fuzzy currency/gem must have independent evidence from the tooltip.
   if((currency||gem) && !raw.length && !affixes.length && !input.some(l=>dictionary(clean(l)).length))
     return
@@ -603,14 +604,14 @@ function recoverRows(input:PositionedLine[], extra:PositionedLine[]) {
     if(bases.length!==1) continue
     const above=(l:PositionedLine)=>l.y<row.y && Math.abs(l.y+l.h-row.y)<row.h &&
       Math.abs(l.x+l.w/2-row.x-row.w/2)<row.w/3 && /^[a-z'-]{3,} [a-z'-]{3,}$/i.test(l.text)
-    if(input.some(above)) continue
-    const titles=extra.filter(above)
+    const primary=input.filter(above)
+    const titles=primary.length ? primary : extra.filter(above)
     if(titles.length!==1) continue
     const mods=input.filter(l=>l.y>row.y && l.y<row.y+30*row.h &&
       Math.abs(l.x+l.w/2-row.x-row.w/2)<row.w/2 && mod(clean(l.text),true))
     if(mods.length<4) continue
     row.text=bases[0][1].name
-    merged.push(titles[0])
+    if(!primary.length) merged.push(titles[0])
   }
   // The colour pass can separate a weapon property from its numeric value.
   // Match both coordinates and the property family before replacing bad OCR.
@@ -644,7 +645,7 @@ function recoverRows(input:PositionedLine[], extra:PositionedLine[]) {
 const runeNames=new Map(catalog.runes.map(n=>[key(n),n] as const))
 export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:PositionedLine[]):string[][] {
   index()
-  if(extra?.length) input=recoverRows(input,extra)
+  input=recoverRows(input,extra??[])
   const rows=input.filter(l=>l.h>0 && l.w>0 && l.text.length<180)
     .map(l=>({...l,cx:l.x+l.w/2,cy:l.y+l.h/2,original:l.text,text:clean(l.text)})).sort((a,b)=>a.y-b.y)
   // A runeshape recipe holds the quantity outside the tooltip. Match the
