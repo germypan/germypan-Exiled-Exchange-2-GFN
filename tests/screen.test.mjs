@@ -238,6 +238,15 @@ Gain 18 Life per enemy killed
   }
   const normal=await from(['COMMANDER GAUNTLETS','GLOVES','ARMOUR: 111','EVASION RATING: 100'])
   assert.ok(normal.screenText.includes('Rarity: Normal'))
+  const white=await from(['PEARLESCENT AMULET','AMULET','REQUIRES: LEVEL 30','+10% TO ALL ELEMENTAL RESISTANCES'])
+  assert.match(white.screenText,/Rarity: Normal\nPearlescent Amulet/)
+  assert.match(white.screenText,/\+10% to all Elemental Resistances \(implicit\)/)
+  assert.equal(white.body.query.type,'Pearlescent Amulet')
+  assert.equal(white.body.query.filters.type_filters.filters.rarity.option,'normal')
+  assert.ok((await from(['PEARLESCENT AMULET'])).error)
+  const whiteRing=await from(['RUBY RING','RING','+25% TO FIRE RESISTANCE'])
+  assert.match(whiteRing.screenText,/\+25% to Fire Resistance \(implicit\)/)
+  assert.equal(whiteRing.body.query.type,'Ruby Ring')
   const coat=await from(['BRISKWRAP','RHOAHIDE COAT','BODY ARMOUR','EVASION RATING: 200',
     '+35 TO DEXTERITY','100% INCREASED EVASION RATINC','+30% TO COLD RESISTANCE',
     'CONSUME A CORPSE IN YOUR PRESENCE EVERY 3 SECONDS',

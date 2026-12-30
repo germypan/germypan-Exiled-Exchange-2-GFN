@@ -86,6 +86,23 @@ public sealed class TradeTests : HttpMessageHandler
             new(8,"divine","two",""),new(9,"divine","three",""),new(10,"divine","four",""),
             new(11,"divine","five",""),new(20,"exalted","six","")]);
         check(sample.Reference("divine")==9 && sample.Reference("exalted")==null,"trade: mediana per venditore e valuta");
+        check(sample.Estimate is {Currency:"divine",Minimum:8,Median:9.5m,Quick:8,Normal:9,Sellers:4,Excluded:1},
+            "pricing: one vote per seller, exclude a low outlier and keep currencies separate");
+        check((sample with {Offers=sample.Offers.Take(5).ToArray()}).Estimate==null,"pricing: insufficient independent sellers");
+        var paired=sample with {Offers=[..sample.Offers,new(1000,"divine","extra","")]};
+        check(paired.Estimate is {Minimum:8,Excluded:2,Median:9.5m},"pricing: both tails");
+        var priceFilters=query with {
+            Body=JsonSerializer.Deserialize<JsonElement>("""{"query":{"type":"Ruby Ring","stats":[{"type":"and","filters":[{"id":"a","value":{"min":100}},{"id":"b","value":{"min":20}},{"id":"c","value":{"min":35},"disabled":true}]}]}}"""),
+            Mods=[new(0,"life",true,"100",null,true,Tag:"explicit",Tiers:"T1",TradeId:"a"),
+                new(1,"mana",true,"20",null,true,Tag:"explicit",Tiers:"T6",TradeId:"b"),
+                new(2,"resistance",false,"35",null,true,Tag:"explicit",TradeId:"c")]};
+        var steps=PriceSearch.Broaden(priceFilters).ToArray();
+        check(steps.Length==2 && steps[0].Query.Mods[0].Min=="90" && steps[0].Query.Mods[1].Min=="18" &&
+            steps[1].Query.Mods[0].Enabled && !steps[1].Query.Mods[1].Enabled && steps[1].Query.Mods[2].Min=="35" &&
+            steps[1].Query.Body.GetProperty("query").GetProperty("type").GetString()=="Ruby Ring","pricing: progressive search preserves base and T1");
+        check(PriceSearch.Without(priceFilters,0)!.Body.GetProperty("query").GetProperty("stats")[0].GetProperty("filters").GetArrayLength()==2 &&
+            priceFilters.Mods[0].Min=="100" && priceFilters.Mods[0].Enabled && PriceSearch.Without(priceFilters,2)==null &&
+            !PriceSearch.Broaden(query).Any(),"pricing: comparison only changes one active filter");
         check(Gfn.Icons.Market.Label("chance")=="Chance","chance label");
         var many=new TradeTests {pages=true, search=JsonSerializer.Serialize(new {id="abc",total=50,result=Enumerable.Range(0,50).Select(n=>"id"+n)})};
         using var paged=new Trade(many);

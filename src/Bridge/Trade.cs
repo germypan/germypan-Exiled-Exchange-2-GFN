@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Gfn;
 
-public sealed record Mod(int Index, string Name, bool Enabled, string? Min, string? Max, bool Editable = false, string? Affix = null, string? Tag = null, decimal? Roll = null, decimal? Low = null, decimal? High = null, string? Display = null, bool DecimalRoll = false, string? Tiers = null);
+public sealed record Mod(int Index, string Name, bool Enabled, string? Min, string? Max, bool Editable = false, string? Affix = null, string? Tag = null, decimal? Roll = null, decimal? Low = null, decimal? High = null, string? Display = null, bool DecimalRoll = false, string? Tiers = null,string? TradeId=null);
 public sealed record CurrencyStack(string Name, int? Count);
 public sealed record SearchOptions(string? Preset = null, string Listing = "securable", bool All = false, int Range = 10, bool Collapse = true, bool None = false, Dictionary<string,bool>? Switches = null);
 public sealed record Query(JsonElement Body, Mod[] Mods, string? Error, int Unknown, string? ScreenText = null, string? Ocr = null, bool Ambiguous = false,
@@ -25,6 +25,10 @@ public sealed record Offer(decimal Amount, string Currency, string Seller, strin
 }
 public sealed record Listings(string League, string Id, int Total, Offer[] Offers)
 {
+    public string? Relaxed {get;init;}
+    public PriceEstimate? Estimate=>PriceEstimate.Best(Offers);
+    public string PricingText(Func<string,string> label)=>Estimate is {} p?p.Summary(label(p.Currency)):
+        (Offers.Length==0?"No prices":"Insufficient independent sellers · no estimate");
     // Each seller gets one vote. Never compare prices in different units.
     public decimal? Reference(string currency)
     {

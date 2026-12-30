@@ -176,6 +176,8 @@ sealed class TradeWindow : Form
     int revision;
     bool opening;
     bool updating, dirty;
+    internal bool CanBroaden=>!Inactive && !dirty && !Dismissed && !filters.IsCurrentCellInEditMode;
+    internal void ProgressiveStatus(string message) { if(CanBroaden) summary.Text=message; }
     internal SearchOptions Options { get; private set; } = new();
     readonly Button ee2 = new() { Text="EE2 ▾", AutoSize=true };
     readonly Mod[] unread;
@@ -265,7 +267,7 @@ sealed class TradeWindow : Form
         MinimumSize = new Size(690, 405);
         layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, Padding = new Padding(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 55));
-        layout.RowStyles.Add(new(SizeType.Absolute, 40));
+        layout.RowStyles.Add(new(SizeType.Absolute, itemOverlay?72:44));
         layout.RowStyles.Add(new(SizeType.Percent, 55));
         layout.RowStyles.Add(new(SizeType.Absolute, 48));
         layout.RowStyles.Add(new(SizeType.Percent, 45));
@@ -299,7 +301,7 @@ sealed class TradeWindow : Form
         if(query.Body.ValueKind==System.Text.Json.JsonValueKind.Object || query.Mods.Length>0)
         {
             var advice=new Button {Text="Advisor",Dock=DockStyle.Right,Width=100};
-            advice.Click+=(_,_)=>Advisor.Show(this,current with {TributeCost=tribute},dirty?null:displayedPage,dirty?[]:observations,ItemText);
+            advice.Click+=(_,_)=>Advisor.Show(this,current with {TributeCost=tribute},dirty?null:displayedPage,dirty?[]:observations,ItemText,marketClient,lookup);
             header.Controls.Add(advice);
         }
         var heading=query.TotalDps is >0 ? $"{label}   ·   {query.TotalDps:0.##} DPS" : label;
@@ -335,7 +337,26 @@ sealed class TradeWindow : Form
         offers.ColumnWidthChanged += (_,e)=> { if(e.ColumnIndex<3) FitLastColumn(); };
         Shown += (_,_)=>FitLastColumn();
         layout.Controls.Add(header,0,0);
-        layout.Controls.Add(summary,0,1);
+        var info=new Panel {Dock=DockStyle.Fill,Margin=Padding.Empty};
+        info.Controls.Add(summary);
+        if(itemOverlay)
+        {
+            var legend=new Panel {Dock=DockStyle.Bottom,Height=24};
+            legend.Paint+=(_,e)=>{
+                var labels=new (string,Color)[]{("Roll",Skin.Muted),("● <50%",Color.PeachPuff),
+                    ("● 50–79%",Color.LightSkyBlue),("● 80–99%",Color.LightGreen),("★ 100%",Color.Gold),
+                    ("  |   Tier",Skin.Muted),("T1",Color.Gold),("T2",Color.LightSkyBlue),("T3+",Skin.Text),("— unknown",Skin.Muted)};
+                var x=4;
+                foreach(var (text,ink) in labels)
+                {
+                    var w=TextRenderer.MeasureText(text,Font).Width+5;
+                    TextRenderer.DrawText(e.Graphics,text,Font,new Rectangle(x,0,w,legend.Height),ink,TextFormatFlags.VerticalCenter);
+                    x+=w;
+                }
+            };
+            info.Controls.Add(legend);
+        }
+        layout.Controls.Add(info,0,1);
         layout.Controls.Add(filters,0,2);
         layout.Controls.Add(buttons,0,3);
         layout.Controls.Add(offers,0,4);
@@ -566,7 +587,7 @@ sealed class TradeWindow : Form
     {
         if(Inactive) return;
         updating = true;
-        if (results == null)
+        if (results == null || (!dirty && results.Relaxed!=null && current!=query))
         {
             revision++;
             current=query;
@@ -589,15 +610,23 @@ sealed class TradeWindow : Form
         offers.Items.Clear();
         if (results == null) { FitLastColumn(); return; }
         if(!dirty && results.FromCache) summary.Text="Cached · "+message;
-        if (!dirty && results.Offers.FirstOrDefault() is { } first)
-            summary.Text = $"{results.PriceSummary(first,Icons.Market.Label(first.Currency))} · {summary.Text}";
-        var now=DateTimeOffset.UtcNow;
-        foreach (var offer in results.Offers)
+        var basis=results.Offers.Select(o=>o.Currency).Distinct().ToDictionary(c=>c,c=>results.Reference(c));
+        bool Outlier(Offer o)=>basis[o.Currency] is decimal median && (o.Amount<median/3 || o.Amount/3>median);
+        int excluded=results.Offers.Count(Outlier);
+        if (!dirty && results.Offers.Length>0)
         {
-            var listed=results.RelativeDates?.ElementAtOrDefault(offers.Items.Count)??offer.Listed(now);
-            var low=results.Reference(offer.Currency) is decimal median && offer.Amount<median/3;
-            offers.Items.Add(new ListViewItem(new[]{(low?"! ":"")+offer.Amount.ToString("0.########"),Icons.Market.Label(offer.Currency),listed,offer.Name,offer.Seller}) {
-                Tag=offer,ToolTipText=low?"Below one third of the seller median in this currency. Verify availability.":""
+            string detail=results.Relaxed==null?summary.Text:"Similar · "+results.Relaxed;
+            summary.Text=(results.Relaxed==null?"":"≈ ")+results.PricingText(Icons.Market.Label)+"\n"+
+                (excluded==0?"":$"{excluded} outliers hidden · ")+detail;
+        }
+        var now=DateTimeOffset.UtcNow;
+        for(int i=0;i<results.Offers.Length;i++)
+        {
+            var offer=results.Offers[i];
+            if(Outlier(offer)) continue;
+            var listed=results.RelativeDates?.ElementAtOrDefault(i)??offer.Listed(now);
+            offers.Items.Add(new ListViewItem(new[]{offer.Amount.ToString("0.########"),Icons.Market.Label(offer.Currency),listed,offer.Name,offer.Seller}) {
+                Tag=offer
             });
         }
         FitLastColumn();

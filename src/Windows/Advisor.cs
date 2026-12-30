@@ -56,15 +56,15 @@ internal static class Advisor
     static readonly List<Sample> history=LocalData.Load<List<Sample>>("history.json")?.Where(s=>s!=null && s.Price>0 && s.Price<1e18m).TakeLast(4000).ToList()??[];
     internal static Sample[] Observe(Query q,Listings? page)
     {
-        if(page==null || page.Offers.FirstOrDefault() is not {} first ||
+        if(page==null || page.Estimate is not {} first ||
             q.Body.ValueKind!=JsonValueKind.Object) return [];
         var key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(page.League+"\n"+first.Currency+"\n"+q.Body.GetRawText())));
         var now=DateTimeOffset.UtcNow;
         history.RemoveAll(s=>s.At<now.AddDays(-30));
-        if(!page.FromCache && page.Reference(first.Currency) is >0 and <1e18m &&
+        if(!page.FromCache && first.Median is >0 and <1e18m &&
             !history.Any(s=>s.Key==key && s.At>now.AddMinutes(-5)))
         {
-            history.Add(new(key,now,page.Reference(first.Currency)!.Value));
+            history.Add(new(key,now,first.Median));
             if(history.Count>4000) history.RemoveRange(0,history.Count-4000);
             LocalData.Save("history.json",history);
         }
@@ -85,15 +85,15 @@ internal static class Advisor
             (top.Count>0?"Review before rerolling: "+string.Join(" / ",top.Select(m=>m.Display??m.Name)):"No T1 confirmed. Missing tiers are not low tiers.");
     }
 
-    internal static void Show(Form owner,Query query,Listings? page,Sample[] samples,string itemText)
+    internal static void Show(Form owner,Query query,Listings? page,Sample[] samples,string itemText,Trade? trade,CancellationToken lookup)
     {
         using var form=new Form {Text="OrbScope · Advisor",StartPosition=FormStartPosition.CenterParent,
-            ClientSize=new Size(714,494),MinimumSize=new Size(660,500),Font=owner.Font,ShowInTaskbar=false};
-        var first=page?.Offers.FirstOrDefault();
-        decimal? median=first==null?null:page!.Reference(first.Currency);
+            ClientSize=new Size(745,620),MinimumSize=new Size(710,655),Font=owner.Font,ShowInTaskbar=false};
+        var first=page?.Estimate;
+        decimal? median=first?.Median;
         var unit=first==null?"—":Icons.Market.Label(first.Currency);
-        var content=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=7,Padding=new Padding(14)};
-        foreach(var h in new[]{46,104,52,49,56,86})content.RowStyles.Add(new(SizeType.Absolute,h));
+        var content=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=9,Padding=new Padding(14)};
+        foreach(var h in new[]{54,104,42,49,48,75,46,89})content.RowStyles.Add(new(SizeType.Absolute,h));
         content.RowStyles.Add(new(SizeType.Percent,100));
         form.Controls.Add(content);
         Label Line(string value,int index)
@@ -102,7 +102,7 @@ internal static class Advisor
             content.Controls.Add(l,0,index);
             return l;
         }
-        Line(median.HasValue?$"Loot · {page!.League} · seller median {median:0.####} {unit} · asking prices, not sales":
+        Line(first!=null?first.Summary(unit)+"\r\n"+(page!.Relaxed==null?"Asking prices":"Similar · "+page.Relaxed)+$" · {first.Excluded} outlier seller(s) excluded":
             "Loot · Apply filters and load at least 5 distinct sellers in one currency for a median.",0);
         var chart=new Panel {Dock=DockStyle.Fill};
         content.Controls.Add(chart,0,1);
@@ -145,7 +145,45 @@ internal static class Advisor
         }
         Update();
         Line(Craft(query,itemText),5);
-        Line("★ maximum numeric roll · ◆ augment · ◇ implicit · ✦ corrupted. Lower rolls can be preferable.",6);
+        var compareRow=new FlowLayoutPanel {Dock=DockStyle.Fill,WrapContents=false};
+        content.Controls.Add(compareRow,0,6);
+        var modList=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=415};
+        var compare=new Button {Text="Compare without mod",AutoSize=true};
+        compareRow.Controls.AddRange([modList,compare]);
+        var mods=PriceSearch.Comparable(query);
+        foreach(var m in mods) modList.Items.Add($"{FilterGrid.Source(m).Label} · {m.Display??m.Name}");
+        if(mods.Length>0) modList.SelectedIndex=0;
+        compare.Enabled=mods.Length>0 && first!=null && trade!=null;
+        var effect=Line(compare.Enabled?
+            "Compare this filter against a broader search. One extra search per click. Other mods may affect prices.":
+            "Select a comparable mod and load enough sellers before comparing prices.",7);
+        using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(lookup);
+        form.FormClosing+=(_,_)=>lifetime.Cancel();
+        modList.SelectedIndexChanged+=(_,_)=>effect.Text="Compare to see how this filter changes the seller median.";
+        compare.Click+=async (_,_)=>{
+            if(first==null || trade==null || page==null || modList.SelectedIndex<0) return;
+            var without=PriceSearch.Without(query,mods[modList.SelectedIndex].Index);
+            if(without==null) return;
+            if(trade.WaitSeconds()>0) { effect.Text=$"Trade limit · retry in {trade.WaitSeconds()} s"; return; }
+            compare.Enabled=modList.Enabled=false;
+            effect.Text="Comparing seller medians…";
+            var token=lifetime.Token;
+            try
+            {
+                var match=await trade.Search(page.League,without,token);
+                if(token.IsCancellationRequested) return;
+                var other=PriceEstimate.For(match.Offers,first.Currency);
+                if(other==null) {effect.Text=$"Too few comparable sellers in {unit} without the filter.";return;}
+                var delta=first.Median-other.Median;
+                effect.Text=$"With filter {first.Median:0.########} {unit} ({first.Sellers} sellers)   ·   Broader {other.Median:0.########} {unit} ({other.Sellers} sellers)\r\nDifference {delta:+0.########;-0.########;0} {unit} · The broader search can include items with this mod.";
+            }
+            catch(Exception ex)
+            {
+                if(!token.IsCancellationRequested) effect.Text=ex is TradeError?ex.Message:"Comparison unavailable.";
+            }
+            finally { if(!token.IsCancellationRequested) compare.Enabled=modList.Enabled=true; }
+        };
+        Line("★ maximum numeric roll · ◆ augment · ◇ implicit · ✦ corrupted. Lower rolls can be preferable.",8);
         Skin.Apply(form);
         LocalData.Remember(form,"advisor");
         form.ShowDialog(owner);

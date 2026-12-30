@@ -387,6 +387,15 @@ internal sealed partial class BridgeWindow : Form
     public void SelfTest()
     {
         selfTest = true;
+        if(automatic.Checked)
+        {
+            var initialUnit=prices.Unit;
+            lastUnitTrigger=Environment.TickCount64-500;
+            if(!unitTimer.Enabled || !CycleInventoryUnit() || prices.Unit!=NextUnit(initialUnit) ||
+               !CycleInventoryUnit() || prices.Unit!=NextUnit(initialUnit))
+                throw new InvalidOperationException("F6 without a currency overlay or duplicate trigger failed.");
+            prices.Unit=initialUnit;
+        }
         using(var stable=System.Text.Json.JsonDocument.Parse("{\"tag_name\":\"v0.6.27\",\"draft\":false,\"prerelease\":false}"))
         {
             if(GitHubUpdate.Parse(stable.RootElement,new Version(0,6,27,9))!=null ||
@@ -737,12 +746,18 @@ internal sealed partial class BridgeWindow : Form
         marketLeague.Items.Add("Standard");
         marketLeague.SelectedIndex = 0;
         showResults.Enabled = true;
-        notice.Text = "3 priced listings in Standard.";
-        tradeWindow.UpdateResults(query,new Listings("Standard","sample",3,[
+        notice.Text = "7 priced listings in Standard.";
+        tradeWindow.UpdateResults(query,new Listings("Standard","sample",7,[
+            new Offer(.1m,"exalted","Sample X","Example outlier"),
             new Offer(4,"exalted","Sample A","Doom Loop",DateTimeOffset.UtcNow.AddMinutes(-14)),
             new Offer(5,"exalted","Sample B","Gloom Band",DateTimeOffset.UtcNow.AddHours(-3)),
-            new Offer(6,"exalted","Sample C","Stone Coil",DateTimeOffset.UtcNow.AddDays(-2))
-        ]),"3 priced listings in Standard.");
+            new Offer(6,"exalted","Sample C","Stone Coil",DateTimeOffset.UtcNow.AddDays(-2)),
+            new Offer(7,"exalted","Sample D","Sample Ring"),
+            new Offer(8,"exalted","Sample E","Sample Ring"),
+            new Offer(9,"exalted","Sample F","Sample Ring")
+        ]){FromCache=true},"7 priced listings in Standard.");
+        if(tradeWindow.Controls[0].Controls.OfType<ListView>().Single().Items.Count!=6)
+            throw new InvalidOperationException("Price outlier still visible.");
         using var sampleBar = new FloatingBar(()=>{},_=>{});
         var barArea=Screen.PrimaryScreen!.WorkingArea;
         foreach(var percent in new[]{60,100,150,200})

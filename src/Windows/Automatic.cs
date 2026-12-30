@@ -8,6 +8,7 @@ internal sealed partial class BridgeWindow
     readonly ComboBox marketLeague = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     readonly QuickPrices prices = new();
     readonly System.Windows.Forms.Timer gameTimer = new() { Interval = 45 };
+    readonly System.Windows.Forms.Timer unitTimer = new() { Interval = 35 };
     readonly Label shortcutStatus = new() {TextAlign=ContentAlignment.MiddleLeft};
     CancellationTokenSource? activeSearch;
     PriceToast? toast;
@@ -44,11 +45,14 @@ internal sealed partial class BridgeWindow
             if (automatic.Checked)
             {
                 gameTimer.Start();
+                unitDown=GameInput.UnitPressed();
+                unitTimer.Start();
                 shortcutStatus.Text = ShortcutHint();
             }
             else
             {
                 gameTimer.Stop();
+                unitTimer.Stop();
                 copying = false;
                 copyTime++;
                 UnregisterShortcut();
@@ -59,6 +63,12 @@ internal sealed partial class BridgeWindow
             }
         };
         gameTimer.Tick += (_, _) => MonitorGame();
+        unitTimer.Tick+=(_,_)=>{
+            bool down=GameInput.UnitPressed();
+            if(down && !unitDown && chart==null && !closing && automatic.Checked)
+                CycleInventoryUnit();
+            unitDown=down;
+        };
         marketLeague.SelectedIndexChanged += (_, _) =>
         {
             if (selfTest) return;
@@ -154,7 +164,7 @@ internal sealed partial class BridgeWindow
     void ReleaseUnit()
     {
         if (unitRegistered && IsHandleCreated) GameInput.Release(Handle,UnitKey);
-        unitRegistered=unitDown=false;
+        unitRegistered=false;
     }
 
     void BindUnit()
@@ -171,7 +181,8 @@ internal sealed partial class BridgeWindow
     bool CycleInventoryUnit()
     {
         bool stack=QuoteVisible && inventory is not {Visible:true};
-        if ((!stack && inventory is not {Visible:true}) || (game != GameInput.Active && !OverlayActive(GameInput.Active)) || closing) return false;
+        if (closing || !automatic.Checked) return false;
+        if (chart!=null) return true;
         // GFN can deliver both the registered hotkey and the polled key.
         if (Environment.TickCount64-lastUnitTrigger < 220) return true;
         lastUnitTrigger = Environment.TickCount64;
@@ -183,9 +194,16 @@ internal sealed partial class BridgeWindow
             notice.Text=line;
             if(toast is {Visible:true,IsDisposed:false}) toast.UpdatePrice(line);
         }
-        else inventory!.UpdateUnit(prices.Unit);
-        var saved = SavePreferences(preferences with {Unit=Array.IndexOf(Icons.Market.Units,prices.Unit)});
-        SetOcrState(saved ? "Currency prices" : "Not saved",Skin.Gold,true);
+        else if(inventory is {Visible:true,IsDisposed:false}) inventory.UpdateUnit(prices.Unit);
+        var saved = selfTest || SavePreferences(preferences with {Unit=Array.IndexOf(Icons.Market.Units,prices.Unit)});
+        if(iconWindow is {IsDisposed:false}) iconWindow.Restyle(preferences.Unit);
+        if(!saved) SetOcrState("Not saved",Skin.Gold);
+        else if(stack || inventory is {Visible:true}) SetOcrState("Currency prices",Skin.Gold,true);
+        else
+        {
+            if(!scanning && !probingInventory && !copying) notice.Text="Currency · "+Icons.Market.Label(prices.Unit);
+            UpdateBar();
+        }
         return true;
     }
 
@@ -308,14 +326,6 @@ internal sealed partial class BridgeWindow
     {
         if (closing || !automatic.Checked || chart!=null) return;
         var active = GameInput.Active;
-        // The overlay can own focus while the stream swallows WM_HOTKEY.
-        // Poll before the focus early return, including when registration failed.
-        if((inventory is {Visible:true} || QuoteVisible) && (active==game || OverlayActive(active)))
-        {
-            bool cycle=GameInput.UnitPressed();
-            if(cycle && !unitDown) CycleInventoryUnit();
-            unitDown=cycle;
-        }
         // Keep the game association and F6 while our own overlay owns input.
         if(OverlayActive(active)) return;
         var latest = copying ? GameInput.GetClipboardSequenceNumber() : 0;
@@ -866,6 +876,24 @@ internal sealed partial class BridgeWindow
                 if(Fresh() && panelForSearch==results) notice.Text=panelForSearch.MarketWait(seconds,trade.ServerLimited,trade.WaitSource);
             });
             if (!Fresh()) return;
+            if(found.Total==0 && !market && !query.CatalogOnly)
+            {
+                var tried=0;
+                foreach(var step in PriceSearch.Broaden(query))
+                {
+                    if(!Fresh() || !panelForSearch.CanBroaden || trade.WaitSeconds()>0) break;
+                    panelForSearch.ProgressiveStatus($"No exact listings · checking similar items ({++tried}/2)");
+                    await Task.Delay(750,token);
+                    if(!Fresh() || !panelForSearch.CanBroaden || trade.WaitSeconds()>0) break;
+                    var wider=await trade.Search(league,step.Query,token);
+                    if(!Fresh()) return;
+                    if(!panelForSearch.CanBroaden) break;
+                    if(wider.Total==0) continue;
+                    query=step.Query;
+                    found=wider with {Relaxed=step.Reason};
+                    break;
+                }
+            }
             try
             {
                 var view=await engine.BuildTradeView(league,query,found,token);
@@ -881,8 +909,8 @@ internal sealed partial class BridgeWindow
                 : $"{found.Offers.Length} priced listings out of {found.Total} results in {league}.";
             if (query.Listing == "securable") description = "Instant · " + description;
             if (!results.IsDisposed) results.UpdateResults(query,found,description + warning);
-            string message = found.Offers.FirstOrDefault() is { } first
-                ? $"{found.PriceSummary(first,Icons.Market.Label(first.Currency))} · {found.Total} results\n{item.Name} · {league}"
+            string message = found.Offers.Length>0
+                ? (found.Relaxed==null?"":"Similar · ")+$"{found.PricingText(Icons.Market.Label)} · {found.Total} results\n{item.Name} · {league}"
                 : description;
             Present(message + warning, cursor, !results.Dismissed && (results.IsDisposed || !results.Visible));
         }
@@ -903,6 +931,7 @@ internal sealed partial class BridgeWindow
         UnregisterShortcut();
         CancelSearch();
         gameTimer.Dispose();
+        unitTimer.Dispose();
         prices.Dispose();
         trade.Dispose();
         engine.Dispose();

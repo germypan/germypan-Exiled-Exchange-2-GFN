@@ -468,7 +468,9 @@ export function fromScreen(input:string[]) {
     const augment=rune && mod(corrected,true,ModifierType.Augment)
     const enchant=rune && !augment && mod(corrected,true,ModifierType.Enchant)
     const tagged=tag && !rune && mod(corrected,true,tag as ModifierType)
-    const stat=tagged ? tagged+' ('+tag+')' : augment ? augment+' (rune)' : enchant ? enchant+' (enchant)' : mod(corrected,true)
+    const inherent=!tag && rarity==='Normal' && !base.map && mod(corrected,false,ModifierType.Implicit)
+    const stat=tagged ? tagged+' ('+tag+')' : augment ? augment+' (rune)' : enchant ? enchant+' (enchant)' :
+      inherent ? inherent+' (implicit)' : mod(corrected,true)
     if(!stat) {
       // A long stat can wrap across several screen lines. Consume the next
       // fragment only if the entire translation is an exact dictionary match.
@@ -493,7 +495,11 @@ export function fromScreen(input:string[]) {
     if(stat) affixes.push(stat)
     else if (!currency&&!gem && /\d/.test(line) && /[a-z]{3}/i.test(line) && !/^requires|^level|^quality/i.test(line)) {missed++; unread.push(partialLabel(line)??line)}
   }
-  const plain=rarity==='Normal' && !missed && raw.some(r=>/^(Armour|Energy Shield|Evasion Rating|Physical Damage|Elemental Damage|Block Chance):/.test(r))
+  const exactBase=key(lines[i])===key(base.name)
+  const classLine=lines.slice(i+1,i+4).some(s=>key(s)===key(category) || key(s)===key(categories.get(category)??''))
+  const plain=rarity==='Normal' && !missed && (raw.some(r=>/^(Armour|Energy Shield|Evasion Rating|Physical Damage|Elemental Damage|Block Chance):/.test(r)) ||
+    (exactBase && !base.map && (classLine || requirements.length>0 || itemLevel.length>0) &&
+      affixes.every(s=>/ \((implicit|rune|enchant)\)$/.test(s))))
   if(!plain&&!currency&&!gem&&!unique && !base.map && !granted.length && !affixes.length && !flags.includes('Unidentified')) return
   // A fuzzy currency/gem must have independent evidence from the tooltip.
   if((currency||gem) && !raw.length && !affixes.length && !input.some(l=>dictionary(clean(l)).length))

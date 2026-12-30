@@ -273,6 +273,7 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
     body,switches,autoSearch,
     presets:presets.map(p=>p.id), active:preset.id, listing:filters.trade.listingType,
     mods:stats.map((s,i)=>({index:i,name:s.text,display:damageLabel(s,text),enabled:!s.disabled,editable:editable(s),
+      tradeId:s.tradeId?.length===1?s.tradeId[0]:undefined,
       ...rollInfo(s,screen?.ranges),tiers:tierLabel(s,screen?.tiers),tag:s.tag,affix:affix(s),min:s.roll?.min?.toString(),max:s.roll?.max?.toString()})),
     totalDps:grouped ? weaponDps(text) : undefined,screenText:screen?.text,unread:screen?.unread,apsCorrected:screen?.apsCorrected,
     unknown:item.unknownModifiers.length+(screen?.missed??0)
