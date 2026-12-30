@@ -16,16 +16,21 @@ internal sealed partial class BridgeWindow
 
     void InitUpdates()
     {
-        updateTimer.Tick+=(_,_)=>CheckRelease(false);
+        updateTimer.Tick+=(_,_)=>{CheckRelease(false); _=CatalogRefresh.Refresh();};
         Shown+=(_,_)=>{
             if(selfTest) return;
             updateTimer.Start();
+            _=CatalogRefresh.Refresh();
             CheckRelease(false);
         };
         updates.Click+=(_,_)=>{
             var menu=new ContextMenuStrip{BackColor=Skin.Panel,ForeColor=Skin.Text};
             menu.Items.Add(new ToolStripMenuItem(updateState){Enabled=false});
             menu.Items.Add("Check and download now",null,(_,_)=>CheckRelease(true)).Enabled=updateCancel==null && preparedUpdate==null;
+            menu.Items.Add(CatalogRefresh.Status+" · Refresh",null,async (_,_)=>{
+                await CatalogRefresh.Refresh(true);
+                if(!IsDisposed) notice.Text=CatalogRefresh.Status;
+            });
             menu.Items.Add("GitHub releases",null,(_,_)=>OpenUpdates());
             if(preparedUpdate!=null)
                 menu.Items.Add("Install and restart",null,(_,_)=>{

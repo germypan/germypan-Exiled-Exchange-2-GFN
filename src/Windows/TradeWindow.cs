@@ -7,12 +7,14 @@ sealed class TradeWindow : Form
     readonly bool itemOverlay;
     OverlayInput? outside;
     ContextMenuStrip? openMenu;
-    bool overlay;
+    bool overlay,placementLoaded;
     IntPtr overlayGame;
     internal bool Dismissed {get;private set;}
     internal bool InsideOverlay(Point point) => Bounds.Contains(point) ||
         openMenu is {Visible:true} menu && (menu.Bounds.Contains(point) || menu.Items.OfType<ToolStripMenuItem>().Any(i=>i.HasDropDownItems && i.DropDown.Visible && i.DropDown.Bounds.Contains(point)));
     bool retiring;
+    internal string ItemText="";
+    Advisor.Sample[] observations=[];
     bool Inactive => retiring || IsDisposed || Disposing || filters is {IsDisposed:true} or {Disposing:true};
     protected override void OnVisibleChanged(EventArgs e)
     {
@@ -244,11 +246,12 @@ sealed class TradeWindow : Form
     {
         Options=defaults??new();
         this.itemOverlay = itemOverlay;
+        Load+=(_,_)=>{ if(!overlay) LocalData.Remember(this,itemOverlay?"item-dialog":"results-dialog"); };
         unread=(query.Unread??[]).Select(line=>new Mod(-1,line,false,null,null,Tag:"unread")).ToArray();
         filters = new FilterGrid(query.Mods) { ListingsView=offers };
         foreach (var scroll in filters.Controls.OfType<ScrollBar>()) ThemeScroll(scroll);
         ThemeScroll(offers);
-        Text = "OrbScope · OCR10 · " + label;
+        Text = "OrbScope · " + (query.Ocr==null?"":query.Ocr+" · "+ScanReview.Status(query)+" · ") + label;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -261,6 +264,7 @@ sealed class TradeWindow : Form
         layout.RowStyles.Add(new(SizeType.Absolute, 48));
         layout.RowStyles.Add(new(SizeType.Percent, 45));
         buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        var tribute=query.TributeCost;
         current=query;
         ee2.Visible=query.Presets is { Length: >0 };
         ee2.Click += (_,_) => SearchMenu(search);
@@ -271,7 +275,7 @@ sealed class TradeWindow : Form
         if(query.ScreenText is string captured) {
             var details=new Button {Text="OCR",AutoSize=true};
             details.Click+=(_,_)=> {
-                using var dialog=new Form {Text="OrbScope · OCR10",StartPosition=FormStartPosition.CenterParent,
+                using var dialog=new Form {Text="OrbScope · "+query.Ocr+" · "+ScanReview.Status(query),StartPosition=FormStartPosition.CenterParent,
                     Width=680,Height=550,ShowInTaskbar=false};
                 dialog.Controls.Add(new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
                     Dock=DockStyle.Fill,BackColor=Skin.Panel,ForeColor=Skin.Text,Font=Font,
@@ -285,8 +289,14 @@ sealed class TradeWindow : Form
         apply.Tag = true;
         summary.Tag = "muted";
         var header = new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
+        if(query.Body.ValueKind==System.Text.Json.JsonValueKind.Object || query.Mods.Length>0)
+        {
+            var advice=new Button {Text="Advisor",Dock=DockStyle.Right,Width=100};
+            advice.Click+=(_,_)=>Advisor.Show(this,current with {TributeCost=tribute},dirty?null:displayedPage,dirty?[]:observations,ItemText);
+            header.Controls.Add(advice);
+        }
         var heading=query.TotalDps is >0 ? $"{label}   ·   {query.TotalDps:0.##} DPS" : label;
-        header.Paint += (_,e) => Skin.Banner(e.Graphics,header.ClientRectangle,heading);
+        header.Paint += (_,e) => Skin.Banner(e.Graphics,new Rectangle(0,0,Math.Max(1,header.Width-header.Controls.Count*102),header.Height),heading);
         offers.GridLines = false;
         offers.OwnerDraw = true;
         offers.DrawColumnHeader += (_,e) =>
@@ -471,6 +481,13 @@ sealed class TradeWindow : Form
         ShowInTaskbar = false;
         int left = cursor.X < area.Left + area.Width / 2 ? area.Right - Width - 12 : area.Left + 12;
         Bounds = BarPosition.Avoid(new Rectangle(Math.Max(area.Left,left), area.Top+20, Width, Height),area,bar);
+        if(!Visible && !placementLoaded)
+        {
+            LocalData.Remember(this,itemOverlay?"item":"results",itemOverlay);
+            if(!area.Contains(Bounds) || Bounds.IntersectsWith(bar))
+                Bounds=BarPosition.Avoid(new Rectangle(Math.Max(area.Left,left),area.Top+20,Width,Height),area,bar);
+            placementLoaded=true;
+        }
         Show();
         OverlayInput.FocusPanel(this,overlayGame);
     }
@@ -555,6 +572,7 @@ sealed class TradeWindow : Form
         }
         updating = false;
         displayedPage=results;
+        observations=dirty?[]:Advisor.Observe(query,results);
         more.Visible=!dirty && results is {HasMore:true} && marketClient!=null;
         RefreshPacing();
         summary.Text = dirty ? "Filters changed. Click Apply filters to refresh." : message;

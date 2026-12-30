@@ -13,6 +13,7 @@ sealed class MapWindow : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(650, 485);
         StartPosition = FormStartPosition.CenterParent;
+        Load+=(_,_)=>LocalData.Remember(this,"MapWindow");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         void Place(Control c, int y, int h)

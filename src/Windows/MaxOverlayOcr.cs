@@ -33,13 +33,15 @@ internal static class MaxOverlayOcr
 
     // Violet text is low contrast in luminance, but bright in the blue channel.
     // Re-read the same capture without the red and green background detail.
-    internal static async Task<ScreenLine[]> ReadModifiers(SKBitmap frame,CancellationToken token)
+    internal static async Task<ScreenLine[]> ReadModifiers(SKBitmap frame,CancellationToken token,bool streamed=false)
     {
         token.ThrowIfCancellationRequested();
         using var filtered = new SKBitmap(frame.Width,frame.Height);
+        // Suppress compression noise on the optional cloud retry.
+        float gain=streamed?2.1f:1.6f, bias=streamed?-.60f:-.37f;
         using (var canvas = new SKCanvas(filtered))
         using (var filter = SKColorFilter.CreateColorMatrix(new float[] {
-            0,0,1.6f,0,-0.37f, 0,0,1.6f,0,-0.37f, 0,0,1.6f,0,-0.37f, 0,0,0,1,0 }))
+            0,0,gain,0,bias, 0,0,gain,0,bias, 0,0,gain,0,bias, 0,0,0,1,0 }))
         using (var paint = new SKPaint { ColorFilter=filter })
             canvas.DrawBitmap(frame,0,0,paint);
         return await Read(filtered,token).ConfigureAwait(false);

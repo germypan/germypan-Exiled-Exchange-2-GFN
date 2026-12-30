@@ -5,6 +5,14 @@ import { tryParseTranslation } from '@/parser/stat-translations'
 import { ModifierType } from '@/parser/modifiers'
 import { parseClipboard } from '@/parser'
 import catalog from './trade-catalog.json'
+// Optional validated additions supplied by the local host before module load.
+// Keep supplemental names out of the approximate matcher.
+const extra=(globalThis as any).orbCatalog as typeof catalog|undefined
+if(extra) {
+  catalog.items.push(...extra.items)
+  catalog.commodities.push(...extra.commodities,...extra.fragments)
+  catalog.runes.push(...extra.runes)
+}
 
 // The game renders all caps and omits the clipboard's headers. Match against EE2's
 // local vocabulary, retaining the numbers from the image, never guessing a roll.

@@ -556,8 +556,26 @@ internal sealed partial class BridgeWindow
                 Present("Blank screen capture. Use borderless mode on the primary monitor.",bounds.Location);
                 return;
             }
+            var scanStarted=Environment.TickCount64;
             var query = await engine.ReadPrimary(frame,cursor.X-bounds.X,cursor.Y-bounds.Y,league,token,target,early);
             if (!Active()) return;
+            if(target!=ScanTarget.Currency && query.ScreenText!=null && ScanReview.NeedsCheck(query) &&
+                !query.Ambiguous && !query.WrongTarget && Cursor.Position==cursor)
+            {
+                SetOcrState("Checking OCR",Skin.Accent,true);
+                try
+                {
+                    using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);
+                    budget.CancelAfter(5500);
+                    using var retry=await CaptureScreen(bounds,budget.Token);
+                    if(!Active()) return;
+                    var second=await engine.ReadPrimary(retry,cursor.X-bounds.X,cursor.Y-bounds.Y,league,budget.Token,target,early,
+                        verify:true,streamed:mode==GameClient.Cloud);
+                    if(ScanReview.Better(query,second)) query=second with { Ocr=second.Ocr+" · 2nd pass" };
+                }
+                catch(Exception) when(!token.IsCancellationRequested) { /* retain first reading */ }
+                if(!Active()) return;
+            }
             if (target == ScanTarget.Currency && query.Currencies is {Length: > 0} stacks)
             {
                 if (marketLeague.SelectedIndex < 0) { Present("Select a league in OrbScope.",cursor); return; }
@@ -588,7 +606,7 @@ internal sealed partial class BridgeWindow
             {
                 read=true;
                 SetOcrState("Expedition",Skin.Gold);
-                Present(remnant,cursor);
+                Present(ScanReview.Expedition(remnant),cursor);
                 return;
             }
             if (query.WrongTarget)
@@ -605,6 +623,7 @@ internal sealed partial class BridgeWindow
                 }
                 read = true;
                 SetOcrState(query.Ocr ?? "OCR matched", Color.FromArgb(128,197,143));
+                query=query with { Ocr=$"{query.Ocr} · {Environment.TickCount64-scanStarted} ms" };
                 Current.Add(item with { FromScreen=true });
                 RefreshItem(query);
                 return;
@@ -786,6 +805,7 @@ internal sealed partial class BridgeWindow
             {
                 results = new TradeWindow(item.Label, query, (selected,apply) => Search(receipt, selected, true, options:results?.Options,submit:apply),
                     itemOverlay: AutoLookup.Route(item) != LookupKind.Market, defaults:engine.Defaults);
+                results.ItemText=item.Text;
                 results.TradeLink = async (snapshot,changes,options) =>
                 {
                     var selected=changes==null ? snapshot : await engine.Parse(item,league,changes,cancel.Token,options);

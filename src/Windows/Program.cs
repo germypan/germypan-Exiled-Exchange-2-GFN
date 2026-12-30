@@ -31,6 +31,7 @@ internal static class Program
         }
         if (!BridgeWindow.FirstRun()) return;
         using var window=new BridgeWindow();
+        LocalData.Remember(window,"main");
         Application.Run(window);
         if(window.RestartTarget is not { } target) return;
         // The replacement checks this named mutex immediately at startup.
@@ -422,6 +423,19 @@ internal sealed partial class BridgeWindow : Form
         var info=Engine.ReadRemnant(remnantRows,290,185);
         if(info==null || !info.Contains("Immune") || !info.Contains("Chests") || info.Contains("Stash")
             || Engine.ReadRemnant(remnantRows,1600,180)!=null) throw new Exception("Remnant OCR");
+        ScreenLine[] ritual=[new("Ruby Ring",200,80,100,16),new("444 TRIBUTE",200,110,100,15),
+            new("Cost:",225,230,50,14),new("1,425X",190,256,50,14),new("Tribute",260,256,60,14)];
+        if(ScanReview.Tribute(ritual,recognized.ScreenText)!=1425 || ScanReview.Tribute(ritual[1..],recognized.ScreenText)!=null)
+            throw new InvalidOperationException("Ritual must distinguish the tooltip cost from the balance.");
+        var strong=new Mod(0,"Life",true,null,null,Roll:100,Low:90,High:100,Tiers:"T1",Affix:"prefix");
+        var partial=recognized with {Mods=[strong],Unknown=1};
+        var improved=partial with {Unknown=0,Mods=[strong,strong with {Name="Mana"}]};
+        if(!ScanReview.Better(partial,improved) || ScanReview.Better(partial,improved with {Mods=[strong with {Roll=91},strong with {Name="Mana"}]})
+            || ScanReview.Better(partial,improved with {Ambiguous=true}) ||
+            FilterGrid.RollColor(strong)!=Color.Gold || !Advisor.Craft(partial,"Corrupted").Contains("Corrupted") ||
+            !ScanReview.Expedition(info).Contains("⚠") ||
+            !CatalogRefresh.Valid(new(TradeCatalog.Items,TradeCatalog.Runes.ToArray(),TradeCatalog.Commodities.ToArray(),TradeCatalog.Fragments.ToArray())))
+            throw new InvalidOperationException("Advisor, catalog or OCR validation failed.");
         var byPosition = engine.ReadPositions(positioned,"Standard",default).GetAwaiter().GetResult();
         if (byPosition.ScreenText != recognized.ScreenText)
             throw new InvalidOperationException("Positioned OCR did not select the same tooltip.");

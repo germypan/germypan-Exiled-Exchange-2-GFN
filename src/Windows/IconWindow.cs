@@ -44,6 +44,7 @@ sealed class IconWindow : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
+        Load+=(_,_)=>LocalData.Remember(this,"IconWindow");
         void Place(Control c, int x, int y, int w, int h)
         {
             c.SetBounds(x, y, w, h);

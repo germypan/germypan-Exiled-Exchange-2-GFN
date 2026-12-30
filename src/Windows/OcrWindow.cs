@@ -22,6 +22,7 @@ sealed class OcrWindow : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(610, 450);
         StartPosition = FormStartPosition.CenterParent;
+        Load+=(_,_)=>LocalData.Remember(this,"OcrWindow");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         void Place(Control c, int x, int y, int w, int h)

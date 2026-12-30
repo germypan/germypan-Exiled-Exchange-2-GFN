@@ -15,7 +15,9 @@ sealed class Engine : IDisposable
     const string Bootstrap = """
         const input = require('node:fs').readFileSync(0,'utf8');
         const at = input.indexOf('\n');
-        const request = JSON.parse(input.slice(0,at));
+        const payload = JSON.parse(input.slice(0,at));
+        const request = payload.request ?? payload;
+        globalThis.orbCatalog = payload.extra;
         const send = process.stdout.write.bind(process.stdout);
         console.log = console.warn = console.error = () => {};
         require('node:vm').runInThisContext(input.slice(at+1));
@@ -94,7 +96,7 @@ sealed class Engine : IDisposable
         return null;
     }
 
-    internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token, ScanTarget target=ScanTarget.Any, SkiaSharp.SKBitmap? early=null)
+    internal async Task<Query> ReadPrimary(SkiaSharp.SKBitmap frame, int x, int y, string league, CancellationToken token, ScanTarget target=ScanTarget.Any, SkiaSharp.SKBitmap? early=null,bool verify=false,bool streamed=false)
     {
         try
         {
@@ -124,7 +126,42 @@ sealed class Engine : IDisposable
                     native=await ReadPositions(rows,league,token,x,y,target,inspection:inspection).ConfigureAwait(false);
                 if (native.Currencies is {Length: > 0} || native.Ambiguous || native.WrongTarget) return native;
                 if (native.ScreenText != null && Item.Parse(native.ScreenText) != null)
-                    return native with { Ocr = repaired ? "Windows + PP-OCRv4" : "Windows OCR" };
+                {
+                    if(verify && native.Unread is {Length:>0} unread)
+                    {
+                        try
+                        {
+                            var reviewed=await Task.Run(()=>NeuralOcr.Review(frame,rows,unread,token),token);
+                            if(reviewed!=null)
+                            {
+                                var candidate=await ReadPositions(reviewed,league,token,x,y,target,enhanced,inspection);
+                                if(ScanReview.Better(native,candidate)) { native=candidate; repaired=true; }
+                            }
+                        }
+                        catch(Exception) when(!token.IsCancellationRequested) { /* preserve original */ }
+                    }
+                    if(verify && streamed && ScanReview.NeedsCheck(native))
+                    {
+                        try
+                        {
+                            var contrast=await MaxOverlayOcr.ReadModifiers(frame,token,true);
+                            var cloud=await ReadPositions(rows,league,token,x,y,target,contrast,inspection);
+                            if(ScanReview.Better(native,cloud)) native=cloud;
+                        }
+                        catch(Exception) when(!token.IsCancellationRequested) { /* preserve original */ }
+                    }
+                    if(verify && ScanReview.NeedsCheck(native))
+                    {
+                        try
+                        {
+                            var parts=await Task.Run(()=>Icons.ScreenReader.Primary(frame,x,y,token),token);
+                            var alt=await ReadScreen(parts,league,token,target).ConfigureAwait(false);
+                            if(ScanReview.Better(native,alt)) return alt with {Ocr="Tesseract",TributeCost=ScanReview.Tribute(rows,alt.ScreenText!)};
+                        }
+                        catch(Exception) when(!token.IsCancellationRequested) { /* keep validated parse */ }
+                    }
+                    return native with { TributeCost=ScanReview.Tribute(rows,native.ScreenText!), Ocr = repaired ? "Windows + PP-OCRv4" : "Windows OCR" };
+                }
             }
         }
         catch (Exception) when (!token.IsCancellationRequested)
@@ -150,7 +187,7 @@ sealed class Engine : IDisposable
             using var stop = ct.Register(()=>{ try { if (!proc.HasExited) proc.Kill(); } catch (Exception) {} });
             var result = proc.StandardOutput.ReadToEndAsync(ct);
             var errors = proc.StandardError.ReadToEndAsync(ct);
-            await proc.StandardInput.WriteLineAsync(JsonSerializer.Serialize(request,Json).AsMemory(),ct);
+            await proc.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {request,extra=CatalogRefresh.Extra},Json).AsMemory(),ct);
             using (var code = Resource("engine.js")) await code.CopyToAsync(proc.StandardInput.BaseStream,ct);
             proc.StandardInput.Close();
             await proc.WaitForExitAsync(ct);

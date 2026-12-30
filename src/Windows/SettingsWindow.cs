@@ -85,6 +85,7 @@ sealed class SettingsWindow : Form
         ClientSize = new Size(520,715);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
+        Load+=(_,_)=>LocalData.Remember(this,"SettingsWindow");
         MinimizeBox = MaximizeBox = ShowInTaskbar = false;
         void At(Control c, int x, int y, int w, int h=30)
         {

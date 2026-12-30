@@ -6,7 +6,7 @@ sealed class QuickPrices : IDisposable
 {
     readonly Source source = new();
     readonly SemaphoreSlim gate = new(1, 1);
-    Catalog? catalog;
+    readonly Dictionary<string,Catalog> catalogs=new(StringComparer.Ordinal);
     internal Task<string[]> Leagues(CancellationToken token) => source.GetLeagues(token);
 
     internal static bool Reusable(Catalog data,string league,bool icons,DateTimeOffset now)
@@ -21,10 +21,14 @@ sealed class QuickPrices : IDisposable
         await gate.WaitAsync(token);
         try
         {
-            if (catalog is { } data && Reusable(data,league,icons,DateTimeOffset.UtcNow)) return data;
+            if (catalogs.TryGetValue(league,out var data) && Reusable(data,league,icons,DateTimeOffset.UtcNow)) return data;
             var fresh = await source.Fetch(league, new Progress<string>(), token, icons);
             token.ThrowIfCancellationRequested();
-            return catalog = fresh;
+            foreach(var key in catalogs.Where(p=>!Reusable(p.Value,p.Key,false,DateTimeOffset.UtcNow)).Select(p=>p.Key).ToList())
+                catalogs.Remove(key);
+            if(catalogs.Count>=3 && !catalogs.ContainsKey(league))
+                catalogs.Remove(catalogs.MinBy(p=>p.Value.Updated).Key);
+            return catalogs[league] = fresh;
         }
         finally { gate.Release(); }
     }

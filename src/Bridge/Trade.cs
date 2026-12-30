@@ -10,7 +10,7 @@ public sealed record CurrencyStack(string Name, int? Count);
 public sealed record SearchOptions(string? Preset = null, string Listing = "securable", bool All = false, int Range = 10, bool Collapse = true, bool None = false, Dictionary<string,bool>? Switches = null);
 public sealed record Query(JsonElement Body, Mod[] Mods, string? Error, int Unknown, string? ScreenText = null, string? Ocr = null, bool Ambiguous = false,
     bool ApsCorrected = false, bool WrongTarget = false, CurrencyStack[]? Currencies = null,
-    string[]? Presets = null, string? Active = null, string? Listing = null, string[]? Unread = null, double? TotalDps = null, Dictionary<string,bool>? Switches = null, bool CatalogOnly=false, string? Remnant=null,bool AutoSearch=true);
+    string[]? Presets = null, string? Active = null, string? Listing = null, string[]? Unread = null, double? TotalDps = null, Dictionary<string,bool>? Switches = null, bool CatalogOnly=false, string? Remnant=null,bool AutoSearch=true,int? TributeCost=null);
 public sealed record Offer(decimal Amount, string Currency, string Seller, string Name, DateTimeOffset? Indexed=null)
 {
     public string Listed(DateTimeOffset now)

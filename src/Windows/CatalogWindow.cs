@@ -11,6 +11,7 @@ internal sealed class CatalogWindow : Form
         Text="OrbScope · Path of Exile 2 catalog";
         Font=new Font("Segoe UI",10);
         StartPosition=FormStartPosition.CenterParent;
+        Load+=(_,_)=>LocalData.Remember(this,"CatalogWindow");
         FormBorderStyle=FormBorderStyle.FixedDialog;
         MinimizeBox=MaximizeBox=false;
         ClientSize=new Size(600,520);

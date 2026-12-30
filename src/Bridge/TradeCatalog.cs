@@ -19,8 +19,17 @@ public sealed record CatalogItem(string Category,string Type,string? Name=null,s
 
 public static class TradeCatalog
 {
-    public static readonly CatalogItem[] Items;
-    public static readonly HashSet<string> Fragments, Commodities, Runes;
+    public static CatalogItem[] Items { get; private set; }
+    public static HashSet<string> Fragments { get; private set; }
+    public static HashSet<string> Commodities { get; private set; }
+    public static HashSet<string> Runes { get; private set; }
+    public static void Extend(CatalogItem[] items,string[] runes,string[] commodities,string[] fragments)
+    {
+        Items=Items.Union(items).ToArray();
+        Runes=new(Runes.Concat(runes),StringComparer.OrdinalIgnoreCase);
+        Commodities=new(Commodities.Concat(commodities),StringComparer.OrdinalIgnoreCase);
+        Fragments=new(Fragments.Concat(fragments),StringComparer.OrdinalIgnoreCase);
+    }
     static TradeCatalog()
     {
         using var stream=typeof(TradeCatalog).Assembly.GetManifestResourceStream("OrbScope.catalog.json")!;

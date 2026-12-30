@@ -51,6 +51,28 @@ sealed class FilterGrid : DataGridView, IMessageFilter
         var t => (char.ToUpperInvariant(t[0])+t[1..],Skin.Text)
     };
 
+    // Numeric position only. Some modifiers are preferable at the lower end.
+    internal static Color RollColor(Mod mod)
+    {
+        if(mod.Roll is not decimal v || mod.Low is not decimal lo || mod.High is not decimal hi ||
+            hi<=lo || v<lo || v>hi) return Color.FromArgb(210,222,235);
+        return ((v-lo)/(hi-lo)) switch {
+            1 => Color.Gold, >=.8m=>Color.LightGreen, >=.5m=>Color.LightSkyBlue, _=>Color.PeachPuff };
+    }
+
+    protected override void OnCellFormatting(DataGridViewCellFormattingEventArgs e)
+    {
+        base.OnCellFormatting(e);
+        if(e.RowIndex<0 || e.RowIndex>=mods.Length || e.Value is not string value) return;
+        var prefix=e.ColumnIndex switch {
+            5=>mods[e.RowIndex].Tag switch {
+                "rune" or "added-rune"=>"◆ ", "corrupted"=>"✦ ", "implicit"=>"◇ ", _=>null },
+            1=>Rows[e.RowIndex].Cells[1].Tag as string,
+            _=>null
+        };
+        if(prefix!=null) { e.Value=prefix+value; e.FormattingApplied=true; }
+    }
+
     void Populate()
     {
         foreach (var m in mods)
@@ -75,6 +97,15 @@ sealed class FilterGrid : DataGridView, IMessageFilter
             var source=Source(m);
             var label=string.IsNullOrEmpty(m.Tiers) ? source.Label : source.Label+" · "+m.Tiers;
             row.Cells[5].Value=source.Label;
+            if(m.Roll is decimal v && m.Low is decimal low && m.High is decimal high && high>low && v>=low && v<=high)
+            {
+                var pct=(v-low)/(high-low);
+                row.Cells[1].ToolTipText+=$" · {pct:P0} of numeric range";
+                if(v==high) {
+                    row.Cells[1].Style.ForeColor=Color.Gold;
+                    row.Cells[1].Tag="★ ";
+                }
+            }
             var tier=row.Cells[6];
             tier.Value=m.Tiers?.Replace(" + ","+") ?? "—";
             tier.ToolTipText=m.Tiers??"No tier supplied. For OCR, show advanced modifier details before scanning.";
@@ -164,6 +195,17 @@ sealed class FilterGrid : DataGridView, IMessageFilter
 
     void WireEvents()
     {
+        string? beforeEdit=null;
+        CellBeginEdit+=(_,e)=>{
+            if(e.ColumnIndex is 2 or 3) beforeEdit=Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString();
+        };
+        CellEndEdit+=(_,e)=>{
+            if(retired || Disposing || IsDisposed || e.ColumnIndex is not (2 or 3) ||
+                e.RowIndex<0 || e.RowIndex>=Rows.Count) return;
+            var cells=Rows[e.RowIndex].Cells;
+            if(!cells[0].ReadOnly && cells[e.ColumnIndex].Value?.ToString()!=beforeEdit)
+                cells[0].Value=true;
+        };
         CellValueChanged += (_,e) =>
         {
             if (!retired && !Disposing && !IsDisposed && e.RowIndex>=0 && e.RowIndex<Rows.Count && e.ColumnIndex is >=0 and <=3) InvalidateCell(4,e.RowIndex);
@@ -252,14 +294,14 @@ sealed class FilterGrid : DataGridView, IMessageFilter
         int px=Math.Max(1,DeviceDpi/96);
         int height=Math.Min(e.CellBounds.Height-2,20*DeviceDpi/96);
         var box=new Rectangle(e.CellBounds.Left+scale.Start,e.CellBounds.Top+(e.CellBounds.Height-height)/2,scale.Span,height);
-        using var rail=new SolidBrush(Color.FromArgb(72,83,101));
+        using var rail=new SolidBrush(ControlPaint.Dark(RollColor(mods[e.RowIndex]),.55f));
         g.FillRectangle(rail,box);
         int a=box.Left+scale.X(edit.Min,false)-scale.Start,b=box.Left+scale.X(edit.Max,true)-scale.Start;
         if(edit.Min!=null || edit.Max!=null)
         {
             int w=Math.Min(box.Width,Math.Max(10*px,b-a));
             var selected=new Rectangle(Math.Min(a,box.Right-w),box.Top+px,w,height-2*px);
-            var bright=Color.FromArgb(210,222,235);
+            var bright=RollColor(mods[e.RowIndex]);
             var dim=Color.FromArgb(141,155,177);
             using var fill=new System.Drawing.Drawing2D.LinearGradientBrush(selected,
                 edit.Min==null?bright:dim,edit.Max==null?bright:dim,0f);
@@ -278,22 +320,42 @@ sealed class FilterGrid : DataGridView, IMessageFilter
             TextRenderer.DrawText(g,(d.Upper?edit.Max:edit.Min)?.ToString("0.#####"),Font,text,Color.Gold,flags|TextFormatFlags.HorizontalCenter);
     }
 
+    int rangeStart;
+    bool movedHandle;
+    protected override void OnCellMouseClick(DataGridViewCellMouseEventArgs e)
+    {
+        base.OnCellMouseClick(e);
+        if(retired || Disposing || IsDisposed || e.Button!=MouseButtons.Left ||
+            e.RowIndex<0 || e.RowIndex>=Rows.Count || e.ColumnIndex<0 ||
+            (e.ColumnIndex==4 && movedHandle)) return;
+        var check=Rows[e.RowIndex].Cells[0];
+        // The native checkbox toggles its glyph. Handle the padding ourselves.
+        if(check.ReadOnly || (e.ColumnIndex==0 && check.GetContentBounds(e.RowIndex).Contains(e.Location))) return;
+        check.Value=check.Value is not true;
+    }
+
     protected override void OnCellMouseDown(DataGridViewCellMouseEventArgs e)
     {
+        movedHandle=false;
         base.OnCellMouseDown(e);
         if (e.Button!=MouseButtons.Left || e.RowIndex<0 || e.ColumnIndex!=4 || !EndEdit()) return;
         if (!Track(e.RowIndex,Columns[4].Width,out var track,out var edit)) return;
         if(edit.Min.HasValue==edit.Max.HasValue) return;
         drag = (e.RowIndex,edit.Max.HasValue,track);
         Capture = true;
-        MoveHandle(e.X);
+        rangeStart=e.X;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
         if (drag is { } d && e.Button==MouseButtons.Left)
-            MoveHandle(e.X-GetCellDisplayRectangle(4,d.Row,false).Left);
+        {
+            int x=e.X-GetCellDisplayRectangle(4,d.Row,false).Left;
+            if(!movedHandle && Math.Abs(x-rangeStart)<Math.Max(3,SystemInformation.DragSize.Width/2)) return;
+            movedHandle=true;
+            MoveHandle(x);
+        }
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -326,6 +388,16 @@ sealed class FilterGrid : DataGridView, IMessageFilter
 
     internal void VerifyHandles(int row)
     {
+        var check=Rows[row].Cells[0];
+        var original=check.Value is true;
+        foreach(int col in new[]{1,2,3,4,5,6})
+        {
+            var click=new DataGridViewCellMouseEventArgs(col,row,5,5,new MouseEventArgs(MouseButtons.Left,1,5,5,0));
+            OnCellMouseClick(click);
+            if((check.Value is true)==original) throw new InvalidOperationException("Row toggle failed.");
+            OnCellMouseClick(click);
+            if((check.Value is true)!=original) throw new InvalidOperationException("Row reset failed.");
+        }
         if (!Track(row,Columns[4].Width,out var track,out var edit) || edit.Min==null)
             throw new InvalidOperationException("No numeric handles.");
         drag=(row,true,track);
