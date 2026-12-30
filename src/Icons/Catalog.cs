@@ -55,6 +55,14 @@ public sealed class Source : IDisposable
         return new(league,DateTimeOffset.UtcNow,[],0,[],entries.ToArray());
     }
 
+    public async Task<ExchangeHistory> History(string league,string category,CancellationToken token)
+    {
+        if(!Market.Categories.Contains(category) || string.IsNullOrWhiteSpace(league)) throw new InvalidDataException();
+        var path="economy/exchange/current/overview?league="+Uri.EscapeDataString(league)+"&type="+category;
+        var json=await Json(path,token).ConfigureAwait(false);
+        return ExchangeHistory.Parse(json);
+    }
+
     public async Task<Catalog> Fetch(string league, IProgress<string> progress, CancellationToken token, bool loadIcons = true)
     {
         var entries = new List<Quote>();

@@ -34,16 +34,16 @@ sealed class QuickPrices : IDisposable
     }
 
     internal string Unit { get; set; } = "exalted";
-    string Format(Catalog data, Quote[] entries, string origin)
+    string Format(Catalog data, Quote[] entries, string origin,string? unit=null)
     {
-        var price = Market.Display(entries, Unit);
+        var price = Market.Display(entries, unit??Unit);
         return $"{origin} · {string.Join(" / ", entries.Select(x => x.Name).Take(3))}\n{price} per unit · {data.League}" +
             (data.Failed.Length == 0 ? "" : " · partial catalogue");
     }
-    internal async Task<(string Summary, string[][] Rows)> Batch(CurrencyStack[] stacks, string league, CancellationToken token)
+    internal async Task<Dictionary<string,(string Summary,string[][] Rows)>> Batch(CurrencyStack[] stacks, string league, CancellationToken token)
     {
         var data = await Fetch(league, false, token);
-        return Calculate(data, stacks, Unit);
+        return Market.Units.ToDictionary(unit=>unit,unit=>Calculate(data,stacks,unit));
     }
 
     internal static (string Summary, string[][] Rows) Calculate(Catalog data, CurrencyStack[] stacks, string unit)
@@ -83,7 +83,17 @@ sealed class QuickPrices : IDisposable
                 if(item.IsFragmentOrKey) fragments=feed; else coins=feed;
             }
             var fast=StackPrices(feed,item);
-            if (fast.ContainsKey(Unit)) return fast;
+            if (fast.Count==Market.Units.Length) return fast;
+            if (fast.Count>0)
+            {
+                try
+                {
+                    foreach(var pair in StackPrices(await Fetch(league,false,token),item))
+                        fast.TryAdd(pair.Key,pair.Value);
+                }
+                catch(Exception) when(!token.IsCancellationRequested) { /* retain available quotes */ }
+                return fast;
+            }
         }
         catch (Exception) when (!token.IsCancellationRequested) { }
         return StackPrices(await Fetch(league,false,token),item);
@@ -110,11 +120,12 @@ sealed class QuickPrices : IDisposable
         return values;
     }
 
-    internal async Task<string?> Exact(string name, string league, CancellationToken token)
+    internal async Task<Dictionary<string,string>> Exact(string name, string league, CancellationToken token)
     {
         var data = await Fetch(league, false, token);
         var matches = data.Lookup(name);
-        return matches.Length == 0 || Market.Display(matches, Unit) == "—" ? null : Format(data, matches, "poe.ninja");
+        return Market.Units.Where(u=>matches.Length>0 && Market.Display(matches,u)!="—")
+            .ToDictionary(u=>u,u=>Format(data,matches,"poe.ninja",u));
     }
 
     internal async Task<Hit[]> Listings(AskingPrice[] listings, string league, Size size, CancellationToken token)
@@ -154,8 +165,17 @@ sealed class PriceToast : Form
         outside=Visible ? OverlayInput.Outside(this,p=>Bounds.Contains(p),Close,GameWindow) : null;
     }
     readonly System.Windows.Forms.Timer expiry = new() { Interval = 5500 };
+    string message;
+    internal void UpdatePrice(string value)
+    {
+        message=value;
+        expiry.Stop();
+        expiry.Start();
+        Invalidate();
+    }
     internal PriceToast(string text, Point cursor, Preferences prefs, Rectangle barBounds)
     {
+        message=text;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = true;
@@ -172,8 +192,8 @@ sealed class PriceToast : Form
             using var bar = new SolidBrush(Skin.Accent);
             e.Graphics.DrawRectangle(outline,0,0,Width-1,Height-1);
             e.Graphics.FillRectangle(bar,0,0,4,Height);
-            if (CurrencyArt.Draw(e.Graphics,text,Font,Skin.Gold,new Rectangle(16,6,Width-28,Height-12))) return;
-            TextRenderer.DrawText(e.Graphics,text,Font,new Rectangle(16,6,Width-28,Height-12),Skin.Gold,
+            if (CurrencyArt.Draw(e.Graphics,message,Font,Skin.Gold,new Rectangle(16,6,Width-28,Height-12))) return;
+            TextRenderer.DrawText(e.Graphics,message,Font,new Rectangle(16,6,Width-28,Height-12),Skin.Gold,
                 TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         };
         var area = Screen.FromPoint(cursor).WorkingArea;

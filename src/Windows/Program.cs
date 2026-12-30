@@ -109,6 +109,9 @@ internal sealed partial class BridgeWindow : Form
         var settings = new Button {Text="Settings", Tag=true};
         var relayButton = new Button {Text="Relay tools"};
         Place(settings, 502, 17, 138, 38);
+        var chartButton=new Button {Text="Chart"};
+        Place(chartButton,268,17,98,38);
+        chartButton.Click+=(_,_)=>OpenChart(this,marketLeague.Text);
         var catalogButton=new Button {Text="Catalog"};
         Place(catalogButton,376,17,116,38);
         catalogButton.Click+=(_,_)=>OpenCatalog();
@@ -506,6 +509,31 @@ internal sealed partial class BridgeWindow : Form
             new("Chaos Orb",iconUri,new() { ["exalted"]=3m })]);
         var stackItem=Item.Parse("Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 12/20\n")!;
         var native=QuickPrices.StackPrices(mock,stackItem);
+        var history=Icons.ExchangeHistory.Parse("""
+            {"core":{"primary":"exalted","items":[{"id":"exalted","name":"Exalted Orb"}]},
+            "items":[{"id":"divine","name":"Divine Orb"},{"id":"chaos","name":"Chaos Orb"}],
+            "lines":[{"id":"divine","primaryValue":120,"sparkline":{"totalChange":20,"data":[0,null,20]}},
+            {"id":"chaos","primaryValue":3,"sparkline":{"totalChange":50,"data":[0,25,50]}}]}
+            """u8.ToArray());
+        var series=history.Prices("divine","chaos");
+        if(series is not [null,null,null,null,50m,null,40m] ||
+            history.Prices("divine","exalted")[^1]!=120m ||
+            history.Prices("missing","divine").Any(n=>n.HasValue))
+            throw new InvalidOperationException("Currency history conversion or missing intervals failed.");
+        if(NextQuote("exalted",native)!="chaos" || NextQuote("chaos",native)!="exalted" ||
+            NextQuote("chaos",new Dictionary<string,string>())!="chaos")
+            throw new InvalidOperationException("F6 must skip unavailable quotes.");
+        using(var currencyPanel=new TradeWindow("F6",new Query(default,[],null,0),(_,_)=>{}))
+        {
+            foreach(var unit in Icons.Market.Units)
+            {
+                var converted=QuickPrices.Calculate(mock,multi,unit);
+                currencyPanel.ShowCurrencies(converted.Summary,converted.Rows,unit);
+                var view=currencyPanel.Controls[0].Controls.OfType<ListView>().Single();
+                if(view.Items.Count!=multi.Length || !view.Columns[3].Text.Contains(Icons.Market.Label(unit)))
+                    throw new InvalidOperationException("F6 currency table refresh failed.");
+            }
+        }
         var later=mock.Updated.AddSeconds(31);
         if(!QuickPrices.Reusable(mock,"Standard",false,later) ||
             QuickPrices.Reusable(mock with {Failed=["Fragments"]},"Standard",false,later) ||

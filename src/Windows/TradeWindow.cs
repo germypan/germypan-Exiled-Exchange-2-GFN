@@ -15,6 +15,12 @@ sealed class TradeWindow : Form
     bool retiring;
     internal string ItemText="";
     Advisor.Sample[] observations=[];
+    readonly Button priceChart=new(){Text="Chart",Dock=DockStyle.Right,Width=100,Visible=false};
+    internal void EnableChart(Action<string?> open,string? name=null)
+    {
+        priceChart.Visible=true;
+        priceChart.Click+=(_,_)=>open(name??(offers.SelectedItems.Count>0?offers.SelectedItems[0].Text:offers.Items.Count>0?offers.Items[0].Text:null));
+    }
     bool Inactive => retiring || IsDisposed || Disposing || filters is {IsDisposed:true} or {Disposing:true};
     protected override void OnVisibleChanged(EventArgs e)
     {
@@ -289,6 +295,7 @@ sealed class TradeWindow : Form
         apply.Tag = true;
         summary.Tag = "muted";
         var header = new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
+        header.Controls.Add(priceChart);
         if(query.Body.ValueKind==System.Text.Json.JsonValueKind.Object || query.Mods.Length>0)
         {
             var advice=new Button {Text="Advisor",Dock=DockStyle.Right,Width=100};
@@ -296,7 +303,7 @@ sealed class TradeWindow : Form
             header.Controls.Add(advice);
         }
         var heading=query.TotalDps is >0 ? $"{label}   ·   {query.TotalDps:0.##} DPS" : label;
-        header.Paint += (_,e) => Skin.Banner(e.Graphics,new Rectangle(0,0,Math.Max(1,header.Width-header.Controls.Count*102),header.Height),heading);
+        header.Paint += (_,e) => Skin.Banner(e.Graphics,new Rectangle(0,0,Math.Max(1,header.Width-header.Controls.Cast<Control>().Count(c=>c.Visible)*102),header.Height),heading);
         offers.GridLines = false;
         offers.OwnerDraw = true;
         offers.DrawColumnHeader += (_,e) =>
@@ -507,6 +514,7 @@ sealed class TradeWindow : Form
 
     internal void ShowCurrencies(string message, string[][] rows, string unit)
     {
+        offers.Items.Clear();
         summary.Text = message;
         apply.Visible = reset.Visible = site.Visible = false;
         offers.Columns.Clear();

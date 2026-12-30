@@ -123,6 +123,34 @@ internal sealed partial class BridgeWindow
     }
 
     Dictionary<string,string>? nativePrices;
+    Action<string>? renderQuote;
+    bool QuoteVisible => nativePrices!=null && (results is {Visible:true,IsDisposed:false} || toast is {Visible:true,IsDisposed:false});
+    void BindQuotes(Dictionary<string,string> values,Action<string> render)
+    {
+        nativePrices=values;
+        renderQuote=render;
+        void Sync()
+        {
+            if(nativePrices!=values) return;
+            if(!closing && automatic.Checked && QuoteVisible && values.Count>1 &&
+                (game==GameInput.Active || OverlayActive(GameInput.Active))) BindUnit();
+            else ReleaseUnit();
+        }
+        if(results!=null) results.VisibleChanged+=(_,_)=>Sync();
+        if(toast is {IsDisposed:false}) toast.VisibleChanged+=(_,_)=>Sync();
+        Sync();
+    }
+
+    static string NextQuote(string current,IReadOnlyDictionary<string,string> values)
+    {
+        var next=current;
+        foreach(var _ in Icons.Market.Units)
+        {
+            next=NextUnit(next);
+            if(values.ContainsKey(next)) return next;
+        }
+        return current;
+    }
     void ReleaseUnit()
     {
         if (unitRegistered && IsHandleCreated) GameInput.Release(Handle,UnitKey);
@@ -142,17 +170,18 @@ internal sealed partial class BridgeWindow
 
     bool CycleInventoryUnit()
     {
-        bool stack=nativePrices!=null && results is {Visible:true,IsDisposed:false};
+        bool stack=QuoteVisible && inventory is not {Visible:true};
         if ((!stack && inventory is not {Visible:true}) || (game != GameInput.Active && !OverlayActive(GameInput.Active)) || closing) return false;
         // GFN can deliver both the registered hotkey and the polled key.
         if (Environment.TickCount64-lastUnitTrigger < 220) return true;
         lastUnitTrigger = Environment.TickCount64;
-        prices.Unit = NextUnit(prices.Unit);
+        prices.Unit = stack ? NextQuote(prices.Unit,nativePrices!) : NextUnit(prices.Unit);
         if (stack)
         {
-            for(int i=1;i<Icons.Market.Units.Length && !nativePrices!.ContainsKey(prices.Unit);i++)
-                prices.Unit=NextUnit(prices.Unit);
-            results!.UpdateEstimate(nativePrices![prices.Unit]);
+            if(!nativePrices!.TryGetValue(prices.Unit,out var line)) return false;
+            renderQuote?.Invoke(prices.Unit);
+            notice.Text=line;
+            if(toast is {Visible:true,IsDisposed:false}) toast.UpdatePrice(line);
         }
         else inventory!.UpdateUnit(prices.Unit);
         var saved = SavePreferences(preferences with {Unit=Array.IndexOf(Icons.Market.Units,prices.Unit)});
@@ -277,8 +306,16 @@ internal sealed partial class BridgeWindow
 
     void MonitorGame()
     {
-        if (closing || !automatic.Checked) return;
+        if (closing || !automatic.Checked || chart!=null) return;
         var active = GameInput.Active;
+        // The overlay can own focus while the stream swallows WM_HOTKEY.
+        // Poll before the focus early return, including when registration failed.
+        if((inventory is {Visible:true} || QuoteVisible) && (active==game || OverlayActive(active)))
+        {
+            bool cycle=GameInput.UnitPressed();
+            if(cycle && !unitDown) CycleInventoryUnit();
+            unitDown=cycle;
+        }
         // Keep the game association and F6 while our own overlay owns input.
         if(OverlayActive(active)) return;
         var latest = copying ? GameInput.GetClipboardSequenceNumber() : 0;
@@ -335,10 +372,6 @@ internal sealed partial class BridgeWindow
         }
         if ((localClient || mode==GameClient.Cloud) && active==GameInput.Active)
         {
-            // Some stream windows accept RegisterHotKey but do not deliver WM_HOTKEY.
-            bool cycle = unitRegistered && GameInput.UnitPressed();
-            if (cycle && !unitDown) CycleInventoryUnit();
-            unitDown = cycle;
             bool items = itemsRegistered && !(nativeInput?.Installed==true && Binding(ScanTarget.Items)==Keys.D) && (localClient ? GameInput.Pressed(Binding(ScanTarget.Items)) : GameInput.CloudChord(preferences.Key[0]));
             bool currency = currencyRegistered && !(nativeInput?.Installed==true && Binding(ScanTarget.Currency)==Keys.S) && (localClient ? GameInput.Pressed(Binding(ScanTarget.Currency)) : GameInput.CloudChord(preferences.CurrencyKey[0]));
             if (items && !itemsDown) Shortcut(ScanTarget.Items);
@@ -386,7 +419,12 @@ internal sealed partial class BridgeWindow
     {
         if (m.Msg == 0x0312 && automatic.Checked && !closing)
         {
-            if (m.WParam.ToInt32() == UnitKey && unitRegistered) { CycleInventoryUnit(); return; }
+            if (m.WParam.ToInt32() == UnitKey && unitRegistered)
+            {
+                if(chart is {ContainsFocus:true}) chart.Cycle();
+                else if(chart==null) CycleInventoryUnit();
+                return;
+            }
             var target = GameInput.Target(m.WParam.ToInt32(), (int)((m.LParam.ToInt64() >> 16) & 0xffff),
                 preferences,itemsRegistered,currencyRegistered,localClient);
             if (target != ScanTarget.Any) Shortcut(target);
@@ -580,8 +618,8 @@ internal sealed partial class BridgeWindow
             {
                 if (marketLeague.SelectedIndex < 0) { Present("Select a league in OrbScope.",cursor); return; }
                 SetOcrState("Pricing currency",Skin.Accent,true);
-                (string Summary, string[][] Rows) batch;
-                try { batch = await prices.Batch(stacks,league,token); }
+                Dictionary<string,(string Summary,string[][] Rows)> batches;
+                try { batches = await prices.Batch(stacks,league,token); }
                 catch (Exception) when (!token.IsCancellationRequested)
                 {
                     if (Active()) {
@@ -595,11 +633,17 @@ internal sealed partial class BridgeWindow
                 results?.Dispose();
                 results = new TradeWindow($"Currency · {stacks.Length} stacks", new Query(default,[],null,0), (_,_)=>{});
                 results.Restyle(preferences);
+                var batch=batches[prices.Unit];
                 results.ShowCurrencies(batch.Summary,batch.Rows,prices.Unit);
                 showResults.Enabled = true;
                 SetOcrState("Currency matched",Color.FromArgb(128,197,143));
                 if (preferences.FullResults) results.ShowOverlay(cursor,BarBounds,OverlayGame);
                 else Present(batch.Summary,cursor);
+                var batchPanel=results;
+                batchPanel.EnableChart(name=>OpenChart(batchPanel,league,name));
+                BindQuotes(batches.ToDictionary(p=>p.Key,p=>p.Value.Summary),u=>{
+                    if(!batchPanel.IsDisposed) batchPanel.ShowCurrencies(batches[u].Summary,batches[u].Rows,u);
+                });
                 return;
             }
             if(query.Remnant is { } remnant)
@@ -685,7 +729,7 @@ internal sealed partial class BridgeWindow
     void CancelSearch(bool keepWindow = false)
     {
         inventory?.Close();
-        if (nativePrices!=null) { nativePrices=null; ReleaseUnit(); }
+        if (nativePrices!=null) { nativePrices=null; renderQuote=null; ReleaseUnit(); }
         if (stateUntil==long.MaxValue) SetOcrState(null,Color.Empty);
         activeSearch?.Cancel();
         activeSearch?.Dispose();
@@ -759,38 +803,25 @@ internal sealed partial class BridgeWindow
             notice.Text = market || submit ? $"Searching: {item.Label}…" : $"Preparing filters: {item.Label}…";
             if (market)
             {
-                string? price = null;
+                Dictionary<string,string>? values=null;
                 try
                 {
                     if (mode==GameClient.Local && !item.FromScreen && item.IsCommodity)
                     {
-                        // A stalled exchange feed must not block the trade fallback indefinitely.
                         using var estimateTimeout=CancellationTokenSource.CreateLinkedTokenSource(token);
                         estimateTimeout.CancelAfter(TimeSpan.FromSeconds(12));
-                        var values=await prices.Native(item,league,estimateTimeout.Token);
-                        if (!Fresh()) return;
-                        if (values.TryGetValue(prices.Unit,out price) && results is {IsDisposed:false} panel)
-                        {
-                            nativePrices=values;
-                            void SyncUnit()
-                            {
-                                if (nativePrices!=values || results!=panel) return;
-                                if (!closing && panel.Visible && (game==GameInput.Active || OverlayActive(GameInput.Active)) && mode==GameClient.Local && values.Count>1)
-                                    BindUnit();
-                                else ReleaseUnit();
-                            }
-                            panel.VisibleChanged+=(_,_)=>SyncUnit();
-                            SyncUnit();
-                        }
+                        values=await prices.Native(item,league,estimateTimeout.Token);
                     }
-                    else price=await prices.Exact(item.Name,league,token);
+                    else values=await prices.Exact(item.Name,league,token);
                 }
                 catch (Exception) when (!token.IsCancellationRequested) { }
                 if (!Fresh()) return;
-                if (price != null)
+                if (values!=null && values.TryGetValue(prices.Unit,out var price) && results is {IsDisposed:false} panel)
                 {
-                    if (results is {IsDisposed:false}) results.UpdateEstimate(price);
-                    Present(price,cursor,results is not {Visible:true});
+                    panel.UpdateEstimate(price);
+                    panel.EnableChart(name=>OpenChart(panel,league,name),item.Name);
+                    Present(price,cursor,!panel.Visible);
+                    BindQuotes(values,u=>{ if(!panel.IsDisposed) panel.UpdateEstimate(values[u]); });
                     return;
                 }
                 // No exact estimate: use the normal trade search, not an empty estimate panel.
