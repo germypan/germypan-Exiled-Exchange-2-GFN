@@ -67,7 +67,7 @@ if ($Mode -eq 'Remove') {
     if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link }
     Remove-Item -LiteralPath $target,$marker
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    $launch = Get-ItemPropertyValue -LiteralPath $runKey -Name 'OrbScope.GameLaunch' -ErrorAction SilentlyContinue
+    $launch = [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run','OrbScope.GameLaunch',$null)
     if ($launch -eq ('"' + $target + '" --wait-game')) {
         Remove-ItemProperty -LiteralPath $runKey -Name 'OrbScope.GameLaunch'
     }
