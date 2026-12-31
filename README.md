@@ -6,6 +6,12 @@
 
 OrbScope shows item listings and currency prices over Path of Exile 2. Use it with the local client, Steam, GeForce NOW or a browser. The app includes the Exiled Exchange 2 (EE2) parser and trade filters, Node.js, .NET and OCR. **Set the game language to English** for item recognition.
 
+### Why we built OrbScope
+
+We wanted to check prices in Path of Exile 2 the same way whether we were playing on a local PC or streaming through GeForce NOW. The challenge was getting the item details. On a local client, a price checker can read the text the game copies to the clipboard. On GeForce NOW, that text may never reach the player’s PC.
+
+OrbScope brings together features from several price checkers in one overlay. It uses Exiled Exchange 2’s parser and trade filters, adapts MaxOverlay’s approach to reading on-screen tooltips with OCR, and draws on poe.ninja for currency prices. Switch from the native client to GeForce NOW and the input method changes, but you can still use the same shortcuts to compare item listings and price currency stacks.
+
 ### Get started
 
 1. Open [Releases](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest) and download **OrbScope-…-win-x64.zip** under **Assets**. The source archives do not contain the Windows app.
@@ -82,6 +88,12 @@ OrbScope is an independent prototype, unaffiliated with GGG, NVIDIA or Kvan7. Au
 ## Italiano
 
 [English](#english) · [Scarica OrbScope per Windows 11 x64](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest)
+
+### Perché è nato OrbScope
+
+Volevamo controllare i prezzi in Path of Exile 2 allo stesso modo, sia sul client nativo sia in streaming su GeForce NOW. Il primo ostacolo era leggere i dati dell’oggetto. Sul client nativo un pricer può leggere il testo che il gioco copia negli appunti. Su GeForce NOW quel testo può restare sul computer remoto, senza arrivare al PC di chi gioca.
+
+Da qui è nata l’idea di riunire in un unico overlay le funzioni di diversi pricer. OrbScope integra il sistema di lettura degli oggetti e i filtri di ricerca di Exiled Exchange 2, adatta il metodo OCR di MaxOverlay per leggere le descrizioni a schermo e usa le quotazioni di poe.ninja per le valute. Passando dal client nativo a GeForce NOW cambia il modo in cui OrbScope legge i dati, ma puoi usare gli stessi tasti per confrontare gli annunci e stimare il valore delle pile di valuta.
 
 ### OrbScope · Prezzi PoE2 — 0.6.49
 
