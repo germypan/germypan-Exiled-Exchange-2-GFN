@@ -401,6 +401,10 @@ internal sealed partial class BridgeWindow : Form
     public void SelfTest()
     {
         selfTest = true;
+        if(BarSessionActive(0,()=>false) || !BarSessionActive(500,()=>true) ||
+           !BarSessionActive(550,()=>false) || BarSessionActive(1000,()=>false) ||
+           !BarSessionActive(1500,()=>true))
+            throw new InvalidOperationException("Status bar did not follow game session changes.");
         if(!GameLaunch.Matches(GameClient.Local,"Path of Exile") ||
            !GameLaunch.Matches(GameClient.Cloud,"Path of Exile 2 - GeForce NOW") ||
            GameLaunch.Matches(GameClient.Cloud,"GeForce NOW") ||

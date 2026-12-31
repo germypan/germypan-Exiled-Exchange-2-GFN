@@ -45,7 +45,7 @@ internal static class GameLaunch
     [DllImport("user32.dll")] static extern bool EnumWindows(Visit callback,IntPtr data);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int max);
-    static bool Playing()
+    internal static bool Playing()
     {
         bool found=false;
         var title=new StringBuilder(512);

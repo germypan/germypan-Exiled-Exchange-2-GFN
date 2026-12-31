@@ -10,6 +10,19 @@ internal sealed partial class BridgeWindow
     string? ocrState;
     Color ocrColor;
     long stateUntil;
+    long nextSessionCheck;
+    bool gameSessionOpen;
+
+    internal bool BarSessionActive(long now, Func<bool> detect)
+    {
+        // Check all game windows, even when the foreground window is unchanged.
+        if(now>=nextSessionCheck)
+        {
+            gameSessionOpen=detect();
+            nextSessionCheck=now+500;
+        }
+        return gameSessionOpen;
+    }
 
     void SetOcrState(string? text, Color color, bool pending=false)
     {
@@ -22,7 +35,8 @@ internal sealed partial class BridgeWindow
     void UpdateBar()
     {
         if (closing || selfTest || !IsHandleCreated) return;
-        if (!preferences.FloatingBar || captures>0 || Screen.PrimaryScreen is not { } primary)
+        if (!preferences.FloatingBar || captures>0 || Screen.PrimaryScreen is not { } primary ||
+            !BarSessionActive(Environment.TickCount64,GameLaunch.Playing))
         {
             bar?.Hide();
             return;

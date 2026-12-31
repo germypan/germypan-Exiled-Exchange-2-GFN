@@ -28,6 +28,8 @@ echo "$DIGEST  $zip" > "$zip.sha256"
 cat > notes.md <<END
 ## English
 
+**Floating bar** · The bar now hides when you exit Path of Exile, even if the GeForce NOW library stays open. It returns when the next session starts. Switching windows keeps it visible.
+
 Enable **Settings  >  Start with Windows** to wait in the system tray at sign-in. OrbScope opens when Path of Exile starts locally or when the GeForce NOW app shows the game name in its window title. Double-click the tray icon to open manually. Before manual installation or removal, choose **Exit until next sign-in** from the tray menu. Advisor now opens beside the item overlay when space allows.
 
 **OrbScope $tag for Windows 11 x64** · Download **$zip** under Assets. Check the SHA-256 checksum, extract the archive and run **OrbScope.exe**. The build is unsigned. No separate installation of EE2, Node.js or .NET is required.
@@ -42,6 +44,8 @@ With enough independent sellers, the overlay shows the minimum, median, quick-sa
 [English guide](https://github.com/$GH_REPO/blob/$tag/README.md#english) · [Windows build](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)
 
 ## Italiano
+
+**Barra di stato** · La barra si nasconde quando chiudi Path of Exile, anche se lasci aperta la libreria GeForce NOW. Ricompare alla sessione successiva e resta visibile quando cambi finestra.
 
 Attiva **Settings  >  Start with Windows** per avviare OrbScope nell'area di notifica al tuo accesso a Windows. La finestra si apre quando avvii PoE in locale o quando il nome del gioco appare nel titolo dell'app GeForce NOW. Fai doppio clic sull'icona per aprirla manualmente. Prima di installare o disinstallare manualmente scegli **Exit until next sign-in** dal menu dell'icona. Advisor si apre accanto all'overlay quando c'è spazio.
 

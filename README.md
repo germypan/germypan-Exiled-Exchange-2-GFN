@@ -58,7 +58,7 @@ The separate **Icon prices** tool can scan a PNG, JPEG or WebP screenshot. With 
 
 **GeForce NOW and browser OCR** read the primary Windows monitor on demand. Windows OCR and bundled Tesseract process the capture locally. The app does not upload the screenshot. Point at the item name, away from the asking price. Increase UI scale if small text or overlapping panels cause errors. OCR can miss modifiers or misread numbers.
 
-The floating bar shows your league, currency, shortcuts and capture status. Drag to reposition, left-click to reopen OrbScope or right-click for delayed OCR. **Settings** controls opacity, themes, shortcuts and visibility. Preferences are stored in `%LOCALAPPDATA%\OrbScope\settings.json`.
+The floating bar appears while PoE is open locally or detected in the GeForce NOW app. It hides when the session ends and returns when you start another session. It shows your league, currency, shortcuts and capture status. Drag to reposition, left-click to reopen OrbScope or right-click for delayed OCR. **Settings** controls opacity, themes, shortcuts and visibility. Preferences are stored in `%LOCALAPPDATA%\OrbScope\settings.json`.
 
 | Status | What to try |
 | --- | --- |
@@ -97,7 +97,7 @@ Volevamo controllare i prezzi in Path of Exile 2 allo stesso modo, sia sul clien
 
 Da qui è nata l’idea di riunire in un unico overlay le funzioni di diversi pricer. OrbScope integra il sistema di lettura degli oggetti e i filtri di ricerca di Exiled Exchange 2, adatta il metodo OCR di MaxOverlay per leggere le descrizioni a schermo e usa le quotazioni di poe.ninja per le valute. Passando dal client nativo a GeForce NOW cambia il modo in cui OrbScope legge i dati, ma puoi usare gli stessi tasti per confrontare gli annunci e stimare il valore delle pile di valuta.
 
-### OrbScope · Prezzi PoE2 — 0.6.51
+### OrbScope · Prezzi PoE2 — 0.6.52
 
 Attiva **Settings  >  Start with Windows** per avviare OrbScope nell'area di notifica al tuo accesso a Windows. La finestra si apre quando avvii PoE in locale o quando il nome del gioco appare nel titolo dell'app GeForce NOW. Fai doppio clic sull'icona per aprirla manualmente. Prima di installare o disinstallare manualmente scegli **Exit until next sign-in** dal menu dell'icona. Advisor si apre accanto all'overlay quando c'è spazio.
 
@@ -151,7 +151,7 @@ In **Settings → Prices · F6** scegli **Currency icons** per visualizzare le i
 
 ## Barra flottante
 
-La barra è attiva per impostazione predefinita. Appare in alto sul monitor principale, anche con la finestra principale ridotta a icona o i risultati chiusi. Mostra la lega, lo stato della lettura e le due scorciatoie. Durante la cattura si nasconde brevemente per non finire nell’immagine. Dopo la lettura mostra il motore utilizzato o l’esito per la durata delle notifiche. **OCR ready** significa che la lettura è disponibile, non che sia in corso una scansione continua.
+La barra è attiva per impostazione predefinita. Si nasconde alla fine della sessione e ricompare quando OrbScope rileva PoE in locale o su GeForce NOW. Appare in alto sul monitor principale, anche con la finestra principale ridotta a icona o i risultati chiusi. Mostra la lega, lo stato della lettura e le due scorciatoie. Durante la cattura si nasconde brevemente per non finire nell’immagine. Dopo la lettura mostra il motore utilizzato o l’esito per la durata delle notifiche. **OCR ready** significa che la lettura è disponibile, non che sia in corso una scansione continua.
 
 Trascina la barra per spostarla: la posizione viene salvata. Un clic sinistro riapre OrbScope. Un clic destro avvia la scansione: hai tre secondi per tornare con il mouse sull’oggetto. Per nasconderla, disattiva **Settings → Show floating status bar** e premi **Save**. **Restore defaults** ripristina la posizione iniziale. La barra usa il tema e l’opacità dell’overlay. Per vederla sopra il gioco, usa la modalità finestra senza bordi.
 
