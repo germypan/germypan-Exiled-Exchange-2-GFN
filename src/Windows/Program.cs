@@ -23,17 +23,29 @@ internal static class Program
             }
             return;
         }
+        bool waiting=args is ["--wait-game"] or ["--wait-next"];
         using var session=new Mutex(false,@"Local\OrbScope.Desktop",out var first);
         if (!first)
         {
+            if(waiting || GameLaunch.Wake()) return;
             MessageBox.Show("OrbScope is already running. Close it before opening another copy.", "OrbScope");
             return;
         }
+        if(waiting && !GameLaunch.Wait(args[0]=="--wait-next")) return;
         if (!BridgeWindow.FirstRun()) return;
         using var window=new BridgeWindow();
         LocalData.Remember(window,"main");
         Application.Run(window);
-        if(window.RestartTarget is not { } target) return;
+        if(window.RestartTarget is not { } target)
+        {
+            if(GameLaunch.Enabled && !window.SystemClosing)
+            {
+                session.Dispose();
+                try { using var watcher=Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--wait-next"){UseShellExecute=false}); }
+                catch(System.ComponentModel.Win32Exception e) { MessageBox.Show(e.Message,"OrbScope"); }
+            }
+            return;
+        }
         // The replacement checks this named mutex immediately at startup.
         session.Dispose();
         try
@@ -275,8 +287,10 @@ internal sealed partial class BridgeWindow : Form
         finally { working = false; }
     }
 
+    internal bool SystemClosing {get;private set;}
     async void OnClosing(object? sender, FormClosingEventArgs e)
     {
+        if(e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing) SystemClosing=true;
         if (done) return;
         e.Cancel = true;
         if (closing) return;
@@ -387,6 +401,12 @@ internal sealed partial class BridgeWindow : Form
     public void SelfTest()
     {
         selfTest = true;
+        if(!GameLaunch.Matches(GameClient.Local,"Path of Exile") ||
+           !GameLaunch.Matches(GameClient.Cloud,"Path of Exile 2 - GeForce NOW") ||
+           GameLaunch.Matches(GameClient.Cloud,"GeForce NOW") ||
+           GameLaunch.Matches(GameClient.Cloud,"Diablo IV - GeForce NOW") ||
+           GameLaunch.Matches(GameClient.Browser,"Path of Exile 2 - Trade"))
+            throw new InvalidOperationException("Game launch detection failed.");
         if(automatic.Checked)
         {
             var initialUnit=prices.Unit;
@@ -722,6 +742,17 @@ internal sealed partial class BridgeWindow : Form
             if(saves!=3 || live.DialogResult!=DialogResult.OK) throw new InvalidOperationException("Save and close failed.");
         }
         using var defaultSettings = new SettingsWindow(new Preferences(),_=>true);
+        foreach(var left in new[]{-1910,-1380,-850})
+        {
+            var area=new Rectangle(-1920,0,1920,1040);
+            var overlay=new Rectangle(left,20,840,800);
+            var position=Advisor.Place(area,overlay,new Size(760,660),new Size(710,655));
+            overlay.Location=position.Overlay;
+            if(!area.Contains(position.Panel) || !area.Contains(overlay) || overlay.IntersectsWith(position.Panel))
+                throw new InvalidOperationException("Advisor overlaps the item overlay.");
+        }
+        var compact=Advisor.Place(new(0,0,1366,728),new(10,10,840,700),new(760,660),new(710,655));
+        if(compact.Panel!=new Rectangle(303,34,760,660)) throw new InvalidOperationException("Advisor compact layout.");
         TestScreens(defaultSettings, resultsTest, edited, ring);
         using var icon = new IconWindow();
         using var ocr = new OcrWindow(icon.Lookup,CaptureScreen);

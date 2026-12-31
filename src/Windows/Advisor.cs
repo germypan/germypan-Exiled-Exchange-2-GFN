@@ -52,6 +52,30 @@ internal static class LocalData
 
 internal static class Advisor
 {
+    internal static (Rectangle Panel, Point Overlay) Place(Rectangle area, Rectangle owner, Size size, Size minimum)
+    {
+        const int gap=10;
+        int w=Math.Min(size.Width,area.Width), h=Math.Min(size.Height,area.Height);
+        int x=Math.Clamp(owner.Left,area.Left,area.Right-w);
+        int y=Math.Clamp(owner.Top,area.Top,area.Bottom-h);
+        int room=area.Width-owner.Width-gap;
+        if(room>=minimum.Width)
+        {
+            w=Math.Min(w,room);
+            if(area.Right-owner.Right>=owner.Left-area.Left)
+            {
+                int left=Math.Min(owner.Left,area.Right-w-gap-owner.Width);
+                return (new(left+owner.Width+gap,y,w,h),new(left,owner.Top));
+            }
+            int right=Math.Max(owner.Left,area.Left+w+gap);
+            return (new(right-w-gap,y,w,h),new(right,owner.Top));
+        }
+        if(area.Bottom-owner.Bottom>=h+gap) y=owner.Bottom+gap;
+        else if(owner.Top-area.Top>=h+gap) y=owner.Top-h-gap;
+        else return (new(area.Left+(area.Width-w)/2,area.Top+(area.Height-h)/2,w,h),owner.Location);
+        return (new(x,y,w,h),owner.Location);
+    }
+
     internal sealed record Sample(string Key,DateTimeOffset At,decimal Price);
     static readonly List<Sample> history=LocalData.Load<List<Sample>>("history.json")?.Where(s=>s!=null && s.Price>0 && s.Price<1e18m).TakeLast(4000).ToList()??[];
     internal static Sample[] Observe(Query q,Listings? page)
@@ -186,6 +210,34 @@ internal static class Advisor
         Line("★ maximum numeric roll · ◆ augment · ◇ implicit · ✦ corrupted. Lower rolls can be preferable.",8);
         Skin.Apply(form);
         LocalData.Remember(form,"advisor");
-        form.ShowDialog(owner);
+        form.StartPosition=FormStartPosition.Manual;
+        var original=owner.Location;
+        double opacity=owner.Opacity;
+        void UpdateVisibility()
+        {
+            if(!owner.IsDisposed && !owner.Disposing)
+                owner.Opacity=form.Bounds.IntersectsWith(owner.Bounds)?0:opacity;
+        }
+        form.Load+=(_,_)=>{
+            var area=Screen.FromControl(owner).WorkingArea;
+            var layout=Place(area,owner.Bounds,form.Size,form.MinimumSize);
+            if(owner.WindowState==FormWindowState.Normal) owner.Location=layout.Overlay;
+            form.AutoScroll=true;
+            content.MinimumSize=new Size(680,600);
+            form.MinimumSize=new Size(Math.Min(area.Width,form.MinimumSize.Width),Math.Min(area.Height,form.MinimumSize.Height));
+            form.Bounds=layout.Panel;
+            form.LocationChanged+=(_,_)=>UpdateVisibility();
+            form.SizeChanged+=(_,_)=>UpdateVisibility();
+            UpdateVisibility();
+        };
+        try { form.ShowDialog(owner); }
+        finally
+        {
+            if(!owner.IsDisposed && !owner.Disposing)
+            {
+                if(owner.WindowState==FormWindowState.Normal) owner.Location=original;
+                owner.Opacity=opacity;
+            }
+        }
     }
 }

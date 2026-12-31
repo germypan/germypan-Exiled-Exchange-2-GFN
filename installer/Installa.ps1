@@ -66,6 +66,11 @@ if ($Mode -eq 'Migrate') {
 if ($Mode -eq 'Remove') {
     if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link }
     Remove-Item -LiteralPath $target,$marker
+    $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    $launch = Get-ItemPropertyValue -LiteralPath $runKey -Name 'OrbScope.GameLaunch' -ErrorAction SilentlyContinue
+    if ($launch -eq ('"' + $target + '" --wait-game')) {
+        Remove-ItemProperty -LiteralPath $runKey -Name 'OrbScope.GameLaunch'
+    }
     if (!(Get-ChildItem -LiteralPath $folder -Force)) { Remove-Item -LiteralPath $folder }
     Write-Host 'OrbScope rimosso. EE2 originale e cloudflared non sono stati modificati.'
     return

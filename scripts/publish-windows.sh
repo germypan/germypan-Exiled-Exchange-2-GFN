@@ -26,11 +26,9 @@ tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
 unzip -Z1 "$zip" | grep -Fx Installa.ps1
 echo "$DIGEST  $zip" > "$zip.sha256"
 cat > notes.md <<END
-**0.6.50** · Read visible Runeshape rewards in long lists, retry linked chat tooltips and toggle **Settings → Keep overlays on top**.
-
-Liste Remnant lunghe, secondo tentativo OCR per i link in chat e opzione per tenere gli overlay in primo piano. Scorri e ripeti la scansione per le righe fuori schermo.
-
 ## English
+
+Enable **Settings  >  Start with Windows** to wait in the system tray at sign-in. OrbScope opens when Path of Exile starts locally or when the GeForce NOW app shows the game name in its window title. Double-click the tray icon to open manually. Before manual installation or removal, choose **Exit until next sign-in** from the tray menu. Advisor now opens beside the item overlay when space allows.
 
 **OrbScope $tag for Windows 11 x64** · Download **$zip** under Assets. Check the SHA-256 checksum, extract the archive and run **OrbScope.exe**. The build is unsigned. No separate installation of EE2, Node.js or .NET is required.
 
@@ -44,6 +42,8 @@ With enough independent sellers, the overlay shows the minimum, median, quick-sa
 [English guide](https://github.com/$GH_REPO/blob/$tag/README.md#english) · [Windows build](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)
 
 ## Italiano
+
+Attiva **Settings  >  Start with Windows** per avviare OrbScope nell'area di notifica al tuo accesso a Windows. La finestra si apre quando avvii PoE in locale o quando il nome del gioco appare nel titolo dell'app GeForce NOW. Fai doppio clic sull'icona per aprirla manualmente. Prima di installare o disinstallare manualmente scegli **Exit until next sign-in** dal menu dell'icona. Advisor si apre accanto all'overlay quando c'è spazio.
 
 Con abbastanza venditori indipendenti, l’overlay mostra minimo, mediana, prezzo per la vendita rapida e prezzo consigliato dopo aver escluso gli annunci anomali. **Advisor** confronta i prezzi con e senza una mod. La legenda distingue i colori del range dai tier. Le ricerche ampliate sono indicate con **Similar** e rispettano i limiti del server. **F6** funziona anche a overlay chiuso.
 

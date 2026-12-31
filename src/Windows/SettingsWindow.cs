@@ -79,6 +79,7 @@ sealed class SettingsWindow : Form
 
     internal SettingsWindow(Preferences original, Func<Preferences,bool> save)
     {
+        var launch=new CheckBox {Text="Start with Windows · wait for PoE (local / GeForce NOW)",Checked=GameLaunch.Enabled};
         league = original.League;
         Text = "OrbScope · Settings";
         Font = new Font("Segoe UI", 10);
@@ -157,14 +158,15 @@ sealed class SettingsWindow : Form
         At(browser,266,511,232);
         At(extra,22,544,476);
         At(withoutMods,22,577,255); At(overlayTop,280,577,220);
-        At(error,22,614,476,34);
+        At(launch,22,609,476);
+        At(error,22,637,476,26);
         var reset = new Button {Text="Restore defaults"};
         var apply = new Button {Text="Save"};
         var finish = new Button {Text="Save and close", Tag=true};
-        At(reset,22,658,154,38); At(apply,222,658,108,38); At(finish,342,658,156,38);
+        At(reset,22,668,154,38); At(apply,222,668,108,38); At(finish,342,668,156,38);
         AcceptButton = apply;
         hot.CheckedChanged += (_,_) => localItems.Enabled = localCurrency.Enabled = local.Enabled = cloud.Enabled = browser.Enabled = extra.Enabled = key.Enabled = currencyKey.Enabled = hot.Checked;
-        reset.Click += (_,_)=>{ Fill(new()); if(Commit()) Skin.Apply(this); };
+        reset.Click += (_,_)=>{ Fill(new()); filling=true; launch.Checked=false; filling=false; if(Commit()) Skin.Apply(this); };
         bool Commit()
         {
             if ((localItems.SelectedIndex > 0 && localItems.SelectedIndex == localCurrency.SelectedIndex) || key.SelectedIndex == currencyKey.SelectedIndex)
@@ -173,7 +175,13 @@ sealed class SettingsWindow : Form
                 return false;
             }
             if (!save(Value)) { error.Text = "Cannot save settings. Check the local folder permissions."; return false; }
-            error.Text="Saved";
+            if(!GameLaunch.Configure(launch.Checked))
+            {
+                filling=true; launch.Checked=GameLaunch.Enabled; filling=false;
+                error.Text="Windows could not change startup settings.";
+                return false;
+            }
+            error.Text=launch.Checked?"Saved · waits in the system tray after sign-in or closing":"Saved";
             return true;
         }
         apply.Click += (_,_) => Commit();

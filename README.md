@@ -14,6 +14,8 @@ OrbScope brings together features from several price checkers in one overlay. It
 
 ### Get started
 
+Enable **Settings  >  Start with Windows** to wait in the system tray at sign-in. OrbScope opens when Path of Exile starts locally or when the GeForce NOW app shows the game name in its window title. Double-click the tray icon to open manually. Before manual installation or removal, choose **Exit until next sign-in** from the tray menu. Advisor now opens beside the item overlay when space allows.
+
 1. Open [Releases](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest) and download **OrbScope-…-win-x64.zip** under **Assets**. The source archives do not contain the Windows app.
 2. Check the ZIP against the release’s `.sha256` file. Extract everything and run **OrbScope.exe** as a regular user. The package is unsigned. Stop if checksums differ or Windows blocks the file.
 3. Choose **Local / Steam** or **GeForce NOW** on first launch. Check the league and enable **In-game shortcuts**. You can change the profile under **Settings → Play mode**. For best overlay visibility, use borderless windowed mode.
@@ -95,7 +97,9 @@ Volevamo controllare i prezzi in Path of Exile 2 allo stesso modo, sia sul clien
 
 Da qui è nata l’idea di riunire in un unico overlay le funzioni di diversi pricer. OrbScope integra il sistema di lettura degli oggetti e i filtri di ricerca di Exiled Exchange 2, adatta il metodo OCR di MaxOverlay per leggere le descrizioni a schermo e usa le quotazioni di poe.ninja per le valute. Passando dal client nativo a GeForce NOW cambia il modo in cui OrbScope legge i dati, ma puoi usare gli stessi tasti per confrontare gli annunci e stimare il valore delle pile di valuta.
 
-### OrbScope · Prezzi PoE2 — 0.6.49
+### OrbScope · Prezzi PoE2 — 0.6.51
+
+Attiva **Settings  >  Start with Windows** per avviare OrbScope nell'area di notifica al tuo accesso a Windows. La finestra si apre quando avvii PoE in locale o quando il nome del gioco appare nel titolo dell'app GeForce NOW. Fai doppio clic sull'icona per aprirla manualmente. Prima di installare o disinstallare manualmente scegli **Exit until next sign-in** dal menu dell'icona. Advisor si apre accanto all'overlay quando c'è spazio.
 
 - Ctrl+Alt+D legge via OCR i modificatori e le ricompense dei Remnant di Expedition. Sul client nativo interviene se la copia non restituisce un oggetto. Verificato con un tooltip simulato, da provare in gioco.
 - Ctrl+Alt+S riconosce i cinque Wombgift. Aggiunte le quotazioni degli Idols e la ricerca Trade per i Wombgift senza quotazione.
