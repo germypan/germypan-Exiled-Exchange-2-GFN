@@ -1,6 +1,6 @@
 import catalog from './trade-catalog.json'
 // Adapt the pinned EE2 parser and filter builders, not the Electron UI.
-import { mergeInspection, fromScreen, tooltipColumns, type PositionedLine, type Pointer } from './screen'
+import { runeshapeRewards, mergeInspection, fromScreen, tooltipColumns, type PositionedLine, type Pointer } from './screen'
 import { readCrops, type Crop } from './ocr'
 import { init } from '@/assets/data'
 import { parseClipboard, ItemCategory, ItemRarity } from '@/parser'
@@ -85,7 +85,11 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
   if (raw) return (await readCrops(crops ?? [])).flat()
   await (ready ??= init('en'))
   let screen
-  if (positioned) lines = tooltipColumns(positioned,pointer,enhanced)
+  if (positioned) {
+    const rewards=runeshapeRewards(positioned,pointer)
+    if(rewards?.length) return {currencies:rewards}
+    lines = tooltipColumns(positioned,pointer,enhanced)
+  }
   if (lines || crops) {
     let candidates = (lines ?? await readCrops(crops!)).map(fromScreen).filter(x=>x!=null)
     if (target==='Currency') {

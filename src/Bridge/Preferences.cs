@@ -21,6 +21,7 @@ public sealed record Preferences
     public bool CloudOcr { get; init; } = true;
     public bool BrowserOcr { get; init; } = true;
     public bool ExtraOcrWindows { get; init; }
+    public bool OverlayOnTop { get; init; } = true;
     public bool Pin { get; init; }
     public bool FloatingBar { get; init; } = true;
     public int BarScale { get; init; } = 100;

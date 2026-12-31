@@ -17,6 +17,7 @@ internal sealed partial class BridgeWindow
         }
     }
 
+    internal static bool OverlayPinned { get; private set; } = true;
     Preferences preferences = Preferences.Load(SettingsPath);
     bool applying;
     bool SavePreferences(Preferences next)
@@ -52,6 +53,10 @@ internal sealed partial class BridgeWindow
             Skin.Select(preferences.Theme);
             Skin.Apply(this);
             TopMost = preferences.Pin;
+            OverlayPinned = preferences.OverlayOnTop;
+            foreach(Form overlay in Application.OpenForms.Cast<Form>().ToArray())
+                if (overlay is FloatingBar or PriceToast or PriceLayer or TradeWindow && !overlay.IsDisposed)
+                    overlay.TopMost = OverlayPinned;
             automatic.Text = "In-game shortcuts";
             automatic.Checked = preferences.Shortcut;
             shortcutStatus.Text = automatic.Checked

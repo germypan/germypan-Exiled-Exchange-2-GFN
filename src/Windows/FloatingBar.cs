@@ -24,7 +24,7 @@ internal sealed class FloatingBar : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        TopMost = true;
+        TopMost = BridgeWindow.OverlayPinned;
         DoubleBuffered = true;
         ResizeRedraw = true;
         AutoScaleMode = AutoScaleMode.None;

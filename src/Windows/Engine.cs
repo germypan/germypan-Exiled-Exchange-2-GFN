@@ -122,6 +122,14 @@ sealed class Engine : IDisposable
                     ?? ReadRemnant(inspection??[],x,y)) is { } remnant)
                     return new Query(default,[],null,0,Remnant:remnant);
                 var native = await ReadPositions(rows,league,token,x,y,target,enhanced,inspection).ConfigureAwait(false);
+                if(target==ScanTarget.Items && native.ScreenText==null && native.Currencies==null && native.Remnant==null &&
+                    inspection is {Length: > 0} && !native.WrongTarget && !native.Ambiguous)
+                {
+                    // Chat links can close on modifier release. Parse the intact earlier frame independently.
+                    var hovered=await ReadPositions(inspection,league,token,x,y,target).ConfigureAwait(false);
+                    if(hovered.ScreenText!=null && !hovered.Ambiguous && !hovered.WrongTarget)
+                        return hovered with { Ocr="Windows OCR (hover)" };
+                }
                 if(enhanced is {Length: > 0} && native.ScreenText==null && !native.Ambiguous && !native.WrongTarget && native.Currencies==null)
                     native=await ReadPositions(rows,league,token,x,y,target,inspection:inspection).ConfigureAwait(false);
                 if (native.Currencies is {Length: > 0} || native.Ambiguous || native.WrongTarget) return native;

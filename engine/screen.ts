@@ -657,6 +657,30 @@ function recoverRows(input:PositionedLine[], extra:PositionedLine[]) {
   return merged
 }
 const runeNames=new Map(catalog.runes.map(n=>[key(n),n] as const))
+// Rewards are right aligned. Use their printed amounts, not fixed row heights.
+export function runeshapeRewards(input:PositionedLine[], pointer?:Pointer) {
+  if(!pointer) return
+  const titles=input.filter(r=>/rune\s*shape\s*combinations/i.test(r.text))
+  const names=new Map([...catalog.commodities,...catalog.runes].map(n=>[key(n),n] as const))
+  const hits=input.flatMap(r=>{
+    const m=r.text.trim().match(/^([1-9]\d{0,2}|[Il])[x×]\s*(.+)$/i)
+    if(!m || r.h<=0) return []
+    const name=names.get(key(m[2]))
+    if(!name) return []
+    return [{name,count:Number(m[1])||1,right:r.x+r.w,cy:r.y+r.h/2,h:r.h}]
+  })
+  for(const a of hits.sort((a,b)=>a.cy-b.cy)){
+    const col=hits.filter(b=>Math.abs(a.right-b.right)<2*Math.max(a.h,b.h))
+    const h=col.map(b=>b.h).sort((a,b)=>a-b)[Math.floor(col.length/2)]
+    const titled=titles.some(t=>t.y<a.cy && a.cy-t.y<12*h && Math.abs(t.x+t.w/2-a.right)<24*h)
+    if(!titled && (col.length<3 || !col.some(b=>/Saga$|Rune/i.test(b.name)))) continue
+    if(pointer.x>a.right+h*2 || pointer.x<a.right-h*35 || pointer.y<col[0].cy-h*5 ||
+       pointer.y>col[col.length-1].cy+h*2) continue
+    const focused=col.filter(b=>Math.abs(b.cy-pointer.y)<h*.85)
+    return (focused.length===1 ? focused : col).map(({name,count})=>({name,count}))
+  }
+}
+
 export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:PositionedLine[]):string[][] {
   index()
   input=recoverRows(input,extra??[])
@@ -731,6 +755,14 @@ export function tooltipColumns(input:PositionedLine[], pointer?:Pointer, extra?:
       rows.splice(j,1)
       break
     }
+  }
+  // A linked item's tooltip can open above the chat log. Do not mix messages into its modifiers.
+  if(pointer && rows.some(r=>Math.abs(r.cy-pointer.y)<r.h*3 && pointer.x>=r.x-40 &&
+      pointer.x<=r.x+r.w+40 && /^(?:[#$%@!]|\[\d+:\d+|[\w-]{2,30}\s*:)/.test(r.original) &&
+      !properties.has(key(r.original.split(':')[0])))) {
+    const messages=rows.filter(r=>/^(?:[#$%@!]|\[\d+:\d+|[\w-]{2,30}\s*:)/.test(r.original) &&
+      !properties.has(key(r.original.split(':')[0])) && Math.abs(r.cy-pointer.y)<r.h*14)
+    for(const msg of messages) rows.splice(rows.indexOf(msg),1)
   }
   const anchors=rows.filter(l=>!listingNote(l.text) && !pricedAmount(l.text) && (splitTitle(l.text).some(s=>dictionary(s).length) || magicTitle(l.text)))
   const priceHints=rows.filter(l=>listingUI(l.text))

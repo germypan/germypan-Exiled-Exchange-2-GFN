@@ -505,7 +505,7 @@ sealed class TradeWindow : Form
         overlayBar=bar;
         if (itemOverlay) FitItems(area);
         else Size = new Size(Math.Min(Width,area.Width-24),Math.Min(Height,area.Height-40));
-        TopMost = true;
+        TopMost = BridgeWindow.OverlayPinned;
         ShowInTaskbar = false;
         int left = cursor.X < area.Left + area.Width / 2 ? area.Right - Width - 12 : area.Left + 12;
         Bounds = BarPosition.Avoid(new Rectangle(Math.Max(area.Left,left), area.Top+20, Width, Height),area,bar);

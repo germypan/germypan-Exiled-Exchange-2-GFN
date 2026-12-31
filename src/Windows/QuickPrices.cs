@@ -178,7 +178,7 @@ sealed class PriceToast : Form
         message=text;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
+        TopMost = prefs.OverlayOnTop;
         StartPosition = FormStartPosition.Manual;
         expiry.Interval = prefs.Seconds*1000;
         Opacity = prefs.Opacity/100d;

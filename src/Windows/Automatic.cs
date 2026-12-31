@@ -624,7 +624,7 @@ internal sealed partial class BridgeWindow
                 catch(Exception) when(!token.IsCancellationRequested) { /* retain first reading */ }
                 if(!Active()) return;
             }
-            if (target == ScanTarget.Currency && query.Currencies is {Length: > 0} stacks)
+            if (query.Currencies is {Length: > 0} stacks)
             {
                 if (marketLeague.SelectedIndex < 0) { Present("Select a league in OrbScope.",cursor); return; }
                 SetOcrState("Pricing currency",Skin.Accent,true);

@@ -14,10 +14,11 @@ sealed class SettingsWindow : Form
     readonly CheckBox cloud = new() { Text = "GeForce NOW · OCR" };
     readonly CheckBox browser = new() { Text = "Browsers · OCR" };
     readonly CheckBox autoUpdate = new() { Text = "Auto-update from GitHub" };
-    readonly CheckBox withoutMods = new() { Text = "Start item searches with all modifiers unchecked" };
+    readonly CheckBox withoutMods = new() { Text = "Start with mods unchecked" };
     readonly CheckBox extra = new() { Text = "Allow OCR shortcut in other windows (no clipboard)" };
     readonly CheckBox hot = new() { Text = "Enable in-game shortcuts" };
     readonly CheckBox bar = new() { Text = "Show floating status bar" };
+    readonly CheckBox overlayTop = new() { Text = "Keep overlays on top" };
     readonly CheckBox top = new() { Text = "Keep main window on top" };
     readonly CheckBox icons = new() { Text = "Icon fallback for OCR" };
     readonly NumericUpDown itemOpacity = new() { Minimum=65, Maximum=100, Increment=1 };
@@ -32,7 +33,7 @@ sealed class SettingsWindow : Form
     internal Preferences Value => new()
     {
         Key = Preferences.Keys[key.SelectedIndex].ToString(),
-        CurrencyKey = Preferences.Keys[currencyKey.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked,
+        CurrencyKey = Preferences.Keys[currencyKey.SelectedIndex].ToString(), Shortcut = hot.Checked, Pin = top.Checked, OverlayOnTop = overlayTop.Checked,
         LocalItemKey = Preferences.LocalKeys[localItems.SelectedIndex], LocalCurrencyKey = Preferences.LocalKeys[localCurrency.SelectedIndex],
         LocalOcr = local.SelectedIndex == 1, CloudOcr = cloud.Checked,
         BrowserOcr = browser.Checked, AutoUpdate = autoUpdate.Checked, StartWithoutMods = withoutMods.Checked, ExtraOcrWindows = extra.Checked, FloatingBar = bar.Checked, BarLocation = barLocation, ItemPanel = itemPanel,
@@ -68,7 +69,7 @@ sealed class SettingsWindow : Form
         withoutMods.Checked = p.StartWithoutMods;
         extra.Checked = p.ExtraOcrWindows;
         bar.Checked = p.FloatingBar; barLocation = p.BarLocation; itemPanel = p.ItemPanel;
-        top.Checked = p.Pin; hot.Checked = p.Shortcut; icons.Checked = p.IconFallback;
+        top.Checked = p.Pin; overlayTop.Checked = p.OverlayOnTop; hot.Checked = p.Shortcut; icons.Checked = p.IconFallback;
         itemOpacity.Value = p.ItemOpacity;
         barScale.Value = p.BarScale;
         barOpacity.Value = p.BarOpacity ?? p.Opacity;
@@ -155,7 +156,7 @@ sealed class SettingsWindow : Form
         At(cloud,22,511,239);
         At(browser,266,511,232);
         At(extra,22,544,476);
-        At(withoutMods,22,577,476);
+        At(withoutMods,22,577,255); At(overlayTop,280,577,220);
         At(error,22,614,476,34);
         var reset = new Button {Text="Restore defaults"};
         var apply = new Button {Text="Save"};

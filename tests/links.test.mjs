@@ -1,0 +1,15 @@
+import { strict as assert } from 'node:assert'
+import '../src/Windows/Generated/engine.js'
+const read=(positioned,x,y,target='Items')=>globalThis.orbQuery({league:'Standard',positioned,pointer:{x,y},target})
+const rows=['1x Olroth’s Saga','1x Vorana’s Saga','1x Uhtred’s Saga','1x Medved’s Saga','3x Artificer’s Orb','1x Greater Robust Rune','1x Greater Resolve Rune','1x Greater Adept Rune'].map((text,i)=>({text,x:460,w:250,y:[195,303,412,519,577,641,706,768][i],h:20}))
+const all=await read(rows,245,357,'Currency')
+assert.equal(all.currencies?.length,8,JSON.stringify(all))
+assert.deepEqual((await read(rows,560,584)).currencies,[{name:"Artificer's Orb",count:3}])
+assert.equal((await read(rows,530,780)).currencies[0].name,"Greater Adept Rune")
+const chat=Array.from({length:45},(_,i)=>({text:'#User'+i+': [Iron Ring]',x:5,y:560+i*13,w:300,h:14}))
+const tip=['DOOM LOOP','RUBY RING','RING','ITEM LEVEL: 78','+98 TO MAXIMUM LIFE','+37% TO COLD RESISTANCE'].map((text,i)=>({text,x:100,y:270+i*30,w:280,h:20}))
+const q=await read([...chat,...tip],180,590)
+assert.ok(q.screenText?.includes('Ruby Ring'),q.error)
+assert.ok(!(await read(chat,180,590)).screenText)
+console.log('OK rewards and chat')
+process.exit(0)

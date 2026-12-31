@@ -335,7 +335,7 @@ sealed class PriceLayer : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        TopMost = true;
+        TopMost = BridgeWindow.OverlayPinned;
         BackColor = TransparencyKey = Color.Magenta;
         Bounds = bounds;
         DoubleBuffered = true;

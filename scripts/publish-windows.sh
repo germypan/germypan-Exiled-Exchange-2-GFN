@@ -26,6 +26,10 @@ tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
 unzip -Z1 "$zip" | grep -Fx Installa.ps1
 echo "$DIGEST  $zip" > "$zip.sha256"
 cat > notes.md <<END
+**0.6.50** · Read visible Runeshape rewards in long lists, retry linked chat tooltips and toggle **Settings → Keep overlays on top**.
+
+Liste Remnant lunghe, secondo tentativo OCR per i link in chat e opzione per tenere gli overlay in primo piano. Scorri e ripeti la scansione per le righe fuori schermo.
+
 ## English
 
 **OrbScope $tag for Windows 11 x64** · Download **$zip** under Assets. Check the SHA-256 checksum, extract the archive and run **OrbScope.exe**. The build is unsigned. No separate installation of EE2, Node.js or .NET is required.
