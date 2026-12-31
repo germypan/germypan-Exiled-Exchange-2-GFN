@@ -1,4 +1,89 @@
-# OrbScope · Prezzi PoE2 — 0.6.49
+# OrbScope · Path of Exile 2 price checker
+
+**[English](#english) · [Italiano](#italiano)**  |  [Download for Windows 11 x64](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest)
+
+## English
+
+OrbScope shows item listings and currency prices over Path of Exile 2. Use it with the local client, Steam, GeForce NOW or a browser. The app includes the Exiled Exchange 2 (EE2) parser and trade filters, Node.js, .NET and OCR. **Set the game language to English** for item recognition.
+
+### Get started
+
+1. Open [Releases](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest) and download **OrbScope-…-win-x64.zip** under **Assets**. The source archives do not contain the Windows app.
+2. Check the ZIP against the release’s `.sha256` file. Extract everything and run **OrbScope.exe** as a regular user. The package is unsigned. Stop if checksums differ or Windows blocks the file.
+3. Choose **Local / Steam** or **GeForce NOW** on first launch. Check the league and enable **In-game shortcuts**. You can change the profile under **Settings → Play mode**. For best overlay visibility, use borderless windowed mode.
+4. Hover over an item until its tooltip appears. Use the shortcuts below. Check the recognized modifiers before comparing prices.
+
+| Default shortcut | Action |
+| --- | --- |
+| **Ctrl+Alt+D** | Read the item under the pointer and open its filters. Use **Apply filters** to search. |
+| **Ctrl+Alt+S** | Price a currency stack or scan the visible grid. Move the pointer off items to scan the whole grid. Repeat to close. |
+| **F6** | Cycle through Exalted, Chaos and Divine, even with the currency overlay closed. The choice is saved. |
+| **OCR · 3 s** | Start a delayed capture. Point at the tooltip on your primary monitor within three seconds. |
+
+For a quick test without the game, copy [the example item](docs/ESEMPIO.txt) and choose **Paste item**. You can also open a readable English tooltip image in a browser and point at the item name.
+
+### Find comparable items
+
+- **Catalog** searches by name, base or category. Choose **Fragments** for fragments and keys. **Search prices** uses the selected league without modifier filters.
+- **Results** shows listings. **Listed** gives the time since indexing. Use **+10** to load another page when available. **Open trade** opens the current search in your browser. Shift-click to copy its link.
+- Click a modifier row to toggle **Use**. Type **Min** or **Max**, even outside the displayed roll range. Clear a field to remove that bound. The mouse wheel adjusts values, and Shift changes the step to 10.
+- **Source** distinguishes Augment, Implicit, Explicit, Variant and Corrupted modifiers. **Tier** describes the affix tier when known. The bar shows the roll within its range. Peach means below 50%, blue 50–79%, green 80–99% and gold 100%.
+- In the **EE2** menu, choose **Instant**, **Available**, **Online** or **Any**. **Pseudo** compares totals, **Base Item** restricts the base, and **Stat range** adjusts tolerance. Changing the preset or tolerance can reset individual edits. **Reset** restores initial filters.
+
+### Read the price estimate
+
+OrbScope compares listings in the same currency, counts each seller once and filters unusually low or high prices. With enough independent sellers, the overlay shows the minimum, median, quick-sale price and recommended normal-sale price. **Advisor** lets you compare the median with and without a modifier. This difference is an estimate based on asking prices. Actual sales can differ.
+
+When a search returns zero matches, OrbScope can try up to two broader searches. It lowers numeric thresholds first and may then remove a secondary filter. Check the **Similar** label before relying on the results. Server limits and Retry-After pauses still apply.
+
+### Currency and icon prices
+
+Keep the grid still during the scan. The subtotal includes only stacks with both a known quantity and a price. **/u** means per unit, **?** means multiple candidates and **—** means no price. Shared icons cannot reliably identify variants. Labels expire after 30 seconds. Scan again after moving items or scrolling. In a browser, **Asking Price** conversions exclude fees.
+
+Choose **Settings → Prices · F6 → Currency icons** or **Abbreviations**. Abbreviations appear while icons load. Listings retain the seller’s currency. Name-based estimates use [poe.ninja](https://poe.ninja/poe2/).
+
+The separate **Icon prices** tool can scan a PNG, JPEG or WebP screenshot. With its optional shortcuts enabled, **F7** scans the monitor under the pointer or hides the labels. For a text-only lookup use **By name** with the exact English currency name. **Waystone** highlights matching map text and shows the tier when available.
+
+### Capture and troubleshooting
+
+**Local / Steam** requests one copy from the game with Ctrl+C. This replaces the clipboard contents. OrbScope does not monitor the clipboard continuously. F2 and F3 are alternative shortcuts. Screen OCR can help with grids and tooltips when copying fails.
+
+**GeForce NOW and browser OCR** read the primary Windows monitor on demand. Windows OCR and bundled Tesseract process the capture locally. The app does not upload the screenshot. Point at the item name, away from the asking price. Increase UI scale if small text or overlapping panels cause errors. OCR can miss modifiers or misread numbers.
+
+The floating bar shows your league, currency, shortcuts and capture status. Drag to reposition, left-click to reopen OrbScope or right-click for delayed OCR. **Settings** controls opacity, themes, shortcuts and visibility. Preferences are stored in `%LOCALAPPDATA%\OrbScope\settings.json`.
+
+| Status | What to try |
+| --- | --- |
+| OCR ready | Trigger a scan. This status means OCR is available. |
+| Blank capture | Check the primary monitor and switch to borderless mode. |
+| No OCR match / Multiple items | Enlarge a single tooltip and point at its text. |
+| Hotkeys busy | Change shortcuts or close the conflicting app. |
+| Awaiting game | Try delayed OCR. If needed, allow OCR in other windows in Settings. Avoid triggering it over private content. |
+
+### Optional installation and relay
+
+For a per-user installation, close OrbScope and run the following in PowerShell from the extracted folder. If scripts are restricted, use the portable executable.
+
+    .\Installa.ps1 -Mode Verify
+    .\Installa.ps1 -Mode Install
+
+The installer uses `%LOCALAPPDATA%\Programs\OrbScope`. To update manually, verify the new package and repeat installation. Use **Remove** to uninstall or **Migrate** when upgrading an installed EE2-GFN 0.2.0 copy.
+
+**Relay tools** is optional. Test **Local relay** with the example item in a browser on the same PC. **Steam relay** requires [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/). Open the temporary link in Steam, copy an item in the game and paste it into the page. Anyone with the link can submit items. Keep it private and close the session when finished.
+
+### Build and credits
+
+The [Windows workflow](.github/workflows/windows.yml) pins dependencies, runs tests and verifies the package. See [build commands](#sorgenti-e-build), the [EE2 revision](upstream/ee2.lock), [EE2 license](upstream/EE2-LICENSE), [MaxOverlay OCR attribution](upstream/MAXOVERLAY-LICENSE) and [OrbScope license](LICENSE). A push to main with a new project version publishes a verified ZIP and checksum. Existing releases are preserved.
+
+OrbScope is an independent prototype, unaffiliated with GGG, NVIDIA or Kvan7. Automated tests cannot guarantee live game or market compatibility.
+
+---
+
+## Italiano
+
+[English](#english) · [Scarica OrbScope per Windows 11 x64](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest)
+
+### OrbScope · Prezzi PoE2 — 0.6.49
 
 - Ctrl+Alt+D legge via OCR i modificatori e le ricompense dei Remnant di Expedition. Sul client nativo interviene se la copia non restituisce un oggetto. Verificato con un tooltip simulato, da provare in gioco.
 - Ctrl+Alt+S riconosce i cinque Wombgift. Aggiunte le quotazioni degli Idols e la ricerca Trade per i Wombgift senza quotazione.
@@ -18,7 +103,7 @@ Usa **Catalog** per cercare tra 4.446 voci per nome, base o categoria. Seleziona
 
 **Menu EE2 nella finestra dei prezzi** — Instant cerca annunci ad acquisto immediato. Per le altre modalità scegli Available, Online o Any. Quando disponibili, Pseudo confronta i valori aggregati e Base Item restringe la ricerca alla base. EE2 default mods usa la selezione iniziale del preset. All visible mods attiva tutti i modificatori visibili. Stat range regola la tolleranza usata da EE2, entro i limiti disponibili.
 
-Cambiare preset, selezione o tolleranza reimposta le modifiche individuali. Cambiare modalità di annuncio o raggruppamento conserva i valori inseriti. Reset ripristina le opzioni iniziali. Con zero annunci i filtri rimangono invariati. Se un raro non ha modificatori preselezionati, scegli quelli utili e premi Apply filters.
+Cambiare preset, selezione o tolleranza reimposta le modifiche individuali. Cambiare modalità di annuncio o raggruppamento conserva i valori inseriti. Reset ripristina le opzioni iniziali. Con zero annunci OrbScope può ampliare la ricerca in due passaggi, rispettando le pause del server. I risultati simili sono indicati con Similar. Se un raro non ha modificatori preselezionati, scegli quelli utili e premi Apply filters.
 
 **Stato:** prototipo. I test automatici non certificano la compatibilità con il gioco, il browser di Steam o il mercato reale. Non è un prodotto ufficiale di GGG, NVIDIA o Kvan7.
 

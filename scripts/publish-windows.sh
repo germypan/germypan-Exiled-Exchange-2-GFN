@@ -26,6 +26,23 @@ tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
 unzip -Z1 "$zip" | grep -Fx Installa.ps1
 echo "$DIGEST  $zip" > "$zip.sha256"
 cat > notes.md <<END
+## English
+
+**OrbScope $tag for Windows 11 x64** · Download **$zip** under Assets. Check the SHA-256 checksum, extract the archive and run **OrbScope.exe**. The build is unsigned. No separate installation of EE2, Node.js or .NET is required.
+
+1. Set Path of Exile 2 to English, select Local / Steam or GeForce NOW and check your league.
+2. Hover over an item and press **Ctrl+Alt+D**. Check the modifiers and use **Apply filters**. **Open trade** opens the filtered search.
+3. Use **Ctrl+Alt+S** for currencies and **F6** to switch between Exalted, Chaos and Divine. F6 also works with the price overlay closed.
+4. For OCR, keep the tooltip visible on the primary Windows monitor. Try **OCR · 3 s** if the shortcut is unavailable. Check recognized values before pricing.
+
+With enough independent sellers, the overlay shows the minimum, median, quick-sale and recommended prices after filtering outliers. **Advisor** compares prices with and without a modifier. The legend explains roll colors and affix tiers. Broader searches are marked **Similar** and respect server limits.
+
+[English guide](https://github.com/$GH_REPO/blob/$tag/README.md#english) · [Windows build](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)
+
+## Italiano
+
+Con abbastanza venditori indipendenti, l’overlay mostra minimo, mediana, prezzo per la vendita rapida e prezzo consigliato dopo aver escluso gli annunci anomali. **Advisor** confronta i prezzi con e senza una mod. La legenda distingue i colori del range dai tier. Le ricerche ampliate sono indicate con **Similar** e rispettano i limiti del server. **F6** funziona anche a overlay chiuso.
+
 **OrbScope $tag per Windows 11 x64** · Scarica **$zip** da Assets, estrai tutti i file e avvia OrbScope.exe. Per l'installazione facoltativa consulta INSTALLAZIONE.md.
 
 In **Results** attiva **Use** e imposta **Min** e **Max**. Se è impostato un solo limite e la barra è disponibile, puoi trascinarla per modificarlo. Per rimuovere un limite cancella il valore. Premi **Apply filters** per aggiornare i risultati oppure **Reset** per ripristinare i filtri iniziali.
@@ -36,7 +53,7 @@ Apri **Settings** per scegliere tema, scorciatoie, valuta delle stime e modalit�
 
 **Risultati:** con **Filters and listings** il pannello mostra anche le stime unitarie di poe.ninja. Per l’equipaggiamento mostra i filtri e gli annunci. **Hide** lo nasconde, **Results** lo riapre. L’OCR riconosce le basi senza icona come Molten Shortsword, separa i riquadri sovrapposti e ignora le note di prezzo. La finestra principale sul monitor di gioco viene ridotta a icona prima della cattura.
 
-**Novità della 0.6.45**
+**Limiti del mercato**
 
 - Rimossa la pausa preventiva tra le ricerche e tra le pagine di annunci. Apply filters e +10 sono disponibili finché Trade ha quota disponibile.
 - Le attese per quota esaurita e le pause richieste dal server con Retry-After restano attive.
