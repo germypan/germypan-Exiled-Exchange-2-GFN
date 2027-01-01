@@ -23,7 +23,7 @@ internal static class Program
             }
             return;
         }
-        bool waiting=args is ["--wait-game"] or ["--wait-next"];
+        bool waiting=args is ["--wait-game"] or ["--wait-next"] or ["--resume-watch"];
         using var session=new Mutex(false,@"Local\OrbScope.Desktop",out var first);
         if (!first)
         {
@@ -31,17 +31,20 @@ internal static class Program
             MessageBox.Show("OrbScope is already running. Close it before opening another copy.", "OrbScope");
             return;
         }
-        if(waiting && !GameLaunch.Wait(args[0]=="--wait-next")) return;
+        bool detected=false;
+        if(waiting && !GameLaunch.Wait(args[0]=="--wait-next",args[0]=="--resume-watch",out detected)) return;
         if (!BridgeWindow.FirstRun()) return;
         using var window=new BridgeWindow();
+        window.SessionSeen=detected;
         LocalData.Remember(window,"main");
         Application.Run(window);
         if(window.RestartTarget is not { } target)
         {
-            if(GameLaunch.Enabled && !window.SystemClosing)
+            if(!window.SystemClosing && (window.SessionEnded || GameLaunch.Enabled))
             {
                 session.Dispose();
-                try { using var watcher=Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--wait-next"){UseShellExecute=false}); }
+                var mode=window.SessionEnded?"--resume-watch":"--wait-next";
+                try { using var watcher=Process.Start(new ProcessStartInfo(Application.ExecutablePath,mode){UseShellExecute=false}); }
                 catch(System.ComponentModel.Win32Exception e) { MessageBox.Show(e.Message,"OrbScope"); }
             }
             return;
@@ -104,7 +107,8 @@ internal sealed partial class BridgeWindow : Form
 
     public BridgeWindow()
     {
-        var version = typeof(Program).Assembly.GetName().Version!.ToString(3);
+        var installed=typeof(Program).Assembly.GetName().Version!;
+        var version=installed.ToString(installed.Revision>0?4:3);
         Text = $"OrbScope · PoE2 Prices   {version}";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -213,7 +217,18 @@ internal sealed partial class BridgeWindow : Form
         icons.Click += (_, _) => OpenPrices(null);
         quote.Click += (_, _) => { if (displayed?.Item is { IsCommodity: true } item) OpenPrices(item.Name); };
         Shown += (_,_)=>UpdateBar();
-        timer.Tick += async (_, _) => { RefreshItem(); UpdateBar(); await CheckTunnel(); };
+        timer.Tick += async (_, _) =>
+        {
+            if(closing || selfTest) return;
+            long now=Environment.TickCount64;
+            if(SessionHasEnded(now,BarSessionActive(now,GameLaunch.Playing)))
+            {
+                SessionEnded=true;
+                Close();
+                return;
+            }
+            RefreshItem(); UpdateBar(); await CheckTunnel();
+        };
         timer.Start();
         FormClosing += OnClosing;
     }
@@ -288,6 +303,21 @@ internal sealed partial class BridgeWindow : Form
     }
 
     internal bool SystemClosing {get;private set;}
+    internal bool SessionSeen {get;set;}
+    internal bool SessionEnded {get;private set;}
+    long? missingSince;
+    bool SessionHasEnded(long now,bool playing)
+    {
+        if(playing)
+        {
+            SessionSeen=true;
+            missingSince=null;
+        }
+        // A stream can briefly lose its title while changing display mode.
+        if(!SessionSeen || playing) return false;
+        missingSince??=now;
+        return now-missingSince.Value>=2000;
+    }
     async void OnClosing(object? sender, FormClosingEventArgs e)
     {
         if(e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing) SystemClosing=true;
@@ -401,6 +431,11 @@ internal sealed partial class BridgeWindow : Form
     public void SelfTest()
     {
         selfTest = true;
+        if(SessionHasEnded(0,false) || SessionHasEnded(3000,false) ||
+           SessionHasEnded(4000,true) || SessionHasEnded(4500,false) ||
+           SessionHasEnded(5500,true) || SessionHasEnded(7000,false) ||
+           SessionHasEnded(8999,false) || !SessionHasEnded(9000,false))
+            throw new InvalidOperationException("Game session exit detection failed.");
         if(BarSessionActive(0,()=>false) || !BarSessionActive(500,()=>true) ||
            !BarSessionActive(550,()=>false) || BarSessionActive(1000,()=>false) ||
            !BarSessionActive(1500,()=>true))
@@ -425,6 +460,19 @@ internal sealed partial class BridgeWindow : Form
             if(GitHubUpdate.Parse(stable.RootElement,new Version(0,6,27,9))!=null ||
                 GitHubUpdate.Parse(stable.RootElement,new Version(0,7,0))!=null)
                 throw new InvalidOperationException("Updater must reject older or identical releases.");
+        }
+        using(var channel=System.Text.Json.JsonDocument.Parse("""
+            {"tag_name":"rolling","draft":false,"prerelease":true,"assets":[{"name":"OrbScope-0.6.53.8-win-x64.zip",
+            "size":12345,"digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "browser_download_url":"https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/download/rolling/OrbScope-0.6.53.8-win-x64.zip"}]}
+            """))
+        {
+            var json=channel.RootElement;
+            if(GitHubUpdate.Rolling(json,new Version(0,6,53,0))?.Version.Revision!=8 ||
+               GitHubUpdate.Rolling(json,new Version(0,6,53,8))!=null ||
+               GitHubUpdate.Rolling(json,new Version(0,6,54,0))!=null ||
+               GitHubUpdate.Parse(json,new Version(0,6,53,0))!=null)
+                throw new InvalidOperationException("Rolling update channel mismatch.");
         }
         timer.Stop();
         if (!Text.StartsWith("OrbScope · PoE2 Prices", StringComparison.Ordinal) || Application.ProductName != "OrbScope")
@@ -688,6 +736,18 @@ internal sealed partial class BridgeWindow : Form
         resultsTest.UpdateResults(query,null,"Reset filters");
         var sources=new[]{"corrupted","rune","variant","explicit"};
         var example=query.Mods[0];
+        grid.Fill([example with {Index=0,Enabled=false},example with {Index=1,Enabled=true},
+            example with {Index=2,Tag="unread",Enabled=false}]);
+        var firstCheck=grid.Rows[0].Cells;
+        firstCheck[2].Value="42";
+        firstCheck[0].Value=false;
+        resultsTest.ToggleMods();
+        if(firstCheck[0].Value is not true || grid.Rows[1].Cells[0].Value is not true ||
+            grid.Rows[2].Cells[0].Value is true) throw new InvalidOperationException("Select all mods failed.");
+        resultsTest.ToggleMods();
+        if(firstCheck[0].Value is true || grid.Rows[1].Cells[0].Value is true || firstCheck[2].Value?.ToString()!="42")
+            throw new InvalidOperationException("Deselect all mods changed filter values.");
+        resultsTest.UpdateResults(query,null,"Reset filters");
         grid.Fill(sources.Select((tag,i)=>example with {Index=i,Tag=tag,Affix=null,Tiers=null}).ToArray());
         if (!grid.Rows.Cast<DataGridViewRow>().Select(r=>r.Cells[5].Value?.ToString())
             .SequenceEqual(new[]{"Corrupted","Augment","Variant","Explicit"}))

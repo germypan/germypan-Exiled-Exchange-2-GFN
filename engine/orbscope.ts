@@ -182,6 +182,9 @@ export async function run({inspection,grouped,enhanced,fromScreenItem,text, leag
       if(!switches.notFractured) delete filters.fractured
     }
   }
+  // EE2 can return display-only stats with no Trade identifier (e.g. linked jewels).
+  // Never send those rows to the request builder or let them block valid filters.
+  for(let i=stats.length-1;i>=0;i--) if(!stats[i].tradeId?.[0]) stats.splice(i,1)
   // EE2's duplicate counter requires a Legacy entry. A missing OCR line
   // must not abort the unique name search.
   if(item.info.refName==='Mageblood' && !stats.some(s=>s.statRef.startsWith('Legacy of'))) {

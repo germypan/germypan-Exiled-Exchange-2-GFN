@@ -8,7 +8,11 @@ tag="v$VERSION"
 zip="OrbScope-$VERSION-win-x64.zip"
 # Don't replace published packages, touch existing drafts or move Latest backwards.
 gh api "repos/$GH_REPO/releases" --paginate --jq '.[].tag_name' > versions.txt
-if grep -Fxq "$tag" versions.txt; then
+if [[ -n ${ROLLING:-} ]]; then
+    [[ $ROLLING =~ ^[1-9][0-9]{0,4}$ && $ROLLING -le 65534 ]]
+    test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$tag" || exit 0
+    zip="OrbScope-$VERSION.$ROLLING-win-x64.zip"
+elif grep -Fxq "$tag" versions.txt; then
     echo "$tag esiste già. Nessun file sostituito."
     exit 0
 fi
@@ -25,8 +29,21 @@ unzip -p "$zip" SHA256SUMS.txt > SHA256SUMS.txt
 tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
 unzip -Z1 "$zip" | grep -Fx Installa.ps1
 echo "$DIGEST  $zip" > "$zip.sha256"
+if [[ -n ${ROLLING:-} ]]; then
+    if ! grep -Fxq rolling versions.txt; then
+        gh release create rolling --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "OrbScope · Rolling builds" --notes "Tested builds for opted-in users. Build di prova per chi ha attivato il canale in Updates."
+    fi
+    test "$(gh release view rolling --json isDraft,isPrerelease --jq '[.isDraft,.isPrerelease]|@csv')" = "false,true"
+    gh release upload rolling "$zip"
+    exit 0
+fi
 cat > notes.md <<END
 ## English
+
+**New in 0.6.53** · Fixed price checks for linked chat items when a modifier has no Trade ID. Select or clear all confirmed mods without losing bounds. OrbScope returns to the tray when the game session ends.
+
+For optional builds between stable releases, enable **Settings → Auto-update from GitHub** and **Updates → Include tested builds between releases**.
 
 **Floating bar** · The bar now hides when you exit Path of Exile, even if the GeForce NOW library stays open. It returns when the next session starts. Switching windows keeps it visible.
 
@@ -44,6 +61,10 @@ With enough independent sellers, the overlay shows the minimum, median, quick-sa
 [English guide](https://github.com/$GH_REPO/blob/$tag/README.md#english) · [Windows build](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)
 
 ## Italiano
+
+**Novità della 0.6.53** · Corretto il controllo prezzi degli oggetti in chat quando una mod è priva di ID Trade. Puoi selezionare o deselezionare tutte le mod confermate mantenendo Min e Max. A fine partita OrbScope torna nell’area di notifica.
+
+Per ricevere le build facoltative tra le release stabili, attiva **Settings → Auto-update from GitHub** e **Updates → Include tested builds between releases**.
 
 **Barra di stato** · La barra si nasconde quando chiudi Path of Exile, anche se lasci aperta la libreria GeForce NOW. Ricompare alla sessione successiva e resta visibile quando cambi finestra.
 

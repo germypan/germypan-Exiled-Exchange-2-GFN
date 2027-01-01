@@ -176,6 +176,42 @@ sealed class TradeWindow : Form
     int revision;
     bool opening;
     bool updating, dirty;
+    LinkLabel? toggleMods;
+    IEnumerable<DataGridViewCell> ModChecks() => filters.Rows.Cast<DataGridViewRow>()
+        .Where(r=>r.Visible && !r.Cells[0].ReadOnly).Select(r=>r.Cells[0]);
+
+    void RefreshModLink()
+    {
+        if(toggleMods==null || Inactive) return;
+        toggleMods.Visible=ModChecks().Any();
+        toggleMods.Text=ModChecks().All(c=>c.Value is true)?"Deselect all mods":"Select all mods";
+        toggleMods.LinkColor=Skin.Gold;
+        toggleMods.ActiveLinkColor=Skin.Text;
+    }
+
+    internal void ToggleMods()
+    {
+        if(Inactive || updating || !filters.EndEdit()) return;
+        var checks=ModChecks().ToArray();
+        if(checks.Length==0) return;
+        bool enable=checks.Any(c=>c.Value is not true);
+        updating=true;
+        try { foreach(var cell in checks) cell.Value=enable; }
+        finally { updating=false; }
+        FiltersChanged();
+    }
+
+    void FiltersChanged()
+    {
+        if(Inactive || updating) return;
+        RefreshModLink();
+        revision++;
+        dirty=true;
+        more.Visible=false;
+        link=null;
+        summary.Text="Filters changed. Click Apply filters to refresh.";
+        site.Enabled=TradeLink!=null;
+    }
     internal bool CanBroaden=>!Inactive && !dirty && !Dismissed && !filters.IsCurrentCellInEditMode;
     internal void ProgressiveStatus(string message) { if(CanBroaden) summary.Text=message; }
     internal SearchOptions Options { get; private set; } = new();
@@ -342,6 +378,11 @@ sealed class TradeWindow : Form
         if(itemOverlay)
         {
             var legend=new Panel {Dock=DockStyle.Bottom,Height=24};
+            toggleMods=new LinkLabel {Dock=DockStyle.Right,Width=125,TextAlign=ContentAlignment.MiddleRight,
+                LinkBehavior=LinkBehavior.AlwaysUnderline,UseCompatibleTextRendering=false};
+            toggleMods.LinkClicked+=(_,_)=>ToggleMods();
+            legend.Controls.Add(toggleMods);
+            RefreshModLink();
             legend.Paint+=(_,e)=>{
                 var labels=new (string,Color)[]{("Roll",Skin.Muted),("● <50%",Color.PeachPuff),
                     ("● 50–79%",Color.LightSkyBlue),("● 80–99%",Color.LightGreen),("★ 100%",Color.Gold),
@@ -349,7 +390,7 @@ sealed class TradeWindow : Form
                 var x=4;
                 foreach(var (text,ink) in labels)
                 {
-                    var w=TextRenderer.MeasureText(text,Font).Width+5;
+                    var w=TextRenderer.MeasureText(text,Font).Width+(legend.Width<Px(720)?1:5);
                     TextRenderer.DrawText(e.Graphics,text,Font,new Rectangle(x,0,w,legend.Height),ink,TextFormatFlags.VerticalCenter);
                     x+=w;
                 }
@@ -420,16 +461,7 @@ sealed class TradeWindow : Form
             }
             finally {opening=false;}
         };
-        filters.CellValueChanged += (_,_) =>
-        {
-            if (Inactive || updating) return;
-            revision++;
-            dirty = true;
-            more.Visible=false;
-            link=null;
-            summary.Text = "Filters changed. Click Apply filters to refresh.";
-            site.Enabled = TradeLink!=null;
-        };
+        filters.CellValueChanged += (_,_) => FiltersChanged();
         filters.CellBeginEdit += (_,_) => summary.Text = "Min and Max are optional. Leave a field blank for no limit.";
         filters.Restyle();
         if (itemOverlay)
@@ -489,6 +521,7 @@ sealed class TradeWindow : Form
         if(Inactive) return;
         Skin.Apply(this);
         filters.Restyle();
+        RefreshModLink();
         preferred=p.ItemPanel;
         if (itemOverlay && Visible) FitItems(Screen.FromControl(this).WorkingArea);
         Opacity = (itemOverlay ? p.ItemOpacity : p.Opacity) / 100d;
@@ -600,6 +633,7 @@ sealed class TradeWindow : Form
             dirty = false;
         }
         updating = false;
+        RefreshModLink();
         displayedPage=results;
         observations=dirty?[]:Advisor.Observe(query,results);
         more.Visible=!dirty && results is {HasMore:true} && marketClient!=null;

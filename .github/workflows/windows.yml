@@ -12,6 +12,7 @@ jobs:
     runs-on: windows-2025
     outputs:
       version: ${{ steps.version.outputs.value }}
+      rolling: ${{ steps.channel.outputs.revision }}
       artifact_id: ${{ steps.package.outputs.artifact-id }}
       digest: ${{ steps.package.outputs.artifact-digest }}
     timeout-minutes: 30
@@ -72,6 +73,29 @@ jobs:
           ./tests/verify.ps1
           node tests/screen.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "OCR and filter test failed" }
+      - name: Numera le build successive alla release stabile
+        id: channel
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'germypan/germypan-Exiled-Exchange-2-GFN'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE) { throw 'Cannot determine stable version' }
+          if ($latest -eq "v$env:BASE_VERSION") {
+            $revision = [int]$env:GITHUB_RUN_NUMBER
+            if ($revision -lt 1 -or $revision -gt 65534) { throw 'Invalid build number' }
+            $path = (Resolve-Path src/Windows/Windows.csproj).Path
+            [xml]$proj = Get-Content $path -Raw
+            $v = "$env:BASE_VERSION.$revision"
+            $proj.Project.PropertyGroup.FileVersion = $v
+            $node = $proj.CreateElement('AssemblyVersion')
+            $node.InnerText = $v
+            [void]$proj.Project.PropertyGroup.AppendChild($node)
+            $proj.Save($path)
+            "revision=$revision" >> $env:GITHUB_OUTPUT
+          }
       - name: Compila, verifica l’app Windows e collauda l’installer
         shell: pwsh
         run: ./tests/pack.ps1
@@ -108,6 +132,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.verify-and-build.outputs.version }}
+          ROLLING: ${{ needs.verify-and-build.outputs.rolling }}
           ARTIFACT_ID: ${{ needs.verify-and-build.outputs.artifact_id }}
           DIGEST: ${{ needs.verify-and-build.outputs.digest }}
         run: bash scripts/publish-windows.sh

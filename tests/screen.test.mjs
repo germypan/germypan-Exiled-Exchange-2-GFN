@@ -15,6 +15,16 @@ function verify(result) {
   assert.ok(filters.some(f=>f.id.endsWith('total_elemental_resistance')&&f.value.min===37))
 }
 try {
+  const chatRuby=await orbQuery({league,target:'Items',grouped:true,pointer:{x:229,y:760},
+    positioned:['VIVID RUIN','RUBY','JEWEL: ITEM LEVEL 80','YOU CANNOT BE HINDERED',
+      '11(8-12)% INCREASED ATTACK DAMAGE','11(8-12)% INCREASED MELEE DAMAGE',
+      '12(12-18)% INCREASED TOTEM PLACEMENT SPEED','BANNER SKILLS HAVE 24(16-24)% INCREASED DURATION',
+      'CORRUPTED','player: Vivid Ruin, Ruby'].map((text,i)=>({text,x:359-text.length*5,
+        y:[431,454,492,523,554,575,598,621,652,753][i],w:text.length*10,h:17}))})
+  assert.match(chatRuby.screenText,/VIVID RUIN\nRuby/)
+  assert.match(chatRuby.screenText,/Item Level: 80/)
+  assert.ok(chatRuby.body.query && chatRuby.mods.some(m=>m.name.includes('Melee Damage')))
+  assert.ok(!chatRuby.screenText.includes('player:'))
   const magic=await globalThis.orbQuery({league,target:'Items',pointer:{x:1410,y:627},positioned:raiment.map((text,i)=>({text,x:1418-text.length*5,y:[408,446,468,499,531,562][i],w:text.length*10,h:16}))})
   assert.ok(magic.screenText.includes('Rarity: Magic\nIncandescent Flowing Raiment'))
   assert.ok(magic.screenText.includes('Energy Shield: 239') && magic.screenText.includes('+86 to maximum Energy Shield'))

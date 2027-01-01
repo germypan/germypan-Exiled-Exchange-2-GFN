@@ -25,6 +25,27 @@ internal static class GitHubUpdate
         if(version<=new Version(current.Major,current.Minor,current.Build)) return null;
         var zip=$"OrbScope-{version}-win-x64.zip";
         var asset=json.GetProperty("assets").EnumerateArray().Single(a=>a.GetProperty("name").GetString()==zip);
+        return Asset(asset,tag,zip,version);
+    }
+
+    internal static Release? Rolling(JsonElement json,Version current)
+    {
+        if(json.GetProperty("draft").GetBoolean() || !json.GetProperty("prerelease").GetBoolean() ||
+           json.GetProperty("tag_name").GetString()!="rolling") return null;
+        Release? newest=null;
+        foreach(var asset in json.GetProperty("assets").EnumerateArray())
+        {
+            var name=asset.GetProperty("name").GetString()??"";
+            var match=Regex.Match(name,@"^OrbScope-(\d+\.\d+\.\d+\.\d+)-win-x64\.zip\z");
+            if(!match.Success || !Version.TryParse(match.Groups[1].Value,out var v) || v.Revision<=0 ||
+               v.ToString(3)!=current.ToString(3) || v<=current || (newest!=null && v<=newest.Version)) continue;
+            newest=Asset(asset,"rolling",name,v);
+        }
+        return newest;
+    }
+
+    static Release Asset(JsonElement asset,string tag,string zip,Version version)
+    {
         var url=$"https://github.com/{Repo}/releases/download/{tag}/{zip}";
         var size=asset.GetProperty("size").GetInt64();
         var digest=asset.GetProperty("digest").GetString();
@@ -57,7 +78,7 @@ internal static class GitHubUpdate
         }
     }
 
-    internal static async Task<Pending?> Prepare(string target,Version current,CancellationToken token)
+    internal static async Task<Pending?> Prepare(string target,Version current,CancellationToken token,bool rolling=false)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMinutes(8));
@@ -66,6 +87,14 @@ internal static class GitHubUpdate
         await Fetch(new Uri(Latest),data,2*1024*1024,token);
         using var json=JsonDocument.Parse(data.ToArray());
         var release=Parse(json.RootElement,current);
+        if(release==null && rolling)
+        {
+            using var channel=new MemoryStream();
+            try { await Fetch(new Uri($"https://api.github.com/repos/{Repo}/releases/tags/rolling"),channel,2*1024*1024,token); }
+            catch(HttpRequestException e) when(e.StatusCode==System.Net.HttpStatusCode.NotFound) { return null; }
+            using var info=JsonDocument.Parse(channel.ToArray());
+            release=Rolling(info.RootElement,current);
+        }
         if(release==null) return null;
         if(!string.Equals(Path.GetFileName(target),"OrbScope.exe",StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException();
@@ -90,7 +119,8 @@ internal static class GitHubUpdate
             await using(var file=new FileStream(stage,FileMode.CreateNew,FileAccess.Write,FileShare.None,81920,true))
             await using(var source=exe.Open()) await Copy(source,file,exe.Length,token);
             var digest=match.Groups[1].Value.ToUpperInvariant();
-            if(Hash(stage)!=digest || FileVersionInfo.GetVersionInfo(stage).FileVersion!=release.Version+".0")
+            var expectedVersion=release.Version.Revision<0?release.Version+".0":release.Version.ToString();
+            if(Hash(stage)!=digest || FileVersionInfo.GetVersionInfo(stage).FileVersion!=expectedVersion)
                 throw new InvalidDataException("Invalid executable.");
             return new(release.Version,stage,digest);
         }

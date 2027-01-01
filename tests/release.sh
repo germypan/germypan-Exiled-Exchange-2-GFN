@@ -17,8 +17,11 @@ set -eu
 case "$1 $2" in
   'api repos/owner/test/releases') printf '%s\n' "$TAGS";;
   'api repos/owner/test/actions/artifacts/1/zip') cat fixture.zip;;
-  'api repos/owner/test/releases/latest') cat created;;
+  'api repos/owner/test/releases/latest') if [[ -n ${ROLLING:-} ]]; then echo "v$VERSION"; else cat created; fi;;
+  'release view') test "$3" = rolling; echo "false,true";;
+  'release upload') test "$3" = rolling; test "$4" = "OrbScope-$VERSION.$ROLLING-win-x64.zip"; sha256sum -c "$4.sha256"; touch uploaded;;
   'release create')
+    if [[ -n ${ROLLING:-} ]]; then test "$3" = rolling; touch channel; exit 0; fi
     test "$3" = "v$VERSION"
     test "$4" = "OrbScope-$VERSION-win-x64.zip"
     test "$5" = "$4.sha256"
@@ -36,4 +39,11 @@ TAGS=v0.3.0 bash "$script"
 if DIGEST=$(printf '%064d' 0) TAGS=v0.2.2 bash "$script" >/dev/null 2>&1; then exit 1; fi
 if VERSION=bad TAGS=v0.2.2 bash "$script" >/dev/null 2>&1; then exit 1; fi
 test ! -e created
+ROLLING=17 TAGS=v0.2.3 bash "$script"
+test -e channel && test -e uploaded
+rm channel uploaded
+ROLLING=18 TAGS=$'v0.2.3\nrolling' bash "$script"
+test ! -e channel
+test -e uploaded
+if ROLLING=bad TAGS=v0.2.3 bash "$script"; then exit 1; fi
 echo 'Test release: nuova versione, duplicato, downgrade, checksum errato e versione non valida OK.'

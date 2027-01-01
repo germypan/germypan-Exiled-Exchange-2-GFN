@@ -70,16 +70,17 @@ internal static class GameLaunch
         using(signal) return signal.Set();
     }
 
-    internal static bool Wait(bool next)
+    internal static bool Wait(bool next,bool resume,out bool detected)
     {
-        if(!Enabled) return false;
+        detected=false;
+        if(!resume && !Enabled) return false;
         using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,Signal);
         using var context=new ApplicationContext();
         using var menu=new ContextMenuStrip();
         using var icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         using var tray=new NotifyIcon {Icon=icon??SystemIcons.Application,Text="OrbScope · Waiting for Path of Exile",
             ContextMenuStrip=menu,Visible=true};
-        bool open=false;
+        bool open=false, gameStarted=false;
         void Open() { open=true; context.ExitThread(); }
         menu.Items.Add("Open OrbScope",null,(_,_)=>Open());
         menu.Items.Add("Exit until next sign-in",null,(_,_)=>context.ExitThread());
@@ -89,10 +90,11 @@ internal static class GameLaunch
         timer.Tick+=(_,_)=>{
             if(signal.WaitOne(0)) { Open(); return; }
             if(!Playing()) skip=false;
-            else if(!skip) Open();
+            else if(!skip) { gameStarted=true; Open(); }
         };
         timer.Start();
         Application.Run(context);
+        detected=gameStarted;
         return open;
     }
 }

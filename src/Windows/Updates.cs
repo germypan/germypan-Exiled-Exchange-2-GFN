@@ -13,6 +13,8 @@ internal sealed partial class BridgeWindow
     bool requestRestart;
     internal string? RestartTarget { get; private set; }
     string updateState="Not checked yet";
+    const string ChannelFile="rolling-updates.json";
+    bool rolling=LocalData.Load<bool>(ChannelFile);
 
     void InitUpdates()
     {
@@ -26,6 +28,18 @@ internal sealed partial class BridgeWindow
         updates.Click+=(_,_)=>{
             var menu=new ContextMenuStrip{BackColor=Skin.Panel,ForeColor=Skin.Text};
             menu.Items.Add(new ToolStripMenuItem(updateState){Enabled=false});
+            var channel=new ToolStripMenuItem("Include tested builds between releases"){
+                Checked=rolling,Enabled=updateCancel==null && preparedUpdate==null
+            };
+            channel.Click+=(_,_)=>{
+                if(updateCancel!=null || preparedUpdate!=null) return;
+                LocalData.Save(ChannelFile,!rolling);
+                if(LocalData.Load<bool>(ChannelFile)==rolling) { notice.Text="Could not save update channel."; return; }
+                rolling=!rolling;
+                updateState=rolling?"Stable + tested builds":"Stable releases only";
+                CheckRelease(false);
+            };
+            menu.Items.Add(channel);
             menu.Items.Add("Check and download now",null,(_,_)=>CheckRelease(true)).Enabled=updateCancel==null && preparedUpdate==null;
             menu.Items.Add(CatalogRefresh.Status+" · Refresh",null,async (_,_)=>{
                 await CatalogRefresh.Refresh(true);
@@ -74,14 +88,14 @@ internal sealed partial class BridgeWindow
         {
             string target=Environment.ProcessPath!;
             var current=typeof(Program).Assembly.GetName().Version!;
-            var next=await Task.Run(()=>GitHubUpdate.Prepare(target,current,token),token);
+            var next=await Task.Run(()=>GitHubUpdate.Prepare(target,current,token,rolling),token);
             if(token.IsCancellationRequested)
             {
                 if(next!=null) GitHubUpdate.Discard(next.FileName);
                 return;
             }
             preparedUpdate=next;
-            updateState=next==null ? $"Up to date · {current.ToString(3)}" : $"v{next.Version} ready · installs on exit";
+            updateState=next==null ? $"Up to date · {current.ToString(current.Revision>0?4:3)}" : $"v{next.Version} ready · installs on exit";
             updates.Text=next==null ? "Updates ▾" : "Update ready ▾";
             if(manualUpdate || next!=null) notice.Text=updateState;
         }

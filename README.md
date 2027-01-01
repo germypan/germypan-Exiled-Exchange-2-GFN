@@ -4,6 +4,10 @@
 
 ## English
 
+### Updates between releases
+
+For stable releases, leave **Settings → Auto-update from GitHub** enabled. To also receive builds that pass automated tests on the main branch, enable **Updates → Include tested builds between releases**. These builds share one GitHub prerelease called **rolling**. The fourth version number identifies the build. OrbScope checks at launch and every six hours while the main app is running. It verifies the download and installs on exit. Turning the option off keeps your installed build until a newer stable release is available.
+
 OrbScope shows item listings and currency prices over Path of Exile 2. Use it with the local client, Steam, GeForce NOW or a browser. The app includes the Exiled Exchange 2 (EE2) parser and trade filters, Node.js, .NET and OCR. **Set the game language to English** for item recognition.
 
 ### Why we built OrbScope
@@ -89,6 +93,10 @@ OrbScope is an independent prototype, unaffiliated with GGG, NVIDIA or Kvan7. Au
 
 ## Italiano
 
+### Aggiornamenti tra le release
+
+Per ricevere le versioni stabili lascia attivo **Settings → Auto-update from GitHub**. Per ricevere anche le build del ramo principale che superano i test automatici, attiva **Updates → Include tested builds between releases**. Le build condividono una sola pre-release GitHub chiamata **rolling**. Il quarto numero della versione identifica la build. OrbScope controlla all’apertura e ogni sei ore mentre l’app principale è attiva. Verifica il download e installa alla chiusura. Se disattivi il canale, la build installata resta in uso fino alla prossima versione stabile.
+
 [English](#english) · [Scarica OrbScope per Windows 11 x64](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest)
 
 ### Perché è nato OrbScope
@@ -97,7 +105,7 @@ Volevamo controllare i prezzi in Path of Exile 2 allo stesso modo, sia sul clien
 
 Da qui è nata l’idea di riunire in un unico overlay le funzioni di diversi pricer. OrbScope integra il sistema di lettura degli oggetti e i filtri di ricerca di Exiled Exchange 2, adatta il metodo OCR di MaxOverlay per leggere le descrizioni a schermo e usa le quotazioni di poe.ninja per le valute. Passando dal client nativo a GeForce NOW cambia il modo in cui OrbScope legge i dati, ma puoi usare gli stessi tasti per confrontare gli annunci e stimare il valore delle pile di valuta.
 
-### OrbScope · Prezzi PoE2 — 0.6.52
+### OrbScope · Prezzi PoE2 — 0.6.53
 
 Attiva **Settings  >  Start with Windows** per avviare OrbScope nell'area di notifica al tuo accesso a Windows. La finestra si apre quando avvii PoE in locale o quando il nome del gioco appare nel titolo dell'app GeForce NOW. Fai doppio clic sull'icona per aprirla manualmente. Prima di installare o disinstallare manualmente scegli **Exit until next sign-in** dal menu dell'icona. Advisor si apre accanto all'overlay quando c'è spazio.
 
@@ -246,4 +254,4 @@ Per la distribuzione usa il [workflow Windows](.github/workflows/windows.yml), c
 
 ## Pubblicazione su GitHub
 
-Per distribuire una nuova versione, aggiorna `Version` (X.Y.Z) e `FileVersion` (X.Y.Z.0) in `src/Windows/Windows.csproj` e invia le modifiche a `main`. Dopo la build e i test di Windows, GitHub Actions verifica lo ZIP e l’eseguibile, pubblica la release `vX.Y.Z` con il checksum e la imposta come ultima versione. Le pull request, gli avvii manuali e i rami separati non pubblicano. Una versione già presente non viene sovrascritta; per una correzione incrementa il numero di versione.
+Per distribuire una nuova versione, aggiorna `Version` (X.Y.Z) e `FileVersion` (X.Y.Z.0) in `src/Windows/Windows.csproj` e invia le modifiche a `main`. Dopo la build e i test di Windows, GitHub Actions verifica lo ZIP e l’eseguibile, pubblica la release `vX.Y.Z` con il checksum e la imposta come ultima versione. Le pull request, gli avvii manuali e i rami separati non pubblicano. Se il numero coincide con quello della versione stabile, il pacchetto viene aggiunto al canale rolling.
