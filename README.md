@@ -6,7 +6,7 @@
 
 ### Updates between releases
 
-For stable releases, leave **Settings → Auto-update from GitHub** enabled. To also receive builds that pass automated tests on the main branch, enable **Updates → Include tested builds between releases**. These builds share one GitHub prerelease called **rolling**. The fourth version number identifies the build. OrbScope checks at launch and every six hours while the main app is running. It verifies the download and installs on exit. Turning the option off keeps your installed build until a newer stable release is available.
+For stable releases, leave **Settings → Auto-update from GitHub** enabled. To also receive builds that pass automated tests on the main branch, enable **Updates → Include tested builds between releases**. These builds share one GitHub prerelease called **rolling**. The fourth version number identifies the build. Beta checks run every 15 minutes, including while waiting in the system tray. Verified builds install on exit or automatically while idle in the tray. Stable checks run at launch and every six hours. Turning the option off keeps your installed build until a newer stable release is available.
 
 OrbScope shows item listings and currency prices over Path of Exile 2. Use it with the local client, Steam, GeForce NOW or a browser. The app includes the Exiled Exchange 2 (EE2) parser and trade filters, Node.js, .NET and OCR. **Set the game language to English** for item recognition.
 
@@ -95,7 +95,7 @@ OrbScope is an independent prototype, unaffiliated with GGG, NVIDIA or Kvan7. Au
 
 ### Aggiornamenti tra le release
 
-Per ricevere le versioni stabili lascia attivo **Settings → Auto-update from GitHub**. Per ricevere anche le build del ramo principale che superano i test automatici, attiva **Updates → Include tested builds between releases**. Le build condividono una sola pre-release GitHub chiamata **rolling**. Il quarto numero della versione identifica la build. OrbScope controlla all’apertura e ogni sei ore mentre l’app principale è attiva. Verifica il download e installa alla chiusura. Se disattivi il canale, la build installata resta in uso fino alla prossima versione stabile.
+Per ricevere le versioni stabili lascia attivo **Settings → Auto-update from GitHub**. Per ricevere anche le build del ramo principale che superano i test automatici, attiva **Updates → Include tested builds between releases**. Le build condividono una sola pre-release GitHub chiamata **rolling**. Il quarto numero della versione identifica la build. Il canale beta controlla gli aggiornamenti ogni 15 minuti anche in attesa del gioco. Le build verificate vengono installate alla chiusura o automaticamente durante l’attesa. Il canale stabile controlla all’apertura e ogni sei ore. Se disattivi il canale, la build installata resta in uso fino alla prossima versione stabile.
 
 [English](#english) · [Scarica OrbScope per Windows 11 x64](https://github.com/germypan/germypan-Exiled-Exchange-2-GFN/releases/latest)
 

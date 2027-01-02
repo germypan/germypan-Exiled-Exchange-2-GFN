@@ -176,17 +176,15 @@ sealed class TradeWindow : Form
     int revision;
     bool opening;
     bool updating, dirty;
-    LinkLabel? toggleMods;
+    Button? toggleMods;
     IEnumerable<DataGridViewCell> ModChecks() => filters.Rows.Cast<DataGridViewRow>()
         .Where(r=>r.Visible && !r.Cells[0].ReadOnly).Select(r=>r.Cells[0]);
 
-    void RefreshModLink()
+    void RefreshModButton()
     {
         if(toggleMods==null || Inactive) return;
         toggleMods.Visible=ModChecks().Any();
-        toggleMods.Text=ModChecks().All(c=>c.Value is true)?"Deselect all mods":"Select all mods";
-        toggleMods.LinkColor=Skin.Gold;
-        toggleMods.ActiveLinkColor=Skin.Text;
+        toggleMods.Text=ModChecks().All(c=>c.Value is true)?"Deselect all":"Select all";
     }
 
     internal void ToggleMods()
@@ -204,7 +202,7 @@ sealed class TradeWindow : Form
     void FiltersChanged()
     {
         if(Inactive || updating) return;
-        RefreshModLink();
+        RefreshModButton();
         revision++;
         dirty=true;
         more.Visible=false;
@@ -303,7 +301,7 @@ sealed class TradeWindow : Form
         MinimumSize = new Size(690, 405);
         layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, Padding = new Padding(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 55));
-        layout.RowStyles.Add(new(SizeType.Absolute, itemOverlay?72:44));
+        layout.RowStyles.Add(new(SizeType.Absolute, itemOverlay?82:44));
         layout.RowStyles.Add(new(SizeType.Percent, 55));
         layout.RowStyles.Add(new(SizeType.Absolute, 48));
         layout.RowStyles.Add(new(SizeType.Percent, 45));
@@ -377,17 +375,17 @@ sealed class TradeWindow : Form
         info.Controls.Add(summary);
         if(itemOverlay)
         {
-            var legend=new Panel {Dock=DockStyle.Bottom,Height=24};
-            toggleMods=new LinkLabel {Dock=DockStyle.Right,Width=125,TextAlign=ContentAlignment.MiddleRight,
-                LinkBehavior=LinkBehavior.AlwaysUnderline,UseCompatibleTextRendering=false};
-            toggleMods.LinkClicked+=(_,_)=>ToggleMods();
+            var legend=new Panel {Dock=DockStyle.Bottom,Height=34,Padding=new Padding(3,1,0,2)};
+            toggleMods=new Button {Dock=DockStyle.Left,Width=100,AccessibleDescription="Toggle all confirmed modifiers"};
+            toggleMods.Click+=(_,_)=>ToggleMods();
+            toggleMods.VisibleChanged+=(_,_)=>legend.Invalidate();
             legend.Controls.Add(toggleMods);
-            RefreshModLink();
+            RefreshModButton();
             legend.Paint+=(_,e)=>{
                 var labels=new (string,Color)[]{("Roll",Skin.Muted),("● <50%",Color.PeachPuff),
                     ("● 50–79%",Color.LightSkyBlue),("● 80–99%",Color.LightGreen),("★ 100%",Color.Gold),
                     ("  |   Tier",Skin.Muted),("T1",Color.Gold),("T2",Color.LightSkyBlue),("T3+",Skin.Text),("— unknown",Skin.Muted)};
-                var x=4;
+                var x=toggleMods.Visible?toggleMods.Right+Px(8):Px(4);
                 foreach(var (text,ink) in labels)
                 {
                     var w=TextRenderer.MeasureText(text,Font).Width+(legend.Width<Px(720)?1:5);
@@ -521,7 +519,7 @@ sealed class TradeWindow : Form
         if(Inactive) return;
         Skin.Apply(this);
         filters.Restyle();
-        RefreshModLink();
+        RefreshModButton();
         preferred=p.ItemPanel;
         if (itemOverlay && Visible) FitItems(Screen.FromControl(this).WorkingArea);
         Opacity = (itemOverlay ? p.ItemOpacity : p.Opacity) / 100d;
@@ -633,7 +631,7 @@ sealed class TradeWindow : Form
             dirty = false;
         }
         updating = false;
-        RefreshModLink();
+        RefreshModButton();
         displayedPage=results;
         observations=dirty?[]:Advisor.Observe(query,results);
         more.Visible=!dirty && results is {HasMore:true} && marketClient!=null;

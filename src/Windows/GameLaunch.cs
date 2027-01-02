@@ -70,9 +70,10 @@ internal static class GameLaunch
         using(signal) return signal.Set();
     }
 
-    internal static bool Wait(bool next,bool resume,out bool detected)
+    internal static bool Wait(bool next,bool resume,out bool detected,out bool restart)
     {
         detected=false;
+        restart=false;
         if(!resume && !Enabled) return false;
         using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,Signal);
         using var context=new ApplicationContext();
@@ -86,14 +87,52 @@ internal static class GameLaunch
         menu.Items.Add("Exit until next sign-in",null,(_,_)=>context.ExitThread());
         tray.DoubleClick+=(_,_)=>Open();
         using var timer=new System.Windows.Forms.Timer {Interval=1000};
+        using var cancel=new CancellationTokenSource();
+        Task<GitHubUpdate.Pending?>? check=null;
+        long due=Environment.TickCount64+5000;
+        bool updated=false;
         bool skip=next && Playing();
         timer.Tick+=(_,_)=>{
             if(signal.WaitOne(0)) { Open(); return; }
-            if(!Playing()) skip=false;
-            else if(!skip) { gameStarted=true; Open(); }
+            if(Playing())
+            {
+                if(!skip) { gameStarted=true; Open(); }
+                return;
+            }
+            skip=false;
+            if(check is {IsCompleted:true})
+            {
+                var pending=check.Result;
+                check=null;
+                if(pending==null) return;
+                try
+                {
+                    if(!BridgeWindow.TrayUpdatesEnabled) return;
+                    GitHubUpdate.Apply(Application.ExecutablePath,pending);
+                    updated=true;
+                    context.ExitThread();
+                }
+                catch(Exception) { tray.Text="OrbScope · Update failed, retrying later"; }
+                finally { if(!updated) GitHubUpdate.Discard(pending.FileName); }
+                return;
+            }
+            if(check!=null || Environment.TickCount64<due) return;
+            due=Environment.TickCount64+15*60*1000;
+            if(!BridgeWindow.TrayUpdatesEnabled) return;
+            var token=cancel.Token;
+            check=Task.Run(async ()=>{
+                try { return await GitHubUpdate.Prepare(Application.ExecutablePath,
+                    typeof(Program).Assembly.GetName().Version!,token,true); }
+                catch(Exception) { return null; } // Offline or rejected package. Retry at the next interval.
+            });
         };
         timer.Start();
         Application.Run(context);
+        cancel.Cancel();
+        if(check!=null)
+            _=check.ContinueWith(t=>{if(t.IsCompletedSuccessfully && t.Result is {} staged)
+                GitHubUpdate.Discard(staged.FileName);},TaskScheduler.Default);
+        restart=updated;
         detected=gameStarted;
         return open;
     }

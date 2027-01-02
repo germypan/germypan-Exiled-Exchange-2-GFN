@@ -32,7 +32,16 @@ internal static class Program
             return;
         }
         bool detected=false;
-        if(waiting && !GameLaunch.Wait(args[0]=="--wait-next",args[0]=="--resume-watch",out detected)) return;
+        if(waiting && !GameLaunch.Wait(args[0]=="--wait-next",args[0]=="--resume-watch",out detected,out var restart))
+        {
+            if(restart)
+            {
+                session.Dispose();
+                try { using var replacement=Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--resume-watch"){UseShellExecute=false}); }
+                catch(System.ComponentModel.Win32Exception e) { MessageBox.Show(e.Message,"OrbScope"); }
+            }
+            return;
+        }
         if (!BridgeWindow.FirstRun()) return;
         using var window=new BridgeWindow();
         window.SessionSeen=detected;
@@ -112,7 +121,8 @@ internal sealed partial class BridgeWindow : Form
         Text = $"OrbScope · PoE2 Prices   {version}";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(660, 539);
+        ClientSize = new Size(660, 716);
+        AutoScroll = true;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -148,6 +158,17 @@ internal sealed partial class BridgeWindow : Form
         Place(icons, 248, 485, 112, 36);
         Place(relayButton, 368, 485, 118, 36);
         Place(updates, 494, 485, 146, 36);
+        feedback=new FeedbackPanel(version);
+        Place(feedback,20,540,620,162);
+        Shown+=(_,_)=>{
+            var area=Screen.FromControl(this).WorkingArea;
+            if(Height>area.Height)
+            {
+                Height=area.Height;
+                Width+=SystemInformation.VerticalScrollBarWidth;
+                Top=area.Top;
+            }
+        };
         Place(local, 20, 554, 200, 36);
         Place(steam, 230, 554, 200, 36);
         Place(stop, 440, 554, 200, 36);
@@ -164,20 +185,17 @@ internal sealed partial class BridgeWindow : Form
         relayButton.Click += (_,_) =>
         {
             expanded = !expanded;
+            feedback.Visible=!expanded;
             relayButton.Text = expanded ? "Hide relay" : "Relay tools";
             foreach (var control in relayControls) control.Visible = expanded;
-            var size = new Size(ClientSize.Width,(expanded ? 705 : 539)*DeviceDpi/96);
-            ClientSize = size;
-            var area = Screen.FromControl(this).WorkingArea;
-            Top = Math.Max(area.Top, Math.Min(Top,area.Bottom-Height));
             Invalidate();
         };
         Paint += (_,e) =>
         {
             int y(int n) => n*DeviceDpi/96;
-            Skin.Banner(e.Graphics,new Rectangle(0,0,ClientSize.Width,y(73)),"OrbScope","Path of Exile 2   /   "+version);
-            Skin.Rule(e.Graphics,y(20),y(170),ClientSize.Width-y(40));
-            if (expanded) Skin.Rule(e.Graphics,y(20),y(539),ClientSize.Width-y(40));
+            Skin.Banner(e.Graphics,new Rectangle(0,AutoScrollPosition.Y,ClientSize.Width,y(73)),"OrbScope","Path of Exile 2   /   "+version);
+            Skin.Rule(e.Graphics,y(20),y(170)+AutoScrollPosition.Y,ClientSize.Width-y(40));
+            Skin.Rule(e.Graphics,y(20),y(530)+AutoScrollPosition.Y,ClientSize.Width-y(40));
         };
         received.Tag = "gold";
         received.Font = new Font("Georgia",13);
@@ -221,7 +239,7 @@ internal sealed partial class BridgeWindow : Form
         {
             if(closing || selfTest) return;
             long now=Environment.TickCount64;
-            if(SessionHasEnded(now,BarSessionActive(now,GameLaunch.Playing)))
+            if(SessionHasEnded(now,BarSessionActive(now,GameLaunch.Playing)) && !feedback.HasDraft)
             {
                 SessionEnded=true;
                 Close();
@@ -302,6 +320,7 @@ internal sealed partial class BridgeWindow : Form
         finally { working = false; }
     }
 
+    readonly FeedbackPanel feedback;
     internal bool SystemClosing {get;private set;}
     internal bool SessionSeen {get;set;}
     internal bool SessionEnded {get;private set;}
@@ -324,6 +343,7 @@ internal sealed partial class BridgeWindow : Form
         if (done) return;
         e.Cancel = true;
         if (closing) return;
+        if(!SystemClosing && !selfTest && !feedback.ConfirmDiscard()) return;
         closing = true;
         cancel.Cancel();
         StopAutomatic();
@@ -431,6 +451,18 @@ internal sealed partial class BridgeWindow : Form
     public void SelfTest()
     {
         selfTest = true;
+        using(var draft=new MemoryStream())
+        using(var feedbackImage=new Bitmap(24,16))
+        {
+            FeedbackPanel.WriteZip(draft,"Suggestion · prova",[feedbackImage,feedbackImage]);
+            draft.Position=0;
+            using var zip=new System.IO.Compression.ZipArchive(draft);
+            using var reader=new StreamReader(zip.GetEntry("report.txt")!.Open());
+            using var png=zip.GetEntry("screenshot-2.png")!.Open();
+            using var decoded=new Bitmap(png);
+            if(zip.Entries.Count!=3 || reader.ReadToEnd()!="Suggestion · prova" || decoded.Size!=feedbackImage.Size)
+                throw new InvalidOperationException("Feedback ZIP failed.");
+        }
         if(SessionHasEnded(0,false) || SessionHasEnded(3000,false) ||
            SessionHasEnded(4000,true) || SessionHasEnded(4500,false) ||
            SessionHasEnded(5500,true) || SessionHasEnded(7000,false) ||

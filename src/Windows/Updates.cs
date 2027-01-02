@@ -14,11 +14,20 @@ internal sealed partial class BridgeWindow
     internal string? RestartTarget { get; private set; }
     string updateState="Not checked yet";
     const string ChannelFile="rolling-updates.json";
-    bool rolling=LocalData.Load<bool>(ChannelFile);
+    internal static bool RollingEnabled=>LocalData.Load<bool>(ChannelFile);
+    internal static bool TrayUpdatesEnabled=>RollingEnabled && Preferences.Load(SettingsPath).AutoUpdate;
+    bool rolling=RollingEnabled;
 
     void InitUpdates()
     {
-        updateTimer.Tick+=(_,_)=>{CheckRelease(false); _=CatalogRefresh.Refresh();};
+        if(rolling) updateTimer.Interval=15*60*1000;
+        long nextCatalog=Environment.TickCount64+6*60*60*1000;
+        updateTimer.Tick+=(_,_)=>{
+            CheckRelease(false);
+            if(Environment.TickCount64<nextCatalog) return;
+            nextCatalog=Environment.TickCount64+6*60*60*1000;
+            _=CatalogRefresh.Refresh();
+        };
         Shown+=(_,_)=>{
             if(selfTest) return;
             updateTimer.Start();
@@ -36,6 +45,7 @@ internal sealed partial class BridgeWindow
                 LocalData.Save(ChannelFile,!rolling);
                 if(LocalData.Load<bool>(ChannelFile)==rolling) { notice.Text="Could not save update channel."; return; }
                 rolling=!rolling;
+                updateTimer.Interval=rolling?15*60*1000:6*60*60*1000;
                 updateState=rolling?"Stable + tested builds":"Stable releases only";
                 CheckRelease(false);
             };
